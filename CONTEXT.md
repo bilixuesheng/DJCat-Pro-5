@@ -308,6 +308,14 @@ _Avoid_: 全局系统提示词（容易误解成整份系统提示词）、提�
 纳入系统提示词的 few-shot 输入输出对。来源有两种：管理员从 Conversion Log 中选取并编辑后加入，或在后台直接编写；两者加入后没有区别。运行时按顺序动态拼接到 Prompt Template 之后，Prompt Template 本身不应再写示例。
 _Avoid_: sample、template、system prompt（Prompt Example 是提示词的一部分，不是提示词本身）
 
+**Built-in Example（内置示例）**:
+服务端自带的那几条 Prompt Example，建库和"恢复默认"时写入。管理员改了内容仍算内置；Example Denoise 永远不碰它们。
+_Avoid_: 默认示例（容易理解成"没改过的示例"）
+
+**Example Denoise（示例去噪）**:
+管理员一键让整理模型从 Built-in Example 以外的 Prompt Example 里，挑出意义不大的（如只有一行"化学做98页"）或者规律已被别的示例教过的。模型只给建议并说明理由，管理员勾选确认后才清出：示例删除，来源 Conversion Log 改为未通过。
+_Avoid_: 清理、去重（不只是删重复的）、自动删除（不经确认什么都不删）
+
 ### 更新
 
 **Client Update**:
