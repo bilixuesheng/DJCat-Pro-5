@@ -114,14 +114,11 @@ class ProjectionContentEdit(TextEdit):
             except ValueError:
                 return None
             return self._store.saveImage(image) if not image.isNull() else None
-        scheme = QUrl(src).scheme().lower()
-        if scheme == "https":
+        if QUrl(src).scheme().lower() in ("http", "https"):
             if src not in self._downloading:
                 self._downloading.add(src)
                 self._store.download(src)
             return src
-        if scheme == "http":
-            return src  # 下载只走 https；留着网址，投送时写明「不支持的图片地址」
         # Word、QQ 粘过来的图是本机临时文件，复制一份；读不读由 resolveImageSource() 定。
         path = _localImagePath(src)
         return self._store.copyFile(path) if path else None

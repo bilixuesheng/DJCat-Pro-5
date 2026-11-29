@@ -329,11 +329,13 @@ class MarkdownRendererTest(TestCase):
         self.assertEqual(pixmap.width(), 12)
         image.deleteLater()
 
-    def testRemoteImagesRejectPrivateAndNonHttpsTargets(self):
+    def testRemoteImagesRejectPrivateTargetsAndOtherSchemes(self):
         for url in (
-            "http://example.test/image.png",
+            "http://127.0.0.1/image.png",
             "https://127.0.0.1/image.png",
             "https://localhost/image.png",
+            "http://printer.local/image.png",
+            "ftp://example.test/image.png",
         ):
             image = ImagePlaceholder("unsafe", url)
             self.assertIsNone(image._remoteThread)
@@ -391,6 +393,56 @@ class MarkdownRendererTest(TestCase):
                 )
 
         self.assertEqual(resolve.call_count, 2)
+
+    def testHttpImagesLoadToo(self):
+        with patch.object(imageBlockModule, "_fetchRemoteImage", return_value=_pngBytes()) as fetch:
+            image = ImagePlaceholder("", "http://images.example.test/image.png")
+            self.addCleanup(image.deleteLater)
+            self._waitFor(lambda: image.pixmap() is not None)
+
+        self.assertEqual(fetch.call_args.args[0], "http://images.example.test/image.png")
+
+    def testHttpImageConnectionPinsTheValidatedIpWithoutTls(self):
+        rawSocket = MagicMock()
+        connection = imageBlockModule._PinnedHTTPConnection(
+            "images.example.test", "93.184.216.34", 80, 10
+        )
+
+        with patch.object(
+            imageBlockModule.socket, "create_connection", return_value=rawSocket
+        ) as createConnection:
+            connection.connect()
+
+        createConnection.assert_called_once_with(("93.184.216.34", 80), 10, None)
+        self.assertIs(connection.sock, rawSocket)
+
+    def testRemoteImageFollowsRedirectsBetweenHttpAndHttps(self):
+        redirect = MagicMock(status=301)
+        redirect.getheader.side_effect = lambda name: (
+            "https://cdn.example.test/image.png" if name == "Location" else None
+        )
+        image = MagicMock(status=200)
+        image.getheader.return_value = None
+        image.read.side_effect = [_pngBytes(), b""]
+        plain = MagicMock()
+        plain.getresponse.return_value = redirect
+        secure = MagicMock()
+        secure.getresponse.return_value = image
+
+        with (
+            patch.object(
+                imageBlockModule, "_resolvePublicAddresses", return_value=("93.184.216.34",)
+            ),
+            patch.object(imageBlockModule, "_PinnedHTTPConnection", return_value=plain) as http,
+            patch.object(imageBlockModule, "_PinnedHTTPSConnection", return_value=secure) as https,
+        ):
+            data = imageBlockModule._fetchRemoteImage(
+                "http://example.test/image.png", threading.Event(), lambda _connection: True
+            )
+
+        self.assertEqual(data, _pngBytes())
+        self.assertEqual(http.call_args.args[:3], ("example.test", "93.184.216.34", 80))
+        self.assertEqual(https.call_args.args[:3], ("cdn.example.test", "93.184.216.34", 443))
 
     def testRemoteImageConnectionPinsValidatedIpAndOriginalTlsIdentity(self):
         rawSocket = MagicMock()
@@ -918,7 +970,7 @@ class MarkdownImageTest(TestCase):
         cases = (
             ("", "C:/没有这个文件/作业.png", "找不到图片：C:/没有这个文件/作业.png"),
             ("坏图", "broken.png", "无法读取图片：坏图"),
-            ("", "http://example.test/a.png", "不支持的图片地址：http://example.test/a.png"),
+            ("", "ftp://example.test/a.png", "不支持的图片地址：ftp://example.test/a.png"),
         )
         for alt, src, message in cases:
             with self.subTest(src=src):

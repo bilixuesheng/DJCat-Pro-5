@@ -326,6 +326,15 @@ class ProjectionContentEditTest(unittest.TestCase):
 
         self.assertRegex(self.edit.toPlainText(), r"^\*\*作业\*\*\n!\[\]\(粘贴图片/\d{8}-1\.png\)$")
 
+    def testHttpWebImagesAreDownloadedToo(self):
+        with patch.object(pasted_images, "fetchRemoteImage", return_value=_pngBytes()) as fetch:
+            self.edit.pasteFrom(
+                self._mime(text="作业", html='<p><b>作业</b></p><img src="http://a.test/x.png">')
+            )
+            self._waitFor(lambda: "粘贴图片/" in self.edit.toPlainText())
+
+        self.assertEqual(fetch.call_args.args[0], "http://a.test/x.png")
+
     def testWordImagesAreCopiedFromTheirTemporaryFiles(self):
         temporary = self.root / "clip_image001.png"
         temporary.write_bytes(_pngBytes())

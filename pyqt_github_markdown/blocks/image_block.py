@@ -38,23 +38,27 @@ class _RemoteCanceled(Exception):
     pass
 
 
-def _remoteParts(url: str) -> tuple[str, str, int, str]:
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _remoteParts(url: str) -> tuple[str, str, str, int, str]:
     encoded = bytes(QUrl(url).toEncoded()).decode("ascii")
     parsed = urlsplit(encoded)
+    scheme = parsed.scheme.lower()
     if (
-        parsed.scheme.lower() != "https"
+        scheme not in _DEFAULT_PORTS
         or not parsed.hostname
         or parsed.username is not None
         or parsed.password is not None
     ):
         raise OSError("远程图片链接无效")
     try:
-        port = parsed.port or 443
+        port = parsed.port or _DEFAULT_PORTS[scheme]
         host = parsed.hostname.rstrip(".").encode("idna").decode("ascii").lower()
     except (UnicodeError, ValueError) as error:
         raise OSError("远程图片链接无效") from error
     target = urlunsplit(("", "", parsed.path or "/", parsed.query, ""))
-    return encoded, host, port, target
+    return encoded, scheme, host, port, target
 
 
 def _lookupPublicAddresses(host: str, port: int) -> tuple[str, ...]:
@@ -124,7 +128,9 @@ def _resolvePublicAddresses(
         return addresses
 
 
-class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+class _PinnedConnectionMixin:
+    """Connects to the address DNS validation returned, never to a fresh lookup."""
+
     def __init__(
         self,
         host: str,
@@ -151,6 +157,18 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             raise _RemoteCanceled()
         return connection
 
+
+class _PinnedHTTPConnection(_PinnedConnectionMixin, http.client.HTTPConnection):
+    # 有的图床和学校内网镜像只给 http；地址校验和各项上限与 https 相同。
+    def connect(self):
+        try:
+            self._connectPinned((self.host, self.port), self.timeout, self.source_address)
+        except Exception:
+            self.close()
+            raise
+
+
+class _PinnedHTTPSConnection(_PinnedConnectionMixin, http.client.HTTPSConnection):
     def connect(self):
         try:
             self._connectPinned(
@@ -186,7 +204,8 @@ def _fetchRemoteImage(url: str, cancelEvent, setConnection) -> bytes:
     deadline = time.monotonic() + _TOTAL_TIMEOUT_SECONDS
     for redirectCount in range(_MAX_REDIRECTS + 1):
         _remainingSeconds(deadline)
-        currentUrl, host, port, target = _remoteParts(currentUrl)
+        currentUrl, scheme, host, port, target = _remoteParts(currentUrl)
+        connectionType = _PinnedHTTPSConnection if scheme == "https" else _PinnedHTTPConnection
         addresses = _resolvePublicAddresses(
             host,
             port,
@@ -200,7 +219,7 @@ def _fetchRemoteImage(url: str, cancelEvent, setConnection) -> bytes:
         for address in addresses:
             if cancelEvent.is_set():
                 raise _RemoteCanceled()
-            candidate = _PinnedHTTPSConnection(
+            candidate = connectionType(
                 host,
                 address,
                 port,
@@ -284,12 +303,12 @@ _DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
 def resolveImageSource(src: str, root) -> tuple[str, str]:
     """Classify an image ``src`` as given by markdown-it (percent-encoded).
 
-    Returns ``(kind, value)``: ``resource`` (a ``:/`` path), ``remote`` (a public https URL),
+    Returns ``(kind, value)``: ``resource`` (a ``:/`` path), ``remote`` (a public http(s) URL),
     ``local`` (a file path) or ``unsupported`` (value is the address for messages).
     """
     if src.startswith(":/"):
         return "resource", src
-    if urlsplit(src).scheme.lower() == "https":
+    if urlsplit(src).scheme.lower() in _DEFAULT_PORTS:
         return ("remote", src) if ImagePlaceholder._isSafeRemote(QUrl(src)) else ("unsupported", src)
     decoded = unquote(src).strip().strip('"').strip()
     if decoded.lower().startswith("file:"):
@@ -311,7 +330,7 @@ def resolveImageSource(src: str, root) -> tuple[str, str]:
 
 
 def fetchRemoteImage(url: str, cancelEvent=None) -> bytes:
-    """Download a public https image under the same limits as a Markdown image."""
+    """Download a public http(s) image under the same limits as a Markdown image."""
     return _fetchRemoteImage(url, cancelEvent or threading.Event(), lambda _connection: True)
 
 
@@ -496,7 +515,7 @@ class ImagePlaceholder(QWidget):
 
     @staticmethod
     def _isSafeRemote(url: QUrl) -> bool:
-        if url.scheme().lower() != "https" or not url.host():
+        if url.scheme().lower() not in _DEFAULT_PORTS or not url.host():
             return False
         host = url.host().rstrip(".").lower()
         if host == "localhost" or host.endswith((".localhost", ".local")):

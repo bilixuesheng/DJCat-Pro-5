@@ -51,7 +51,7 @@ _Avoid_: Tray Home Card、复制卡片、独立托盘动作
 ### 课堂展示
 
 **Projection**:
-"全屏投送"产生的一次文字展示，由标题和正文组成，正文可使用纯文本或 Markdown。Markdown 正文可以插入 Pasted Image、本机盘符路径或 https 地址的图片，不能用网络共享路径。Projection 可全屏或窗口化显示，也可 Collapse 为 Floating Button。启用启动恢复后，程序退出时仍未关闭的 Projection 会在下一次启动时自动恢复。
+"全屏投送"产生的一次文字展示，由标题和正文组成，正文可使用纯文本或 Markdown。Markdown 正文可以插入 Pasted Image、本机盘符路径或网址（http 或 https）的图片，不能用网络共享路径。Projection 可全屏或窗口化显示，也可 Collapse 为 Floating Button。启用启动恢复后，程序退出时仍未关闭的 Projection 会在下一次启动时自动恢复。
 _Avoid_: Broadcast（项目中 Broadcast Task 指音频定时播报，不是文字展示）、投屏（不传输屏幕或视频）、presentation
 
 **Projection Snapshot**:
