@@ -27,6 +27,7 @@ _MAX_RENDER_DIMENSION = 4096
 _MAX_RENDER_PIXELS = 4_000_000
 _TIMEOUT_MS = 10_000
 _TOTAL_TIMEOUT_SECONDS = 30
+_PARTIAL_WAIT_SECONDS = 30
 _MAX_REDIRECTS = 5
 _READ_CHUNK_SIZE = 64 * 1024
 _REMOTE_THREAD_SLOTS = threading.BoundedSemaphore(8)
@@ -357,6 +358,20 @@ def decodeImageBytes(data: bytes) -> QImage | None:
         buffer.close()
 
 
+def _waitWhileWritten(path: str, cancelEvent: threading.Event) -> None:
+    # 正在写的图先写成同目录下的「.名字.tmp」再改名（粘贴的图就是这样存的）；
+    # 刚粘贴完就投送时等它写完，不当成找不到。
+    partial = os.path.join(os.path.dirname(path), f".{os.path.basename(path)}.tmp")
+    deadline = time.monotonic() + _PARTIAL_WAIT_SECONDS
+    while (
+        not os.path.isfile(path)
+        and os.path.isfile(partial)
+        and not cancelEvent.is_set()
+        and time.monotonic() < deadline
+    ):
+        time.sleep(0.05)
+
+
 def _readLocalImage(path: str) -> tuple[QImage | None, str]:
     try:
         if not os.path.isfile(path):
@@ -513,6 +528,7 @@ class ImagePlaceholder(QWidget):
 
     def _loadLocal(self) -> None:
         def read():
+            _waitWhileWritten(self._address, self._cancelEvent)
             image, reason = _readLocalImage(self._address)
             if self._cancelEvent.is_set():
                 return

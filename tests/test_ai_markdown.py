@@ -943,12 +943,31 @@ class AIImageMarkerTest(unittest.TestCase):
 
         self.assertEqual(
             client_ai_markdown.restoreImages("**作业**\n【图2】", images),
-            "**作业**\n![](b.png)\n![](a.png)\n![](c.png)",
+            "**作业**\n![](b.png)\n\n![](a.png)\n![](c.png)",
         )
 
     def testTextWithoutImagesIsUntouched(self):
-        self.assertEqual(client_ai_markdown.protectImages("作业"), ("作业", []))
-        self.assertEqual(client_ai_markdown.restoreImages("结果", []), "结果")
+        text, images = client_ai_markdown.protectImages("作业")
+
+        self.assertEqual(text, "作业")
+        self.assertEqual(client_ai_markdown.restoreImages("结果", images), "结果")
+
+    def testLostImagesStartTheirOwnParagraphAfterATableOrList(self):
+        _text, images = client_ai_markdown.protectImages("![](a.png)")
+
+        self.assertEqual(
+            client_ai_markdown.restoreImages("| A |\n| --- |\n| 1 |", images),
+            "| A |\n| --- |\n| 1 |\n\n![](a.png)",
+        )
+
+    def testMarkersNeverCollideWithTextTheTeacherTyped(self):
+        text, images = client_ai_markdown.protectImages("见【图1】和【图2】\n![](a.png)")
+
+        self.assertNotIn("![](a.png)", text)
+        self.assertEqual(text.count("【图1】"), 1)
+        self.assertEqual(
+            client_ai_markdown.restoreImages(text, images), "见【图1】和【图2】\n![](a.png)"
+        )
 
     def testInlineOrganizeSendsMarkersAndRestoresTheResult(self):
         request = _AIMarkdownRequest("作业\n![](粘贴图片/1.png)")

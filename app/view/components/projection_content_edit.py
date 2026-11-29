@@ -37,6 +37,7 @@ class ProjectionContentEdit(TextEdit):
         self._store = store
         self._markdownEnabled = markdownEnabled
         self._downloading = set()
+        self._pasteRevision = None
         # 编辑器里看到的就是投送出来的：富文本和图片一律经 pasteFrom() 转成文字。
         self.setAcceptRichText(False)
         store.downloaded.connect(self._onDownloaded)
@@ -78,7 +79,7 @@ class ProjectionContentEdit(TextEdit):
             html = source.html()
             if markdown:
                 converted = htmlToMarkdown(html, self._imageDestination)
-                if converted.strip():
+                if converted is not None and converted.strip():
                     self._insertLines(converted)
                     return
             elif _IMG_RE.search(html):
@@ -134,7 +135,17 @@ class ProjectionContentEdit(TextEdit):
         caseSensitive = QTextDocument.FindFlag.FindCaseSensitively
         cursor = document.find(needle, 0, caseSensitive)
         while not cursor.isNull():
+            # 粘贴之后还没动过正文时，换名并进那次粘贴，一次 Ctrl+Z 撤掉整个粘贴，
+            # 不先退回网址。
+            joined = document.revision() == self._pasteRevision
+            if joined:
+                cursor.joinPreviousEditBlock()
+            else:
+                cursor.beginEditBlock()
             cursor.insertText(replacement)
+            cursor.endEditBlock()
+            if joined:
+                self._pasteRevision = document.revision()
             cursor = document.find(needle, cursor, caseSensitive)
 
     def _insertText(self, text: str) -> None:
@@ -158,5 +169,6 @@ class ProjectionContentEdit(TextEdit):
         self._showCursor(cursor)
 
     def _showCursor(self, cursor: QTextCursor) -> None:
+        self._pasteRevision = self.document().revision()
         self.setTextCursor(cursor)
         self.ensureCursorVisible()

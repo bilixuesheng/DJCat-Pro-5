@@ -70,6 +70,39 @@ class HtmlToMarkdownTest(unittest.TestCase):
             "**Word 粗**",
         )
 
+    def testPlainHtmlIsNotConverted(self):
+        # 编辑器自己剪切粘贴、VS Code 和聊天软件复制的文字也带着 HTML，里面没有格式就不该转。
+        self.assertIsNone(htmlToMarkdown("<p>**【数学】**</p><p>![](粘贴图片/1.png)</p>", lambda _src: None))
+        self.assertIsNone(htmlToMarkdown('<p><img src="file://server/x.png">文字</p>', lambda _src: None))
+
+    def testWordQuirksComeOutAsReadableMarkdown(self):
+        html = (
+            "<p><b>注意：</b>明天带校服</p>"
+            "<p>·&nbsp;&nbsp;&nbsp;&nbsp;第一项</p>"
+            "<p>Ø&nbsp;&nbsp;&nbsp;第二项</p>"
+            "<p>1.&nbsp;&nbsp;&nbsp;第三项</p>"
+            "<p><s>删掉</s></p><hr>"
+            '<table><tr><th>题</th></tr><tr><td>看图<img src="https://a.test/x.png"></td></tr></table>'
+        )
+
+        self.assertEqual(
+            htmlToMarkdown(html, lambda src: src),
+            "**注意**：明天带校服\n"
+            "\n"
+            "- 第一项\n"
+            "- 第二项\n"
+            "\n"
+            "1. 第三项\n"
+            "\n"
+            "删掉\n"
+            "\n"
+            "| 题 |\n"
+            "| --- |\n"
+            "| 看图 |\n"
+            "\n"
+            "![](https://a.test/x.png)",
+        )
+
     def testImagesWithoutADestinationAreDroppedAndOddAddressesWrapped(self):
         markdown = htmlToMarkdown(
             '<p><img src="https://a.test/x y.png"><img src="ftp://b/c.png">文字</p>',
@@ -80,7 +113,8 @@ class HtmlToMarkdownTest(unittest.TestCase):
 
     def testMarkdownCharactersInTextAreEscaped(self):
         self.assertEqual(
-            htmlToMarkdown("<p>a*b_c [d]</p>", lambda _src: None), r"a\*b\_c \[d\]"
+            htmlToMarkdown("<p><b>粗</b> a*b_c [d]</p>", lambda _src: None),
+            r"**粗** a\*b\_c \[d\]",
         )
 
 
@@ -192,6 +226,52 @@ class ProjectionContentEditTest(unittest.TestCase):
 
         self.assertRegex(self.edit.toPlainText(), r"^!\[\]\(粘贴图片/\d{8}-1\.png\)$")
         self.assertEqual(self.hints, [])
+
+    def testCuttingAndPastingInsideTheEditorKeepsTheMarkdown(self):
+        self.edit.setPlainText("**【数学】**\n- 做大册103页\n![](粘贴图片/20261129-1.png)")
+        self.edit.selectAll()
+        mime = self.edit.createMimeDataFromSelection()
+        self.assertTrue(mime.hasHtml())
+        self.edit.clear()
+
+        self.edit.pasteFrom(mime)
+
+        self.assertEqual(
+            self.edit.toPlainText(), "**【数学】**\n- 做大册103页\n![](粘贴图片/20261129-1.png)"
+        )
+
+    def testOneUndoRemovesAPasteEvenAfterItsImagesDownloaded(self):
+        self.edit.setPlainText("原文")
+        self.edit.moveCursor(QTextCursor.MoveOperation.End)
+        with patch.object(pasted_images, "fetchRemoteImage", return_value=_pngBytes()):
+            self.edit.pasteFrom(
+                self._mime(text="作业", html='<p><b>作业</b></p><img src="https://a.test/x.png">')
+            )
+            self._waitFor(lambda: "粘贴图片/" in self.edit.toPlainText())
+
+        self.edit.undo()
+
+        self.assertEqual(self.edit.toPlainText(), "原文")
+
+    def testManyWebImagesAllDownload(self):
+        html = "<p><b>图</b></p>" + "".join(
+            f'<img src="https://a.test/{index}.png">' for index in range(10)
+        )
+        lookups = threading.BoundedSemaphore(1)
+
+        def fetch(_url, _cancelEvent):
+            # 像真的 DNS 名额一样：同时来的拿不到就失败。
+            if not lookups.acquire(blocking=False):
+                raise OSError("远程图片解析任务已满")
+            try:
+                time.sleep(0.01)
+                return _pngBytes()
+            finally:
+                lookups.release()
+
+        with patch.object(pasted_images, "fetchRemoteImage", side_effect=fetch):
+            self.edit.pasteFrom(self._mime(text="图", html=html))
+            self._waitFor(lambda: "https://" not in self.edit.toPlainText())
 
     def testNetworkSharesAreNeverRead(self):
         with patch.object(self.store, "copyFile") as copyFile:

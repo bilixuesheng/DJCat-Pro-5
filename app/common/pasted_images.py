@@ -5,6 +5,7 @@ resolve against the App Data Directory, so a Storage Migration does not break it
 """
 
 import os
+import queue
 import shutil
 import threading
 import time
@@ -74,6 +75,8 @@ class PastedImageStore(QObject):
         self._lock = threading.Lock()
         self._reserved = set()
         self._cancelEvent = threading.Event()
+        self._downloads = queue.Queue()
+        self._downloadThread = None
 
     def saveImage(self, image: QImage) -> str:
         name = self._reserve("png")
@@ -92,9 +95,26 @@ class PastedImageStore(QObject):
         return PASTED_IMAGE_PREFIX + name
 
     def download(self, url: str) -> None:
-        threading.Thread(
-            target=self._download, args=(url,), daemon=True, name="pasted-image-download"
-        ).start()
+        # 一张一张下：远程图片的 DNS 查询名额只有几个，同时开十张会有一半当场失败。
+        with self._lock:
+            self._downloads.put(url)
+            if self._downloadThread is None:
+                self._downloadThread = threading.Thread(
+                    target=self._downloadQueued, daemon=True, name="pasted-image-download"
+                )
+                self._downloadThread.start()
+
+    def _downloadQueued(self) -> None:
+        while not self._cancelEvent.is_set():
+            with self._lock:
+                try:
+                    url = self._downloads.get_nowait()
+                except queue.Empty:
+                    self._downloadThread = None
+                    return
+            self._download(url)
+        with self._lock:
+            self._downloadThread = None
 
     def shutdown(self) -> None:
         self._cancelEvent.set()

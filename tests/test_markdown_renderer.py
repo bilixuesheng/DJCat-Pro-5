@@ -896,6 +896,22 @@ class MarkdownImageTest(TestCase):
         view.resize(900, 400)
         self._waitFor(lambda: image.displaySize().width() == 400)
 
+    def testImageStillBeingWrittenIsWaitedFor(self):
+        root = self._tempDir()
+        partial = root / ".a.png.tmp"
+        partial.write_bytes(b"")
+        image = ImagePlaceholder("", "a.png", root=root)
+        self.addCleanup(image.deleteLater)
+        QTest.qWait(200)
+        self.assertIn("⏳", self._placeholderText(image))
+
+        picture = QImage(20, 10, QImage.Format.Format_ARGB32)
+        picture.fill(Qt.GlobalColor.blue)
+        picture.save(str(root / "a.png"))
+        partial.unlink()
+
+        self._waitFor(lambda: image.pixmap() is not None)
+
     def testFailedImagesSayWhy(self):
         root = self._tempDir()
         (root / "broken.png").write_bytes(b"not an image")
