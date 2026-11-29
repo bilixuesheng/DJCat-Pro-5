@@ -398,7 +398,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/common/error_report.py` | Error Report 的客户端一侧：整理调用栈、去掉安装位置和用户名、同一次运行去重、后台上报 |
 | `app/common/anti_popup_block.py` | 反弹窗拦截的规则：伪装产品名的取值与随机换名、只读读出磁盘上现有产品名、启动自检与提示显隐；不写 exe、不碰 Qt |
 | `app/view/components/anti_block_tip.py` | 反拦截提示：InfoBar Warning 配色的黄色卡片，文案、× 本次隐藏、「前往开启」与「不再显示」三个信号；显隐与持久化由设置页决定 |
-| `pyqt_github_markdown/` | 项目内置 Markdown 渲染器；不承载 DJCat 业务规则 |
+| `pyqt_github_markdown/` | 项目内置 Markdown 渲染器；不承载 DJCat 业务规则（Pasted Image 的位置由 `MarkdownView` 以 `imageRoot` 交进来），但投送 Markdown 与 GitHub 不同的四处写在这里，见 ADR 0015 |
 
 `app/common/application_version.py` 只包含架构和版本比较等纯函数，允许 MainWindow 在启动阶段导入。重量较大的 `app/common/application_store.py`、Custom Home Card 编辑器和 Markdown 渲染器分别在对应页面、编辑操作或更新日志首次需要时导入；`edge_tts` 依赖只在实际查询音色或合成语音时导入。
 

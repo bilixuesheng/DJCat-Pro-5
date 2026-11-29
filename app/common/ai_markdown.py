@@ -92,7 +92,7 @@ def restoreImages(text, images):
     for index, image in enumerate(images, 1):
         marker = re.escape(_imageMarker(index))
         # 被 AI 包上加粗或斜体的标记整个换掉，否则图片落在强调里只剩说明文字。
-        pattern = re.compile(rf"(\*\*|\*|__|_)?{marker}(?(1)\1)")
+        pattern = re.compile(rf"(\*\*\*|___|\*\*|__|~~|\*|_)?{marker}(?(1)\1)")
         if not pattern.search(text):
             missing.append(image)
             continue

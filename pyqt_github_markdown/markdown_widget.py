@@ -22,7 +22,7 @@ class MarkdownWidget(QWidget):
     ):
         super().__init__(parent)
         self._theme = theme
-        self._imageRoot = imageRoot  # relative image paths resolve against it
+        self._imageRoot = imageRoot
         self._tree = None  # cached SyntaxTreeNode so setTheme can rebuild (code colours are baked in)
         self._scroll = QScrollArea(self)
         self._content = QWidget()

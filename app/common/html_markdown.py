@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from PySide6.QtGui import QTextBlock, QTextDocument, QTextFormat, QTextListFormat, QTextTable
 
-_OBJECT = "￼"
+_OBJECT_REPLACEMENT = "\ufffc"  # 图片在纯文本里的占位字符
 _ESCAPE_RE = re.compile(r"([\\`*_\[\]])")
 _ORDERED_STYLES = {
     QTextListFormat.Style.ListDecimal,
@@ -103,7 +103,7 @@ class _Writer:
                 if destination:
                     lines.append(imageMarkdown(destination))
                 continue
-            text = fragment.text().replace(_OBJECT, "").replace(" ", "\n").replace("\xa0", " ")
+            text = fragment.text().replace(_OBJECT_REPLACEMENT, "").replace("\u2028", "\n").replace("\xa0", " ")
             style = (False, False, False) if plain else (
                 bold or charFormat.fontWeight() >= 600,
                 charFormat.fontItalic(),

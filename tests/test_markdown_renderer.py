@@ -228,7 +228,7 @@ class MarkdownRendererTest(TestCase):
 
                     view.setMarkdown("替换后的正文")
 
-                    self.assertTrue(image._remoteCancelEvent.is_set())
+                    self.assertTrue(image._cancelEvent.is_set())
 
     def testMarkdownDisablesSelectionAndUsesBroadcastTypography(self):
         window = BroadcastWindow()
@@ -828,6 +828,8 @@ class MarkdownImageTest(TestCase):
             r"![](C:\Users\a b\作业 1.png)": r"C:\Users\a b\作业 1.png",
             r'![图]("C:\Users\a b\x.JPG")': r"C:\Users\a b\x.JPG",
             r"![](<D:\图片\作业(1).png>)": r"D:\图片\作业(1).png",
+            r"![](D:\(1)班\a.png)": r"D:\(1)班\a.png",
+            r"![](C:\Users\me\_work\a.png)": r"C:\Users\me\_work\a.png",
         }
         for markdown, expected in cases.items():
             with self.subTest(markdown=markdown):
@@ -835,6 +837,16 @@ class MarkdownImageTest(TestCase):
                     resolveImageSource(_imageSrc(markdown), None),
                     ("local", expected),
                 )
+
+    def testPathsInsideCodeAreLeftAsWritten(self):
+        for markdown, expected in (
+            ("`![](C:\\x y.png)`", "![](C:\\x y.png)"),
+            ("```\n![](C:\\x y.png)\n```", "![](C:\\x y.png)\n"),
+        ):
+            with self.subTest(markdown=markdown):
+                node = markdownService.toTree(markdown).children[0]
+                content = node.content if node.type == "fence" else node.children[0].children[0].content
+                self.assertEqual(content, expected)
 
     def testNetworkSharesAreNeverRead(self):
         for markdown in (

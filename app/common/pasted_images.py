@@ -33,10 +33,22 @@ def _decodable(data: bytes) -> bool:
     return decodeImageBytes(data) is not None
 
 
-def imageFileFormat(path: str) -> str:
-    """The file's image format as an extension ("png", "jpg"…), or "" when it is no image."""
-    fmt = bytes(QImageReader.imageFormat(path)).decode("ascii", "ignore").lower()
-    return "jpg" if fmt == "jpeg" else fmt
+IMAGE_EXTENSIONS = frozenset({"png", "jpg", "jpeg", "gif", "bmp", "webp", "ico", "svg", "tif", "tiff"})
+
+
+def _normalizedExtension(extension: str) -> str:
+    extension = extension.lower().lstrip(".")
+    return "jpg" if extension == "jpeg" else extension
+
+
+def imageExtension(path: str) -> str:
+    """The image extension of ``path`` ("png", "jpg"…), or "" when it isn't an image file.
+
+    Decided by name only: the GUI thread must not open files, and a copied file that turns
+    out not to be an image just shows 「无法读取图片」 in the Projection.
+    """
+    extension = _normalizedExtension(Path(path).suffix)
+    return extension if extension in IMAGE_EXTENSIONS else ""
 
 
 def _bytesFormat(data: bytes) -> str:
@@ -44,10 +56,11 @@ def _bytesFormat(data: bytes) -> str:
     buffer.setData(data)
     buffer.open(QIODevice.OpenModeFlag.ReadOnly)
     try:
-        fmt = bytes(QImageReader.imageFormat(buffer)).decode("ascii", "ignore").lower()
+        return _normalizedExtension(
+            bytes(QImageReader.imageFormat(buffer)).decode("ascii", "ignore")
+        )
     finally:
         buffer.close()
-    return "jpg" if fmt == "jpeg" else fmt
 
 
 class PastedImageStore(QObject):
@@ -74,7 +87,7 @@ class PastedImageStore(QObject):
         return PASTED_IMAGE_PREFIX + name
 
     def copyFile(self, path: str) -> str:
-        name = self._reserve(imageFileFormat(path) or Path(path).suffix.lstrip(".").lower())
+        name = self._reserve(imageExtension(path))
         self._writeInBackground(name, lambda temporary: shutil.copyfile(path, temporary))
         return PASTED_IMAGE_PREFIX + name
 

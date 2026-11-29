@@ -193,6 +193,26 @@ class ProjectionContentEditTest(unittest.TestCase):
         self.assertRegex(self.edit.toPlainText(), r"^!\[\]\(粘贴图片/\d{8}-1\.png\)$")
         self.assertEqual(self.hints, [])
 
+    def testNetworkSharesAreNeverRead(self):
+        with patch.object(self.store, "copyFile") as copyFile:
+            self.edit.pasteFrom(self._mime(urls=[QUrl("file://server/share/a.png")]))
+            self.edit.pasteFrom(
+                self._mime(text="题目", html='<p>题目</p><img src="file://server/share/b.png">')
+            )
+
+        copyFile.assert_not_called()
+        self.assertEqual(self.edit.toPlainText(), "题目")
+
+    def testDownloadedImageOnlyReplacesTheExactAddress(self):
+        self.edit.setPlainText("![](https://a.test/X.png)\n![](https://a.test/x.png)")
+
+        self.edit._onDownloaded("https://a.test/x.png", "粘贴图片/20261129-1.png")
+
+        self.assertEqual(
+            self.edit.toPlainText(),
+            "![](https://a.test/X.png)\n![](粘贴图片/20261129-1.png)",
+        )
+
     def testImagesNeedMarkdownModeFirst(self):
         self.markdown = False
         self.edit.setPlainText("原文")

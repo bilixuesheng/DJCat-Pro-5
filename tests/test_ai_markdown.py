@@ -929,6 +929,15 @@ class AIImageMarkerTest(unittest.TestCase):
             "**作业**\n![](粘贴图片/1.png)\n- 看![图](<C:\\a b\\作业(1).png>)",
         )
 
+    def testMarkersWrappedInAnyEmphasisBecomePlainImages(self):
+        _text, images = client_ai_markdown.protectImages("![](a.png)")
+
+        for wrapped in ("***【图1】***", "___【图1】___", "~~【图1】~~", "__【图1】__"):
+            with self.subTest(wrapped=wrapped):
+                self.assertEqual(
+                    client_ai_markdown.restoreImages(wrapped, images), "![](a.png)"
+                )
+
     def testImagesTheAiDroppedGoAtTheEndInOrder(self):
         _text, images = client_ai_markdown.protectImages("![](a.png)作业![](b.png)![](c.png)")
 

@@ -6,16 +6,22 @@ import re
 from collections.abc import Callable
 
 from PySide6.QtCore import QMimeData, QUrl, Signal
-from PySide6.QtGui import QImage, QPixmap, QTextCursor
+from PySide6.QtGui import QImage, QPixmap, QTextCursor, QTextDocument
 from qfluentwidgets import TextEdit
 
 from app.common.html_markdown import htmlToMarkdown, imageMarkdown
-from app.common.pasted_images import PastedImageStore, imageFileFormat
+from app.common.pasted_images import PastedImageStore, imageExtension
+from pyqt_github_markdown.blocks.image_block import resolveImageSource
 
 MARKDOWN_FIRST_HINT = "图片要先勾上右上角的「使用 Markdown 语法」才能投送"
 NOTHING_TO_PASTE_HINT = "剪贴板里没有文字或图片"
 _IMG_RE = re.compile(r"<img\b", re.IGNORECASE)
-_DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def _localImagePath(src: str) -> str:
+    """The local image file ``src`` points at, or "" (network shares included, docs/adr/0015)."""
+    kind, path = resolveImageSource(src, None)
+    return path if kind == "local" and imageExtension(path) else ""
 
 
 class ProjectionContentEdit(TextEdit):
@@ -50,8 +56,13 @@ class ProjectionContentEdit(TextEdit):
         markdown = self._markdownEnabled()
         text = source.text().replace("\r\n", "\n").replace("\r", "\n") if source.hasText() else ""
 
+        # file://server/… 也算 isLocalFile()，要经 _localImagePath() 拦下网络共享。
         files = [url.toLocalFile() for url in source.urls() if url.isLocalFile()]
-        images = [path for path in files if imageFileFormat(path)]
+        images = [path for path in map(_localImagePath, files) if path]
+        if files and not images:
+            # 资源管理器复制的不是图片：Qt 会把文件地址当文字给出来，那不是用户要贴的。
+            self.pasteHint.emit(NOTHING_TO_PASTE_HINT)
+            return
         if images:
             if not markdown:
                 self.pasteHint.emit(MARKDOWN_FIRST_HINT)
@@ -76,7 +87,7 @@ class ProjectionContentEdit(TextEdit):
                 self.pasteHint.emit(MARKDOWN_FIRST_HINT)
                 return
 
-        if source.hasImage() and not text.strip():
+        if bitmapOnly:
             if not markdown:
                 self.pasteHint.emit(MARKDOWN_FIRST_HINT)
                 return
@@ -102,20 +113,17 @@ class ProjectionContentEdit(TextEdit):
             except ValueError:
                 return None
             return self._store.saveImage(image) if not image.isNull() else None
-        url = QUrl(src)
-        scheme = url.scheme().lower()
+        scheme = QUrl(src).scheme().lower()
         if scheme == "https":
             if src not in self._downloading:
                 self._downloading.add(src)
                 self._store.download(src)
             return src
         if scheme == "http":
-            return src
-        path = url.toLocalFile() if scheme == "file" else src if _DRIVE_PATH_RE.match(src) else ""
-        # Word、QQ 粘过来的图是本机临时文件；网络共享路径不读，见 docs/adr/0015。
-        if not path or path.startswith(("//", "\\\\")) or not imageFileFormat(path):
-            return None
-        return self._store.copyFile(path)
+            return src  # 下载只走 https；留着网址，投送时写明「不支持的图片地址」
+        # Word、QQ 粘过来的图是本机临时文件，复制一份；读不读由 resolveImageSource() 定。
+        path = _localImagePath(src)
+        return self._store.copyFile(path) if path else None
 
     def _onDownloaded(self, url: str, reference: str) -> None:
         self._downloading.discard(url)
@@ -123,10 +131,11 @@ class ProjectionContentEdit(TextEdit):
             return
         document = self.document()
         needle, replacement = imageMarkdown(url), imageMarkdown(reference)
-        cursor = document.find(needle)
+        caseSensitive = QTextDocument.FindFlag.FindCaseSensitively
+        cursor = document.find(needle, 0, caseSensitive)
         while not cursor.isNull():
             cursor.insertText(replacement)
-            cursor = document.find(needle, cursor)
+            cursor = document.find(needle, cursor, caseSensitive)
 
     def _insertText(self, text: str) -> None:
         cursor = self.textCursor()

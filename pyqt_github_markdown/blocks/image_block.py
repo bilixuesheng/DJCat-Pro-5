@@ -441,13 +441,13 @@ class ImagePlaceholder(QWidget):
         self._src = src
         self._kind, self._address = resolveImageSource(src, root)
         self._view = _ImageView()
-        self._remoteCancelEvent = threading.Event()
+        self._cancelEvent = threading.Event()
         self._remoteConnectionLock = threading.Lock()
         self._remoteConnection = None
         self._remoteThread = None
         self._label = QLabel()
         self._rootLayout = QVBoxLayout(self)
-        self.destroyed.connect(self._remoteCancelEvent.set)
+        self.destroyed.connect(self._cancelEvent.set)
         self._loaded.connect(self._finishLoad, Qt.ConnectionType.QueuedConnection)
         self._initWidget()
         self._initLayout()
@@ -514,7 +514,7 @@ class ImagePlaceholder(QWidget):
     def _loadLocal(self) -> None:
         def read():
             image, reason = _readLocalImage(self._address)
-            if self._remoteCancelEvent.is_set():
+            if self._cancelEvent.is_set():
                 return
             try:
                 self._loaded.emit(image, reason)
@@ -545,7 +545,7 @@ class ImagePlaceholder(QWidget):
         try:
             data = _fetchRemoteImage(
                 self._src,
-                self._remoteCancelEvent,
+                self._cancelEvent,
                 self._setRemoteConnection,
             )
             if isinstance(data, bytes) and len(data) <= _MAX_BYTES:
@@ -557,7 +557,7 @@ class ImagePlaceholder(QWidget):
             self._setRemoteConnection(None)
             self._remoteThread = None
             _REMOTE_THREAD_SLOTS.release()
-        if self._remoteCancelEvent.is_set():
+        if self._cancelEvent.is_set():
             return
         try:
             self._loaded.emit(image, reason)
@@ -566,7 +566,7 @@ class ImagePlaceholder(QWidget):
 
     def _setRemoteConnection(self, connection) -> bool:
         with self._remoteConnectionLock:
-            if connection is not None and self._remoteCancelEvent.is_set():
+            if connection is not None and self._cancelEvent.is_set():
                 return False
             self._remoteConnection = connection
             return True
@@ -578,7 +578,7 @@ class ImagePlaceholder(QWidget):
         self._showPixmap(QPixmap.fromImage(image))
 
     def _cancelRemote(self) -> None:
-        self._remoteCancelEvent.set()
+        self._cancelEvent.set()
         with self._remoteConnectionLock:
             connection = self._remoteConnection
             self._remoteConnection = None
