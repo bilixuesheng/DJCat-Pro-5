@@ -1,13 +1,13 @@
 {% extends "admin_base.html" %}
 
-{% block title %}快速审批 · AI 写 Markdown{% endblock %}
-{% block page_name %}快速审批{% endblock %}
+{% block title %}RLHF 模式 · AI 写 Markdown{% endblock %}
+{% block page_name %}RLHF 模式{% endblock %}
 
 {% block content %}
 <header class="page-header">
     <div>
         <div class="eyebrow">AI 写 Markdown / 整理记录</div>
-        <h1>快速审批</h1>
+        <h1>RLHF （基于人类反馈的强化学习）模式</h1>
         {% if log %}
             <p>还有 {{ pending_count }} 条待审批。</p>
         {% else %}
