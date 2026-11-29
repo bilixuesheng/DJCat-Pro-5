@@ -52,7 +52,13 @@ if sys.platform == "win32":
     import win32con
     import win32gui
 
-from app.common.ai_markdown import PEAK_HOURS_TEXT, fetchQuota, machineId
+from app.common.ai_markdown import (
+    PEAK_HOURS_TEXT,
+    fetchQuota,
+    machineId,
+    protectImages,
+    restoreImages,
+)
 from app.common.pasted_images import PastedImageStore
 from app.common.update_download import isHttpsResponseChain
 from app.config.cfg import cfg
@@ -991,7 +997,7 @@ class _AIMarkdownRequest(QObject):
 
     def __init__(self, source, parent=None):
         super().__init__(parent)
-        self._source = source
+        self._source, self._images = protectImages(source)
         self._remaining = None
         self._limit = 15
         self._cost = 1
@@ -1011,7 +1017,10 @@ class _AIMarkdownRequest(QObject):
             threading.Thread(target=response.close, daemon=True).start()
 
     def resultText(self):
-        return "".join(self._resultChunks)
+        return self.restoreImages("".join(self._resultChunks))
+
+    def restoreImages(self, text):
+        return restoreImages(text, self._images)
 
     def _stream(self):
         def emitChunk(chunk):
@@ -1184,6 +1193,7 @@ class AIMarkdownDialog(MessageBoxBase):
         self._refreshStartButton()
 
     def _onConversionFinished(self, remaining, limit, cost):
+        request = self._request
         self._request = None
         self._flushTimer.stop()
         self._flushChunks()
@@ -1192,6 +1202,9 @@ class AIMarkdownDialog(MessageBoxBase):
                 "AI 没有返回内容，请重试。", remaining, limit, cost
             )
             return
+        if request is not None:
+            self._result = request.restoreImages(self._result)
+            self.inputEdit.setPlainText(self._result)
 
         self._running = False
         self._finished = True
