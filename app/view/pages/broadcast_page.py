@@ -26,6 +26,8 @@ from qfluentwidgets import (
     Flyout,
     FlyoutAnimationType,
     FlyoutView,
+    InfoBar,
+    InfoBarPosition,
     LineEdit,
     MessageBox,
     MessageBoxBase,
@@ -51,6 +53,7 @@ if sys.platform == "win32":
     import win32gui
 
 from app.common.ai_markdown import PEAK_HOURS_TEXT, fetchQuota, machineId
+from app.common.pasted_images import PastedImageStore
 from app.common.update_download import isHttpsResponseChain
 from app.config.cfg import cfg
 from app.config.constants import AI_MARKDOWN_API
@@ -59,6 +62,7 @@ from app.platform.screens import screenFor
 from app.view.components.busy_glow import BusyGlowOverlay
 from app.view.components.frame_rate import trackFrameRate
 from app.view.components.markdown_view import MarkdownView
+from app.view.components.projection_content_edit import ProjectionContentEdit
 from app.view.components.scroll_area import (
     setTouchScrollSuppressed,
     trackTouchScroller,
@@ -1319,7 +1323,11 @@ class BroadcastEditPage(QWidget):
         self.titleInput.editingFinished.connect(self._saveTitle)
         self.vBoxLayout.addWidget(self.titleInput)
 
-        self.contentInput = TextEdit(self)
+        self.pastedImages = PastedImageStore(parent=self)
+        self.contentInput = ProjectionContentEdit(
+            self.pastedImages, self.markdownCheckBox.isChecked, self
+        )
+        self.contentInput.pasteHint.connect(self._showPasteHint)
         self.contentInput.setPlaceholderText("在此输入要投送的正文")
         QScroller.grabGesture(
             self.contentInput.viewport(),
@@ -1335,6 +1343,11 @@ class BroadcastEditPage(QWidget):
         self.templateBtn.setText("导入")
         self.templateBtn.clicked.connect(self._showTemplateMenu)
 
+        self.pasteBtn = PushButton(self)
+        self.pasteBtn.setIcon(FIF.PASTE)
+        self.pasteBtn.setText("粘贴")
+        self.pasteBtn.clicked.connect(self._pasteClipboard)
+
         self.aiBtn = PushButton(self)
         self.aiBtn.setIcon(QIcon(str(ASSET_DIR / "deepseek.png")))
         self.aiBtn.setText("AI 整理 Markdown")
@@ -1348,6 +1361,7 @@ class BroadcastEditPage(QWidget):
         self.broadcastBtn.clicked.connect(self._onBroadcast)
 
         btnLayout.addWidget(self.templateBtn)
+        btnLayout.addWidget(self.pasteBtn)
         btnLayout.addWidget(self.aiBtn)
         btnLayout.addStretch(1)
         btnLayout.addWidget(self.broadcastBtn)
@@ -1469,6 +1483,19 @@ class BroadcastEditPage(QWidget):
         finally:
             dialog.deleteLater()
             self._refreshQuota()
+
+    def _pasteClipboard(self):
+        self.contentInput.pasteFrom(QApplication.clipboard().mimeData())
+        self.contentInput.setFocus()
+
+    def _showPasteHint(self, message):
+        InfoBar.warning(
+            "粘贴",
+            message,
+            duration=3000,
+            position=InfoBarPosition.TOP,
+            parent=self,
+        )
 
     def _showTemplateMenu(self):
         menu = RoundMenu(parent=self)
@@ -1608,6 +1635,7 @@ class BroadcastEditPage(QWidget):
             self.backBtn,
             self.titleInput,
             self.templateBtn,
+            self.pasteBtn,
             self.aiBtn,
             self.organizeCheckBox,
             self.markdownCheckBox,
@@ -1691,6 +1719,7 @@ class BroadcastEditPage(QWidget):
             self.backBtn,
             self.titleInput,
             self.templateBtn,
+            self.pasteBtn,
             self.organizeCheckBox,
             self.markdownCheckBox,
         ):
@@ -1700,6 +1729,7 @@ class BroadcastEditPage(QWidget):
     def shutdown(self):
         self._saveTitle()
         self._quotaTimer.stop()
+        self.pastedImages.shutdown()
         request = self._inlineAIRequest
         if request is None:
             return

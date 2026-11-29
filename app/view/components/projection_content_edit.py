@@ -1,0 +1,153 @@
+"""The Projection editor's body text box. The 「粘贴」 button, Ctrl+V and drag-and-drop all
+paste through ``pasteFrom()``, so they follow the same rules."""
+
+import base64
+import re
+from collections.abc import Callable
+
+from PySide6.QtCore import QMimeData, QUrl, Signal
+from PySide6.QtGui import QImage, QPixmap, QTextCursor
+from qfluentwidgets import TextEdit
+
+from app.common.html_markdown import htmlToMarkdown, imageMarkdown
+from app.common.pasted_images import PastedImageStore, imageFileFormat
+
+MARKDOWN_FIRST_HINT = "图片要先勾上右上角的「使用 Markdown 语法」才能投送"
+NOTHING_TO_PASTE_HINT = "剪贴板里没有文字或图片"
+_IMG_RE = re.compile(r"<img\b", re.IGNORECASE)
+_DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+class ProjectionContentEdit(TextEdit):
+    pasteHint = Signal(str)
+
+    def __init__(
+        self,
+        store: PastedImageStore,
+        markdownEnabled: Callable[[], bool],
+        parent=None,
+    ):
+        super().__init__(parent)
+        self._store = store
+        self._markdownEnabled = markdownEnabled
+        self._downloading = set()
+        # 编辑器里看到的就是投送出来的：富文本和图片一律经 pasteFrom() 转成文字。
+        self.setAcceptRichText(False)
+        store.downloaded.connect(self._onDownloaded)
+
+    def canInsertFromMimeData(self, source: QMimeData) -> bool:
+        return source.hasText() or source.hasHtml() or source.hasImage() or source.hasUrls()
+
+    def insertFromMimeData(self, source: QMimeData) -> None:
+        self.pasteFrom(source)
+
+    def pasteFrom(self, source: QMimeData | None) -> None:
+        if self.isReadOnly():
+            return
+        if source is None:
+            self.pasteHint.emit(NOTHING_TO_PASTE_HINT)
+            return
+        markdown = self._markdownEnabled()
+        text = source.text().replace("\r\n", "\n").replace("\r", "\n") if source.hasText() else ""
+
+        files = [url.toLocalFile() for url in source.urls() if url.isLocalFile()]
+        images = [path for path in files if imageFileFormat(path)]
+        if images:
+            if not markdown:
+                self.pasteHint.emit(MARKDOWN_FIRST_HINT)
+                return
+            self._insertLines(
+                "\n".join(imageMarkdown(self._store.copyFile(path)) for path in images)
+            )
+            return
+
+        # 浏览器「复制图片」同时给出 <img> 网址和图片本身：直接用图片，不必再下载。
+        bitmapOnly = source.hasImage() and not text.strip()
+        if source.hasHtml() and not bitmapOnly:
+            html = source.html()
+            if markdown:
+                converted = htmlToMarkdown(html, self._imageDestination)
+                if converted.strip():
+                    self._insertLines(converted)
+                    return
+            elif _IMG_RE.search(html):
+                if text.strip():
+                    self._insertText(text)
+                self.pasteHint.emit(MARKDOWN_FIRST_HINT)
+                return
+
+        if source.hasImage() and not text.strip():
+            if not markdown:
+                self.pasteHint.emit(MARKDOWN_FIRST_HINT)
+                return
+            image = source.imageData()
+            if isinstance(image, QPixmap):
+                image = image.toImage()
+            if isinstance(image, QImage) and not image.isNull():
+                self._insertLines(imageMarkdown(self._store.saveImage(image)))
+                return
+
+        if text:
+            self._insertText(text)
+            return
+        self.pasteHint.emit(NOTHING_TO_PASTE_HINT)
+
+    def _imageDestination(self, src: str) -> str | None:
+        if src.lower().startswith("data:"):
+            header, _, payload = src.partition(",")
+            if ";base64" not in header.lower():
+                return None
+            try:
+                image = QImage.fromData(base64.b64decode(payload))
+            except ValueError:
+                return None
+            return self._store.saveImage(image) if not image.isNull() else None
+        url = QUrl(src)
+        scheme = url.scheme().lower()
+        if scheme == "https":
+            if src not in self._downloading:
+                self._downloading.add(src)
+                self._store.download(src)
+            return src
+        if scheme == "http":
+            return src
+        path = url.toLocalFile() if scheme == "file" else src if _DRIVE_PATH_RE.match(src) else ""
+        # Word、QQ 粘过来的图是本机临时文件；网络共享路径不读，见 docs/adr/0015。
+        if not path or path.startswith(("//", "\\\\")) or not imageFileFormat(path):
+            return None
+        return self._store.copyFile(path)
+
+    def _onDownloaded(self, url: str, reference: str) -> None:
+        self._downloading.discard(url)
+        if not reference:
+            return
+        document = self.document()
+        needle, replacement = imageMarkdown(url), imageMarkdown(reference)
+        cursor = document.find(needle)
+        while not cursor.isNull():
+            cursor.insertText(replacement)
+            cursor = document.find(needle, cursor)
+
+    def _insertText(self, text: str) -> None:
+        cursor = self.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText(text)
+        cursor.endEditBlock()
+        self._showCursor(cursor)
+
+    def _insertLines(self, text: str) -> None:
+        """Insert ``text`` on lines of its own, splitting the current line if needed."""
+        cursor = self.textCursor()
+        cursor.beginEditBlock()
+        cursor.removeSelectedText()
+        prefix = "" if cursor.atBlockStart() else "\n"
+        suffix = "" if cursor.atBlockEnd() else "\n"
+        cursor.insertText(prefix + text + suffix)
+        cursor.endEditBlock()
+        if suffix:
+            cursor.movePosition(QTextCursor.MoveOperation.PreviousCharacter)
+        self._showCursor(cursor)
+
+    def _showCursor(self, cursor: QTextCursor) -> None:
+        self.setTextCursor(cursor)
+        self.ensureCursorVisible()
