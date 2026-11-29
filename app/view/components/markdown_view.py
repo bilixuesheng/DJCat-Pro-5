@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QLabel, QWidget
 from qfluentwidgets import SmoothScrollDelegate, isDarkTheme
 
 from app.common.app_font import DEFAULT_CJK_FAMILIES, DEFAULT_LATIN_FAMILIES
+from app.config.paths import APP_DATA_DIR
 from app.view.components.scroll_area import trackTouchScroller
 from pyqt_github_markdown import DARK, LIGHT, MarkdownWidget, Theme
 
@@ -42,8 +43,10 @@ class MarkdownView(MarkdownWidget):
         parent: QWidget | None = None,
         largeText: bool = False,
         transparentBackground: bool = False,
+        imageRoot=APP_DATA_DIR,
     ):
-        super().__init__(DARK if isDarkTheme() else LIGHT, parent)
+        # Pasted Image 在正文里只写「粘贴图片/…」这样的短名字，相对 App Data Directory 找。
+        super().__init__(DARK if isDarkTheme() else LIGHT, parent, imageRoot)
         self._largeText = largeText
         self._transparentBackground = transparentBackground
         if largeText:

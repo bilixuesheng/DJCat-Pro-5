@@ -17,9 +17,12 @@ from pyqt_github_markdown.theme import LIGHT, Theme
 class MarkdownWidget(QWidget):
     linkClicked = Signal(str)
 
-    def __init__(self, theme: Theme = LIGHT, parent: QWidget | None = None):
+    def __init__(
+        self, theme: Theme = LIGHT, parent: QWidget | None = None, imageRoot=None
+    ):
         super().__init__(parent)
         self._theme = theme
+        self._imageRoot = imageRoot  # relative image paths resolve against it
         self._tree = None  # cached SyntaxTreeNode so setTheme can rebuild (code colours are baked in)
         self._scroll = QScrollArea(self)
         self._content = QWidget()
@@ -82,7 +85,9 @@ class MarkdownWidget(QWidget):
         if self._tree is None:
             self._contentLayout.addStretch(1)
             return
-        for widget in markdownRenderer.buildDocument(self._tree, self._theme):
+        for widget in markdownRenderer.buildDocument(
+            self._tree, self._theme, self._imageRoot
+        ):
             self._contentLayout.addWidget(widget)
         self._contentLayout.addStretch(1)
         for label in self._content.findChildren(QLabel):

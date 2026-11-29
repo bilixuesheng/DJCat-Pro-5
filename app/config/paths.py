@@ -42,6 +42,8 @@ PROGRAM_DIR = APP_DATA_DIR / "Program"
 APP_STORE_CACHE_DIR = APP_DATA_DIR / "AppStoreCache"
 APP_STORE_DOWNLOAD_DIR = APP_STORE_CACHE_DIR / "downloads"
 HOME_CARD_ICON_DIR = APP_DATA_DIR / "HomeCardIcons"
+# 文件夹名就是正文里 Pasted Image 短名字的前缀（「粘贴图片/…」），改名会让已有的投送找不到图。
+PASTED_IMAGE_DIR = APP_DATA_DIR / "粘贴图片"
 
 
 def isPortable() -> bool:

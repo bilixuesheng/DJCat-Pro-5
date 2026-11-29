@@ -51,12 +51,20 @@ _Avoid_: Tray Home Card、复制卡片、独立托盘动作
 ### 课堂展示
 
 **Projection**:
-"全屏投送"产生的一次文字展示，由标题和正文组成，正文可使用纯文本或 Markdown。Projection 可全屏或窗口化显示，也可 Collapse 为 Floating Button。启用启动恢复后，程序退出时仍未关闭的 Projection 会在下一次启动时自动恢复。
+"全屏投送"产生的一次文字展示，由标题和正文组成，正文可使用纯文本或 Markdown。Markdown 正文可以插入 Pasted Image、本机盘符路径或 https 地址的图片，不能用网络共享路径。Projection 可全屏或窗口化显示，也可 Collapse 为 Floating Button。启用启动恢复后，程序退出时仍未关闭的 Projection 会在下一次启动时自动恢复。
 _Avoid_: Broadcast（项目中 Broadcast Task 指音频定时播报，不是文字展示）、投屏（不传输屏幕或视频）、presentation
 
 **Projection Snapshot**:
 最近一次已经开始的 Projection 的本地快照，保存标题、正文、Markdown 模式和是否仍在投送。关闭投送后保留内容用于手动导入，但不再参与下次启动恢复。
 _Avoid_: Projection、editor draft、template
+
+**Pasted Image（粘贴图片）**:
+往 Projection 编辑器里粘贴图片时，电教猫在 App Data Directory 里另存的一份图片，正文里只写它的短名字（`粘贴图片/…`）。它随 Storage Migration 一起搬；Projection Snapshot 不再引用它以后，下次启动时删除。它不是 Cache，清除缓存不删它。
+_Avoid_: 缓存图片、附件、本地图片（那是用户自己的文件）
+
+**Alert（提示块）**:
+Markdown 正文里以 `[!NOTE]`、`[!TIP]`、`[!IMPORTANT]`、`[!WARNING]` 或 `[!CAUTION]` 开头的引用，带标题行和一根该种类颜色的竖条。其后只隔空行的引用仍属于同一个 Alert，遇到下一个标记才另起一个。
+_Avoid_: 警告块（WARNING 只是其中一种）、callout、admonition
 
 **Exam Countdown**:
 "考试倒计时"产生的一次临时计时，具有初始时长、剩余时长、倒计时标题、结束时标题和语音提醒开关。关闭后不保存进度。

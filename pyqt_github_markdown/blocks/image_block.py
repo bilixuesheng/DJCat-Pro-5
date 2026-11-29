@@ -1,22 +1,30 @@
 import http.client
 import ipaddress
 import math
+import os
 import queue
+import re
 import socket
+import sys
 import threading
 import time
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
-from PySide6.QtCore import QBuffer, QIODevice, QSize, Qt, QUrl, Signal
-from PySide6.QtGui import QImageReader, QPixmap
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QBuffer, QIODevice, QRect, QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QImage, QImageReader, QPainter, QPixmap
+from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-_MAX_WIDTH = 760
 _MAX_BYTES = 10 * 1024 * 1024
 _MAX_PIXELS = 20_000_000
 _MAX_DIMENSION = 8192
+_MAX_LOCAL_BYTES = 100 * 1024 * 1024
+_MAX_LOCAL_PIXELS = 100_000_000
+_MAX_LOCAL_DIMENSION = 30_000
+# 解码后的上限：按正文宽度缩小显示，不再固定 760 宽；4K 全屏也够清楚，8 张图合计不过 128 MB。
+_MAX_RENDER_WIDTH = 3840
 _MAX_RENDER_DIMENSION = 4096
-_MAX_RENDER_PIXELS = 1_000_000
+_MAX_RENDER_PIXELS = 4_000_000
 _TIMEOUT_MS = 10_000
 _TOTAL_TIMEOUT_SECONDS = 30
 _MAX_REDIRECTS = 5
@@ -269,20 +277,170 @@ def _fetchRemoteImage(url: str, cancelEvent, setConnection) -> bytes:
     raise OSError("远程图片重定向过多")
 
 
-def _loadLocalPixmap(src: str) -> QPixmap | None:
-    if not src.startswith(":/"):
+_DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def resolveImageSource(src: str, root) -> tuple[str, str]:
+    """Classify an image ``src`` as given by markdown-it (percent-encoded).
+
+    Returns ``(kind, value)``: ``resource`` (a ``:/`` path), ``remote`` (a public https URL),
+    ``local`` (a file path) or ``unsupported`` (value is the address for messages).
+    """
+    if src.startswith(":/"):
+        return "resource", src
+    if urlsplit(src).scheme.lower() == "https":
+        return ("remote", src) if ImagePlaceholder._isSafeRemote(QUrl(src)) else ("unsupported", src)
+    decoded = unquote(src).strip().strip('"').strip()
+    if decoded.lower().startswith("file:"):
+        parts = urlsplit(decoded)
+        # file://server/… 和 file:////server/… 都是网络共享。
+        if parts.netloc not in ("", "localhost") or parts.path.startswith("//"):
+            return "unsupported", decoded
+        decoded = parts.path[1:] if _DRIVE_PATH_RE.match(parts.path[1:]) else parts.path
+    # 读网络共享时 Windows 会连那台服务器并递上本机登录凭据的哈希，见 docs/adr/0015。
+    if decoded.startswith(("\\\\", "//", "\\/", "/\\")):
+        return "unsupported", decoded
+    if _DRIVE_PATH_RE.match(decoded):
+        return "local", decoded
+    if sys.platform != "win32" and decoded.startswith("/"):
+        return "local", decoded
+    if root is not None and decoded and not decoded.startswith(("/", "\\")) and ":" not in decoded:
+        return "local", str(Path(root) / decoded)
+    return "unsupported", decoded
+
+
+def fetchRemoteImage(url: str, cancelEvent=None) -> bytes:
+    """Download a public https image under the same limits as a Markdown image."""
+    return _fetchRemoteImage(url, cancelEvent or threading.Event(), lambda _connection: True)
+
+
+def _boundedScale(size: QSize, maxPixels: int) -> float:
+    return min(
+        1.0,
+        _MAX_RENDER_WIDTH / size.width(),
+        _MAX_RENDER_DIMENSION / size.height(),
+        math.sqrt(maxPixels / (size.width() * size.height())),
+    )
+
+
+def _readImage(reader: QImageReader, maxDimension: int, maxPixels: int) -> QImage | None:
+    size = reader.size()
+    if not size.isValid() or (
+        size.width() > maxDimension
+        or size.height() > maxDimension
+        or size.width() * size.height() > maxPixels
+    ):
         return None
-    pixmap = QPixmap(src)
-    return pixmap if not pixmap.isNull() else None
+    scale = _boundedScale(size, _MAX_RENDER_PIXELS)
+    if scale < 1:
+        reader.setScaledSize(
+            QSize(max(1, int(size.width() * scale)), max(1, int(size.height() * scale)))
+        )
+    image = reader.read()
+    if (
+        image.isNull()
+        or image.width() > _MAX_RENDER_WIDTH
+        or image.height() > _MAX_RENDER_DIMENSION
+        or image.width() * image.height() > _MAX_RENDER_PIXELS
+    ):
+        return None
+    return image
+
+
+def decodeImageBytes(data: bytes) -> QImage | None:
+    buffer = QBuffer()
+    buffer.setData(data)
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    try:
+        return _readImage(QImageReader(buffer), _MAX_DIMENSION, _MAX_PIXELS)
+    finally:
+        buffer.close()
+
+
+def _readLocalImage(path: str) -> tuple[QImage | None, str]:
+    try:
+        if not os.path.isfile(path):
+            return None, "找不到图片"
+        if os.path.getsize(path) > _MAX_LOCAL_BYTES:
+            return None, "无法读取图片"
+    except OSError:
+        return None, "找不到图片"
+    reader = QImageReader(path)
+    reader.setAutoTransform(True)
+    image = _readImage(reader, _MAX_LOCAL_DIMENSION, _MAX_LOCAL_PIXELS)
+    return (image, "") if image is not None else (None, "无法读取图片")
+
+
+class _ImageView(QWidget):
+    """Draws the image no wider than its own width and never larger than the image."""
+
+    # 没有自己的布局：QWidgetItem 遇到带布局的控件只问布局的 heightForWidth，不调这里的。
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.pixmap = None
+        self._scaled = None
+        policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def setPixmap(self, pixmap: QPixmap) -> None:
+        self.pixmap = pixmap
+        self._scaled = None
+        self.updateGeometry()
+        self.update()
+
+    def displaySize(self, width: int | None = None) -> QSize:
+        if self.pixmap is None:
+            return QSize()
+        natural = self.sizeHint()
+        available = self.width() if width is None else width
+        if available <= 0 or natural.width() <= available:
+            return natural
+        return QSize(available, max(1, round(natural.height() * available / natural.width())))
+
+    def sizeHint(self) -> QSize:
+        if self.pixmap is None:
+            return QSize()
+        ratio = self.pixmap.devicePixelRatio() or 1
+        return QSize(round(self.pixmap.width() / ratio), round(self.pixmap.height() / ratio))
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, 0)
+
+    def heightForWidth(self, width: int) -> int:
+        return self.displaySize(width).height()
+
+    def paintEvent(self, event) -> None:
+        if self.pixmap is None:
+            return
+        size = self.displaySize()
+        ratio = self.devicePixelRatioF()
+        key = (size.width(), size.height(), ratio)
+        # 透明正文每滚一帧都整块重画，缩放好的图留着，不每帧重新平滑缩放。
+        if self._scaled is None or self._scaled[0] != key:
+            scaled = self.pixmap.scaled(
+                QSize(round(size.width() * ratio), round(size.height() * ratio)),
+                Qt.AspectRatioMode.IgnoreAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            scaled.setDevicePixelRatio(ratio)
+            self._scaled = (key, scaled)
+        painter = QPainter(self)
+        painter.drawPixmap(QRect(0, 0, size.width(), size.height()), self._scaled[1])
 
 
 class ImagePlaceholder(QWidget):
-    _remoteLoaded = Signal(object)
+    _loaded = Signal(object, str)
 
-    def __init__(self, alt: str, src: str, parent: QWidget | None = None):
+    def __init__(
+        self, alt: str, src: str, parent: QWidget | None = None, root=None
+    ):
         super().__init__(parent)
         self._alt = alt
         self._src = src
+        self._kind, self._address = resolveImageSource(src, root)
+        self._view = _ImageView()
         self._remoteCancelEvent = threading.Event()
         self._remoteConnectionLock = threading.Lock()
         self._remoteConnection = None
@@ -290,31 +448,36 @@ class ImagePlaceholder(QWidget):
         self._label = QLabel()
         self._rootLayout = QVBoxLayout(self)
         self.destroyed.connect(self._remoteCancelEvent.set)
-        self._remoteLoaded.connect(
-            self._finishRemoteLoad,
-            Qt.ConnectionType.QueuedConnection,
-        )
+        self._loaded.connect(self._finishLoad, Qt.ConnectionType.QueuedConnection)
         self._initWidget()
         self._initLayout()
 
     def _initWidget(self) -> None:
-        pixmap = _loadLocalPixmap(self._src)
-        if self._isRemote():
-            self._setPlaceholder(f"⏳ {self._alt or self._src}")
+        self._view.hide()
+        self._label.setTextFormat(Qt.TextFormat.PlainText)
+        self._label.setWordWrap(True)
+        if self._kind == "resource":
+            pixmap = QPixmap(self._address)
+            if pixmap.isNull():
+                self._fail("无法读取图片")
+            else:
+                self._showPixmap(pixmap)
+        elif self._kind == "remote":
+            self._setPlaceholder(f"⏳ {self._name()}")
             self._loadRemote()
-        elif pixmap is not None:
-            if pixmap.width() > _MAX_WIDTH:
-                pixmap = pixmap.scaledToWidth(_MAX_WIDTH, Qt.SmoothTransformation)
-            self._label.setPixmap(pixmap)
+        elif self._kind == "local":
+            self._setPlaceholder(f"⏳ {self._name()}")
+            self._loadLocal()
         else:
-            self._setPlaceholder(f"\U0001f5bc  {self._alt or self._src}")
+            self._fail("不支持的图片地址")
 
     def _initLayout(self) -> None:
         self._rootLayout.setContentsMargins(0, 0, 0, 0)
-        self._rootLayout.addWidget(self._label, 0, Qt.AlignLeft)
+        self._rootLayout.addWidget(self._label)
+        self._rootLayout.addWidget(self._view)
 
-    def _isRemote(self) -> bool:
-        return self._isSafeRemote(QUrl(self._src))
+    def _name(self) -> str:
+        return self._alt or (self._address if self._kind != "remote" else self._src)
 
     @staticmethod
     def _isSafeRemote(url: QUrl) -> bool:
@@ -328,14 +491,41 @@ class ImagePlaceholder(QWidget):
         except ValueError:
             return True
 
+    def pixmap(self) -> QPixmap | None:
+        return self._view.pixmap
+
+    def displaySize(self, width: int | None = None) -> QSize:
+        return self._view.displaySize(width)
+
     def _setPlaceholder(self, text: str) -> None:
         self.setObjectName("image-placeholder")
         self._label.setText(text)
         self._label.setObjectName("paragraph")
 
+    def _fail(self, reason: str) -> None:
+        self._setPlaceholder(f"\U0001f5bc  {reason}：{self._name()}")
+
+    def _showPixmap(self, pixmap: QPixmap) -> None:
+        self.setObjectName("image")
+        self._label.hide()
+        self._view.setPixmap(pixmap)
+        self._view.show()
+
+    def _loadLocal(self) -> None:
+        def read():
+            image, reason = _readLocalImage(self._address)
+            if self._remoteCancelEvent.is_set():
+                return
+            try:
+                self._loaded.emit(image, reason)
+            except RuntimeError:
+                pass
+
+        threading.Thread(target=read, daemon=True, name="markdown-image-file").start()
+
     def _loadRemote(self) -> None:
         if not _REMOTE_THREAD_SLOTS.acquire(blocking=False):
-            self._rejectRemote()
+            self._fail("图片下载失败")
             return
         try:
             thread = threading.Thread(
@@ -348,20 +538,21 @@ class ImagePlaceholder(QWidget):
         except Exception:
             self._remoteThread = None
             _REMOTE_THREAD_SLOTS.release()
-            self._rejectRemote()
-
-    def _rejectRemote(self) -> None:
-        self._setPlaceholder(f"\U0001f5bc  {self._alt or self._src}")
+            self._fail("图片下载失败")
 
     def _downloadRemote(self) -> None:
+        image, reason = None, "图片下载失败"
         try:
             data = _fetchRemoteImage(
                 self._src,
                 self._remoteCancelEvent,
                 self._setRemoteConnection,
             )
+            if isinstance(data, bytes) and len(data) <= _MAX_BYTES:
+                image = decodeImageBytes(data)
+                reason = "" if image is not None else "无法读取图片"
         except Exception:
-            data = None
+            pass
         finally:
             self._setRemoteConnection(None)
             self._remoteThread = None
@@ -369,7 +560,7 @@ class ImagePlaceholder(QWidget):
         if self._remoteCancelEvent.is_set():
             return
         try:
-            self._remoteLoaded.emit(data)
+            self._loaded.emit(image, reason)
         except RuntimeError:
             pass
 
@@ -380,17 +571,11 @@ class ImagePlaceholder(QWidget):
             self._remoteConnection = connection
             return True
 
-    def _finishRemoteLoad(self, data) -> None:
-        if not isinstance(data, bytes) or len(data) > _MAX_BYTES:
-            self._setPlaceholder(f"\U0001f5bc  {self._alt or self._src}")
+    def _finishLoad(self, image, reason: str) -> None:
+        if not isinstance(image, QImage) or image.isNull():
+            self._fail(reason or "无法读取图片")
             return
-
-        pixmap = self._decode(data)
-        if pixmap is None:
-            self._setPlaceholder(f"\U0001f5bc  {self._alt or self._src}")
-            return
-        self._label.clear()
-        self._label.setPixmap(pixmap)
+        self._showPixmap(QPixmap.fromImage(image))
 
     def _cancelRemote(self) -> None:
         self._remoteCancelEvent.set()
@@ -399,45 +584,6 @@ class ImagePlaceholder(QWidget):
             self._remoteConnection = None
         if connection is not None:
             connection.close()
-
-    @staticmethod
-    def _decode(data: bytes) -> QPixmap | None:
-        buffer = QBuffer()
-        buffer.setData(data)
-        buffer.open(QIODevice.OpenModeFlag.ReadOnly)
-        reader = QImageReader(buffer)
-        size = reader.size()
-        if not size.isValid() or (
-            size.width() > _MAX_DIMENSION
-            or size.height() > _MAX_DIMENSION
-            or size.width() * size.height() > _MAX_PIXELS
-        ):
-            buffer.close()
-            return None
-        scale = min(
-            1.0,
-            _MAX_WIDTH / size.width(),
-            _MAX_RENDER_DIMENSION / size.height(),
-            math.sqrt(_MAX_RENDER_PIXELS / (size.width() * size.height())),
-        )
-        if scale < 1:
-            reader.setScaledSize(
-                QSize(
-                    max(1, int(size.width() * scale)),
-                    max(1, int(size.height() * scale)),
-                )
-            )
-        image = reader.read()
-        buffer.close()
-        if (
-            image.isNull()
-            or image.width() > _MAX_WIDTH
-            or image.height() > _MAX_RENDER_DIMENSION
-        ):
-            return None
-        if image.width() * image.height() > _MAX_RENDER_PIXELS:
-            return None
-        return QPixmap.fromImage(image)
 
     def closeEvent(self, event) -> None:
         self._cancelRemote()

@@ -1,6 +1,8 @@
 import socket
+import tempfile
 import threading
 import time
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -21,7 +23,7 @@ from app.view.pages.broadcast_page import BroadcastWindow
 from app.view.windows.main_window import UpdateDialog
 from pyqt_github_markdown.blocks import BlockQuote, CodeBlock, ListBlock, TableBlock
 from pyqt_github_markdown.blocks import image_block as imageBlockModule
-from pyqt_github_markdown.blocks.image_block import ImagePlaceholder
+from pyqt_github_markdown.blocks.image_block import ImagePlaceholder, resolveImageSource
 from pyqt_github_markdown.markdown_service import markdownService
 from pyqt_github_markdown.renderer import markdownRenderer
 from pyqt_github_markdown.theme import DARK, LIGHT
@@ -71,6 +73,67 @@ class MarkdownRendererTest(TestCase):
         self.assertIsInstance(code, CodeBlock)
         code.onCopyClicked()
         self.assertEqual(QApplication.clipboard().text(), "print(1)\n")
+
+    def testSingleNewlineIsALineBreak(self):
+        paragraph = self._render("第一行\n第二行")[0]
+
+        self.assertEqual(paragraph.text(), "第一行<br>第二行")
+
+    def testAlertMarkerLineLeavesNoEmptyFirstLine(self):
+        alert = self._render("> [!WARNING]\n> 第一行\n> 第二行")[0]
+
+        body = alert.findChildren(QLabel, "paragraph")
+        self.assertEqual([label.text() for label in body], ["第一行<br>第二行"])
+
+    def testBlankLineSeparatedQuotesStayInTheAlertUntilTheNextMarker(self):
+        blocks = self._render(
+            "> [!WARNING]\n> 第一行\n\n> 第二行\n\n> 第三行\n\n"
+            "> [!NOTE]\n> 另一块\n\n> 接着另一块"
+        )
+
+        self.assertEqual(
+            [block.property("kind") for block in blocks], ["warning", "note"]
+        )
+        self.assertEqual(
+            [label.text() for label in blocks[0].findChildren(QLabel, "paragraph")],
+            ["第一行", "第二行", "第三行"],
+        )
+        self.assertEqual(
+            [label.text() for label in blocks[1].findChildren(QLabel, "paragraph")],
+            ["另一块", "接着另一块"],
+        )
+
+    def testBlankLineSeparatedPlainQuotesAreOneQuote(self):
+        blocks = self._render("> 甲\n\n> 乙\n\n正文\n\n> 丙")
+
+        self.assertEqual(
+            [type(block).__name__ for block in blocks],
+            ["BlockQuote", "QLabel", "BlockQuote"],
+        )
+        self.assertEqual(len(blocks[0].findChildren(QLabel, "paragraph")), 2)
+
+    def testImageAmongTextGetsItsOwnLine(self):
+        blocks = self._render("作业见 ![图](https://127.0.0.1/a.png) 第二页")
+
+        self.assertEqual(
+            [type(block).__name__ for block in blocks],
+            ["QLabel", "ImagePlaceholder", "QLabel"],
+        )
+        self.assertEqual(blocks[0].text(), "作业见")
+        self.assertEqual(blocks[2].text(), "第二页")
+        for block in blocks:
+            block.deleteLater()
+
+    def testImageLinesInsideAnAlertStayInTheAlert(self):
+        alert = self._render("> [!TIP]\n> 看图\n> ![](https://127.0.0.1/a.png)")[0]
+
+        self.assertIsNotNone(alert.findChild(ImagePlaceholder))
+        self.assertEqual(
+            [label.text() for label in alert.findChildren(QLabel, "paragraph")
+             if label.parent() is alert],
+            ["看图"],
+        )
+        alert.deleteLater()
 
     def testRendererEscapesRawHtmlAndRendersInlineLinks(self):
         html = self._render("<script>alert(1)</script>")[0]
@@ -259,16 +322,11 @@ class MarkdownRendererTest(TestCase):
                 "https://images.example.test/image.png",
             )
             image.show()
-            self._waitFor(
-                lambda: (
-                    image.findChild(QLabel).pixmap() is not None
-                    and not image.findChild(QLabel).pixmap().isNull()
-                )
-            )
+            self._waitFor(lambda: image.pixmap() is not None)
 
-        pixmap = image.findChild(QLabel).pixmap()
+        pixmap = image.pixmap()
         self.assertFalse(pixmap.isNull())
-        self.assertLessEqual(pixmap.width(), 760)
+        self.assertEqual(pixmap.width(), 12)
         image.deleteLater()
 
     def testRemoteImagesRejectPrivateAndNonHttpsTargets(self):
@@ -429,17 +487,17 @@ class MarkdownRendererTest(TestCase):
         self.assertEqual(sum(isinstance(widget, QLabel) for widget in widgets), 12)
 
     def testRemoteImageDecoderScalesBeforeKeepingThePixmap(self):
-        image = QImage(2000, 1000, QImage.Format.Format_ARGB32)
+        image = QImage(6000, 2000, QImage.Format.Format_ARGB32)
         image.fill(Qt.GlobalColor.red)
         buffer = QBuffer()
         buffer.open(QIODevice.OpenModeFlag.WriteOnly)
         image.save(buffer, "PNG")
 
-        pixmap = ImagePlaceholder._decode(bytes(buffer.data()))
+        decoded = imageBlockModule.decodeImageBytes(bytes(buffer.data()))
 
-        self.assertIsNotNone(pixmap)
-        self.assertLessEqual(pixmap.width(), 760)
-        self.assertLessEqual(pixmap.width() * pixmap.height(), 1_000_000)
+        self.assertIsNotNone(decoded)
+        self.assertLessEqual(decoded.width(), 3840)
+        self.assertLessEqual(decoded.width() * decoded.height(), 4_000_000)
 
     def testRemoteImageDecoderRejectsOversizedImages(self):
         image = QImage(8193, 1, QImage.Format.Format_ARGB32)
@@ -448,13 +506,20 @@ class MarkdownRendererTest(TestCase):
         buffer.open(QIODevice.OpenModeFlag.WriteOnly)
         image.save(buffer, "PNG")
 
-        self.assertIsNone(ImagePlaceholder._decode(bytes(buffer.data())))
+        self.assertIsNone(imageBlockModule.decodeImageBytes(bytes(buffer.data())))
 
-    def testMarkdownImageDoesNotReadLocalOrUncPaths(self):
-        with patch("pyqt_github_markdown.blocks.image_block.QPixmap") as pixmap:
+    def testMarkdownImageNeverReadsUncPaths(self):
+        with (
+            patch("pyqt_github_markdown.blocks.image_block.QPixmap") as pixmap,
+            patch("pyqt_github_markdown.blocks.image_block.QImageReader") as reader,
+            patch("pyqt_github_markdown.blocks.image_block.os.path.isfile") as isfile,
+        ):
             image = ImagePlaceholder("unsafe", r"\\attacker\share\image.png")
+            QTest.qWait(50)
 
         pixmap.assert_not_called()
+        reader.assert_not_called()
+        isfile.assert_not_called()
         self.assertIn("unsafe", image.findChild(QLabel).text())
         image.deleteLater()
 
@@ -723,3 +788,122 @@ class MarkdownRendererTest(TestCase):
 
         dialog.close()
         parent.close()
+
+
+def _imageSrc(markdown: str) -> str:
+    inline = markdownService.toTree(markdown).children[0].children[0]
+    images = [node for node in inline.children if node.type == "image"]
+    assert images, f"not parsed as an image: {markdown!r}"
+    return images[0].attrs["src"]
+
+
+class MarkdownImageTest(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance()
+
+    def _waitFor(self, predicate):
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            self.app.processEvents()
+            if predicate():
+                return
+            QTest.qWait(10)
+        self.fail("timed out waiting for Qt event")
+
+    def _tempDir(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        return Path(directory.name)
+
+    def _placeholderText(self, image):
+        return image.findChild(QLabel).text()
+
+    def testDrivePathsQuotesAndFileUrlsResolveToLocalFiles(self):
+        cases = {
+            r"![](C:\Users\张三\Desktop\作业.png)": r"C:\Users\张三\Desktop\作业.png",
+            "![](C:/Users/a/x.png)": "C:/Users/a/x.png",
+            "![](file:///C:/Users/a/x.png)": "C:/Users/a/x.png",
+            r'![]("C:\a\x.png")': r"C:\a\x.png",
+            r"![](C:\Users\a b\作业 1.png)": r"C:\Users\a b\作业 1.png",
+            r'![图]("C:\Users\a b\x.JPG")': r"C:\Users\a b\x.JPG",
+            r"![](<D:\图片\作业(1).png>)": r"D:\图片\作业(1).png",
+        }
+        for markdown, expected in cases.items():
+            with self.subTest(markdown=markdown):
+                self.assertEqual(
+                    resolveImageSource(_imageSrc(markdown), None),
+                    ("local", expected),
+                )
+
+    def testNetworkSharesAreNeverRead(self):
+        for markdown in (
+            r"![](\\server\share\x.png)",
+            "![](//server/share/x.png)",
+            "![](file://server/share/x.png)",
+            "![](file:////server/share/x.png)",
+        ):
+            with self.subTest(markdown=markdown):
+                self.assertEqual(
+                    resolveImageSource(_imageSrc(markdown), Path("D:/data"))[0],
+                    "unsupported",
+                )
+
+    def testRelativePathsResolveAgainstTheImageRoot(self):
+        src = _imageSrc("![](粘贴图片/20261129-1.png)")
+
+        self.assertEqual(
+            resolveImageSource(src, Path("D:/data")),
+            ("local", str(Path("D:/data") / "粘贴图片" / "20261129-1.png")),
+        )
+        self.assertEqual(resolveImageSource(src, None)[0], "unsupported")
+
+    def testLocalImageLoadsInTheBackgroundAndShrinksToTheWidth(self):
+        root = self._tempDir()
+        (root / "粘贴图片").mkdir()
+        picture = QImage(400, 200, QImage.Format.Format_ARGB32)
+        picture.fill(Qt.GlobalColor.blue)
+        picture.save(str(root / "粘贴图片" / "a.png"))
+        view = MarkdownView(imageRoot=root)
+        self.addCleanup(view.deleteLater)
+        view.resize(300, 400)
+        view.show()
+
+        view.setMarkdown("![](粘贴图片/a.png)")
+        image = view._content.findChild(ImagePlaceholder)
+        self._waitFor(lambda: image.pixmap() is not None)
+        self.app.processEvents()
+
+        self.assertEqual(image.heightForWidth(200), 100)
+        self.assertEqual(image.heightForWidth(800), 200)  # 小图不放大
+        self.assertLessEqual(image.displaySize().width(), image.width())
+        self.assertLess(image.displaySize().width(), 400)
+        # 布局真给了这个高度，而不只是 heightForWidth 算得对。
+        self._waitFor(lambda: image.height() == image.displaySize().height() > 0)
+
+        view.resize(900, 400)
+        self._waitFor(lambda: image.displaySize().width() == 400)
+
+    def testFailedImagesSayWhy(self):
+        root = self._tempDir()
+        (root / "broken.png").write_bytes(b"not an image")
+        cases = (
+            ("", "C:/没有这个文件/作业.png", "找不到图片：C:/没有这个文件/作业.png"),
+            ("坏图", "broken.png", "无法读取图片：坏图"),
+            ("", "http://example.test/a.png", "不支持的图片地址：http://example.test/a.png"),
+        )
+        for alt, src, message in cases:
+            with self.subTest(src=src):
+                image = ImagePlaceholder(alt, src, root=root)
+                self.addCleanup(image.deleteLater)
+                self._waitFor(lambda: message in self._placeholderText(image))
+
+        with patch.object(
+            imageBlockModule, "_fetchRemoteImage", side_effect=OSError("offline")
+        ):
+            image = ImagePlaceholder("", "https://images.example.test/a.png")
+            self.addCleanup(image.deleteLater)
+            self._waitFor(
+                lambda: "图片下载失败：https://images.example.test/a.png"
+                in self._placeholderText(image)
+            )

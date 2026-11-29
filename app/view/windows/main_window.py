@@ -57,6 +57,7 @@ if sys.platform == "win32":
     from qframelesswindow import AcrylicWindow
 
 from app.common import clock
+from app.common.pasted_images import cleanupPastedImages
 from app.common.application_icon import applicationIcon
 from app.common.application_version import isUpdateAvailable
 from app.common.home_card_tasks import (
@@ -618,6 +619,7 @@ class MainWindow(MSFluentWindow):
                 self._getBroadcastEditPage().restoreLastBroadcast()
             else:
                 cfg.set(cfg.lastBroadcast, {**broadcast, "active": False})
+        self._cleanupPastedImages()
 
         if isSilent:
             self.processGuard.holdLaunches(STARTUP_HOLD_SECONDS)
@@ -625,6 +627,17 @@ class MainWindow(MSFluentWindow):
         self._runApplicationHomeCardTasks(APPLICATION_STARTUP_EVENT)
         if isSilent:
             self._runApplicationHomeCardTasks(SILENT_STARTUP_EVENT)
+
+    def _cleanupPastedImages(self):
+        # 正文不作为草稿保存，下次启动时还用得着的 Pasted Image 只有 Projection Snapshot 里的。
+        broadcast = cfg.lastBroadcast.value
+        content = broadcast.get("content") if isinstance(broadcast, dict) else None
+        threading.Thread(
+            target=cleanupPastedImages,
+            args=(content if isinstance(content, str) else "", time.time()),
+            daemon=True,
+            name="pasted-image-cleanup",
+        ).start()
 
     def _updateResizeBorderWidth(self, screen=None):
         # 不用 self.screen()：它返回的 QScreen 会被 PySide 挂成本窗口的子对象，见 app/platform/screens.py。
