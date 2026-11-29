@@ -26,6 +26,8 @@ from qfluentwidgets import (
     Flyout,
     FlyoutAnimationType,
     FlyoutView,
+    InfoBar,
+    InfoBarPosition,
     LineEdit,
     MessageBox,
     MessageBoxBase,
@@ -50,7 +52,14 @@ if sys.platform == "win32":
     import win32con
     import win32gui
 
-from app.common.ai_markdown import PEAK_HOURS_TEXT, fetchQuota, machineId
+from app.common.ai_markdown import (
+    PEAK_HOURS_TEXT,
+    fetchQuota,
+    machineId,
+    protectImages,
+    restoreImages,
+)
+from app.common.pasted_images import PastedImageStore
 from app.common.update_download import isHttpsResponseChain
 from app.config.cfg import cfg
 from app.config.constants import AI_MARKDOWN_API
@@ -59,6 +68,7 @@ from app.platform.screens import screenFor
 from app.view.components.busy_glow import BusyGlowOverlay
 from app.view.components.frame_rate import trackFrameRate
 from app.view.components.markdown_view import MarkdownView
+from app.view.components.projection_content_edit import ProjectionContentEdit
 from app.view.components.scroll_area import (
     setTouchScrollSuppressed,
     trackTouchScroller,
@@ -987,7 +997,7 @@ class _AIMarkdownRequest(QObject):
 
     def __init__(self, source, parent=None):
         super().__init__(parent)
-        self._source = source
+        self._source, self._images = protectImages(source)
         self._remaining = None
         self._limit = 15
         self._cost = 1
@@ -1007,7 +1017,10 @@ class _AIMarkdownRequest(QObject):
             threading.Thread(target=response.close, daemon=True).start()
 
     def resultText(self):
-        return "".join(self._resultChunks)
+        return self.restoreImages("".join(self._resultChunks))
+
+    def restoreImages(self, text):
+        return restoreImages(text, self._images)
 
     def _stream(self):
         def emitChunk(chunk):
@@ -1180,6 +1193,7 @@ class AIMarkdownDialog(MessageBoxBase):
         self._refreshStartButton()
 
     def _onConversionFinished(self, remaining, limit, cost):
+        request = self._request
         self._request = None
         self._flushTimer.stop()
         self._flushChunks()
@@ -1188,6 +1202,9 @@ class AIMarkdownDialog(MessageBoxBase):
                 "AI 没有返回内容，请重试。", remaining, limit, cost
             )
             return
+        if request is not None:
+            self._result = request.restoreImages(self._result)
+            self.inputEdit.setPlainText(self._result)
 
         self._running = False
         self._finished = True
@@ -1319,7 +1336,11 @@ class BroadcastEditPage(QWidget):
         self.titleInput.editingFinished.connect(self._saveTitle)
         self.vBoxLayout.addWidget(self.titleInput)
 
-        self.contentInput = TextEdit(self)
+        self.pastedImages = PastedImageStore(parent=self)
+        self.contentInput = ProjectionContentEdit(
+            self.pastedImages, self.markdownCheckBox.isChecked, self
+        )
+        self.contentInput.pasteHint.connect(self._showPasteHint)
         self.contentInput.setPlaceholderText("在此输入要投送的正文")
         QScroller.grabGesture(
             self.contentInput.viewport(),
@@ -1335,6 +1356,11 @@ class BroadcastEditPage(QWidget):
         self.templateBtn.setText("导入")
         self.templateBtn.clicked.connect(self._showTemplateMenu)
 
+        self.pasteBtn = PushButton(self)
+        self.pasteBtn.setIcon(FIF.PASTE)
+        self.pasteBtn.setText("粘贴")
+        self.pasteBtn.clicked.connect(self._pasteClipboard)
+
         self.aiBtn = PushButton(self)
         self.aiBtn.setIcon(QIcon(str(ASSET_DIR / "deepseek.png")))
         self.aiBtn.setText("AI 整理 Markdown")
@@ -1348,6 +1374,7 @@ class BroadcastEditPage(QWidget):
         self.broadcastBtn.clicked.connect(self._onBroadcast)
 
         btnLayout.addWidget(self.templateBtn)
+        btnLayout.addWidget(self.pasteBtn)
         btnLayout.addWidget(self.aiBtn)
         btnLayout.addStretch(1)
         btnLayout.addWidget(self.broadcastBtn)
@@ -1391,7 +1418,7 @@ class BroadcastEditPage(QWidget):
     def _updateMarkdownUi(self):
         markdownEnabled = self.markdownCheckBox.isChecked()
         if markdownEnabled:
-            self.contentInput.setPlaceholderText("支持Markdown语法（注意，在该模式下换行要换两次）")
+            self.contentInput.setPlaceholderText("支持 Markdown 语法")
         else:
             self.contentInput.setPlaceholderText("在此输入要投送的正文")
         self.organizeCheckBox.setVisible(markdownEnabled)
@@ -1469,6 +1496,19 @@ class BroadcastEditPage(QWidget):
         finally:
             dialog.deleteLater()
             self._refreshQuota()
+
+    def _pasteClipboard(self):
+        self.contentInput.pasteFrom(QApplication.clipboard().mimeData())
+        self.contentInput.setFocus()
+
+    def _showPasteHint(self, message):
+        InfoBar.warning(
+            "粘贴",
+            message,
+            duration=3000,
+            position=InfoBarPosition.TOP,
+            parent=self,
+        )
 
     def _showTemplateMenu(self):
         menu = RoundMenu(parent=self)
@@ -1608,6 +1648,7 @@ class BroadcastEditPage(QWidget):
             self.backBtn,
             self.titleInput,
             self.templateBtn,
+            self.pasteBtn,
             self.aiBtn,
             self.organizeCheckBox,
             self.markdownCheckBox,
@@ -1691,6 +1732,7 @@ class BroadcastEditPage(QWidget):
             self.backBtn,
             self.titleInput,
             self.templateBtn,
+            self.pasteBtn,
             self.organizeCheckBox,
             self.markdownCheckBox,
         ):
@@ -1700,6 +1742,7 @@ class BroadcastEditPage(QWidget):
     def shutdown(self):
         self._saveTitle()
         self._quotaTimer.stop()
+        self.pastedImages.shutdown()
         request = self._inlineAIRequest
         if request is None:
             return

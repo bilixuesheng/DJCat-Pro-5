@@ -12,7 +12,11 @@ def inlineHtmlOf(blockNode: SyntaxTreeNode, inlineCode: str) -> str:
 
 
 def toInlineHtml(inlineNode: SyntaxTreeNode, inlineCode: str) -> str:
-    return "".join(_token(child, inlineCode) for child in inlineNode.children)
+    return inlineHtmlOfNodes(inlineNode.children, inlineCode)
+
+
+def inlineHtmlOfNodes(nodes: list[SyntaxTreeNode], inlineCode: str) -> str:
+    return "".join(_token(child, inlineCode) for child in nodes)
 
 
 def _token(node: SyntaxTreeNode, inlineCode: str) -> str:
@@ -20,7 +24,8 @@ def _token(node: SyntaxTreeNode, inlineCode: str) -> str:
         case "text":
             return html.escape(emoji.emojize(node.content, language="alias"))
         case "softbreak":
-            return " "
+            # 只隔一个换行也换行，不照 CommonMark 并成一行，见 docs/adr/0015。
+            return "<br>"
         case "hardbreak":
             return "<br>"
         case "code_inline":
@@ -37,8 +42,8 @@ def _token(node: SyntaxTreeNode, inlineCode: str) -> str:
             href = html.escape(node.attrs.get("href", ""), quote=True)
             return f'<a href="{href}">{_children(node, inlineCode)}</a>'
         case "image":
-            # Inline images among text fall back to their alt text; image-only paragraphs
-            # are caught upstream and become an ImagePlaceholder instead.
+            # Images directly in a paragraph are split out upstream into an ImagePlaceholder;
+            # one nested in a link or emphasis falls back to its alt text.
             alt = html.escape(node.content or "")
             return f"[{alt}]" if alt else ""
         case "html_inline":
