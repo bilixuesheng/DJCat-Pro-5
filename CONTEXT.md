@@ -292,6 +292,14 @@ _Avoid_: theme、CSS、System Prompt
 一次成功的 AI Markdown Conversion 的完整输入、输出和元数据快照，存储在服务端供管理员审阅。审批后可提升为 Prompt Example。
 _Avoid_: request log（那是额度和计费的元数据记录）、history、转化记录
 
+**Image Marker（图片标记）**:
+AI Markdown Conversion 发出正文前，客户端把每张 Markdown 图片换成的编号文字，通常是「【图1】」「【图2】」；正文里本来就有这种写法时改用另一种括号。整理完客户端按编号换回原图，所以服务端和 Conversion Log 里只有 Image Marker，没有图片路径。审批时要看输出是否保住了输入里的每个 Image Marker；Prompt Example 里统一写成「【图N】」。
+_Avoid_: 占位符、图片路径、【图N】标签
+
+**RLHF 模式（基于人类反馈的强化学习模式）**:
+后台里逐条审批待审 Conversion Log 的页面：通过的加入 Prompt Example，不通过的标记为未通过。名字借自 RLHF，但它不训练也不微调模型，只决定哪些例子拼进系统提示词。
+_Avoid_: 快速审批（旧名）、训练、微调
+
 **Prompt Template（提示词模板）**:
 管理员在后台编辑的 AI Markdown Conversion 全局规则文字，服务端自带一份可随时恢复的默认值。发给模型的系统提示词依次由它、Prompt Example 和 Custom Markdown Style 拼成，它只是其中第一段。
 _Avoid_: 全局系统提示词（容易误解成整份系统提示词）、提示词上半部分
