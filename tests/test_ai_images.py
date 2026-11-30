@@ -12,8 +12,12 @@ from unittest.mock import MagicMock, patch
 from werkzeug.datastructures import MultiDict
 
 from server import ai_images, ai_markdown
-from tests import test_ai_admin
-from tests.test_ai_prompt_examples import BASE_URL, ConversionLogReviewTest
+# 只借夹具：把测试类本身导进来会让 pytest 在这里再收集一遍它的测试。
+from tests import test_ai_admin, test_ai_prompt_examples
+
+BASE_URL = test_ai_prompt_examples.BASE_URL
+_borrowedLogin = test_ai_prompt_examples.ConversionLogReviewTest._login
+_borrowedLog = test_ai_prompt_examples.ConversionLogReviewTest._log
 
 JPEG = b"\xff\xd8\xff\xe0" + b"jpeg-body" * 20
 PNG = b"\x89PNG\r\n\x1a\n" + b"png-body" * 20
@@ -235,7 +239,7 @@ class ImageStorageTest(TestCase):
 class ImageApprovalTest(TestCase):
     setUp = test_ai_admin.AIAdminTest.setUp
     _csrf = test_ai_admin.AIAdminTest._csrf
-    _login = ConversionLogReviewTest._login
+    _login = _borrowedLogin
 
     def _imageLog(self, content="作业见〔图1〕", output="- 〔图1〕", marker="〔图1〕", data=JPEG):
         fileName = ai_images.storeImage(ai_markdown._imageDirectory("logs"), data, "jpg")
@@ -419,11 +423,11 @@ class ImageApprovalTest(TestCase):
 class ExampleDenoiseTest(TestCase):
     setUp = test_ai_admin.AIAdminTest.setUp
     _csrf = test_ai_admin.AIAdminTest._csrf
-    _login = ConversionLogReviewTest._login
+    _login = _borrowedLogin
     _post = ImageApprovalTest._post
 
     def _addFromLog(self, csrf, text):
-        logId = ConversionLogReviewTest._log(self, text)
+        logId = _borrowedLog(self, text)
         self._post(
             f"/admin/ai/markdown/logs/{logId}/add",
             csrf,

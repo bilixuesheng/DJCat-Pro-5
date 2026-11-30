@@ -949,27 +949,92 @@ class AIImageMarkerTest(unittest.TestCase):
                     client_ai_markdown.restoreImages(wrapped, images), "![](a.png)"
                 )
 
-    def testImagesTheAiDroppedGoAtTheEndInOrder(self):
+    def testImagesTheAiLeftOutStayOut(self):
+        # AI 看得到图，没写标记就是它决定不放这张图（常常是把图里的作业写成了文字）。
         _text, images = client_ai_markdown.protectImages("![](a.png)作业![](b.png)![](c.png)")
 
         self.assertEqual(
             client_ai_markdown.restoreImages("**作业**\n【图2】", images),
-            "**作业**\n![](b.png)\n\n![](a.png)\n![](c.png)",
+            "**作业**\n![](b.png)",
         )
+
+    def testImagesAreReadShrunkAndSentAsJpeg(self):
+        import base64
+        import threading
+
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "粘贴图片").mkdir()
+            picture = QImage(3000, 1000, QImage.Format.Format_ARGB32)
+            picture.fill(Qt.GlobalColor.transparent)
+            picture.save(str(root / "粘贴图片" / "a.png"))
+            _text, images = client_ai_markdown.protectImages(
+                "![](C:/不存在/作业.png)\n![](粘贴图片/a.png)"
+            )
+
+            sent = client_ai_markdown.loadImagesForAI(images, root, threading.Event())
+
+        # 读不到的第 1 张只发标记；第 2 张缩到长边 2400、透明处垫白，压成 JPEG。
+        self.assertEqual([image["marker"] for image in sent], ["【图2】"])
+        data = base64.b64decode(sent[0]["data"])
+        self.assertTrue(data.startswith(b"\xff\xd8\xff"))
+        decoded = QImage.fromData(data)
+        self.assertEqual((decoded.width(), decoded.height()), (2400, 800))
+        self.assertGreater(decoded.pixelColor(10, 10).lightness(), 250)
+
+    def testOrganizeSendsTheImagesWithTheText(self):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.headers = {}
+        response.ok = True
+        response.iter_lines.return_value = ["data: [DONE]"]
+        sent = [{"marker": "【图1】", "data": "AAAA"}]
+        with (
+            patch("app.view.pages.broadcast_page.loadImagesForAI", return_value=sent) as load,
+            patch("app.view.pages.broadcast_page.requests.post", return_value=response) as post,
+        ):
+            _AIMarkdownRequest("作业\n![](粘贴图片/1.png)")._stream()
+
+        self.assertEqual(post.call_args.kwargs["json"]["images"], sent)
+        self.assertEqual(load.call_args.args[0].images, ["![](粘贴图片/1.png)"])
+
+    def testMoreThanFiveImagesAreNotOrganized(self):
+        isolateCfg(self)
+        cfg.set(cfg.broadcastMarkdownEnabled, True)
+        cfg.set(cfg.organizeMarkdownBeforeBroadcast, True)
+        page = BroadcastEditPage()
+        self.addCleanup(page.close)
+        page.contentInput.setPlainText("\n".join(f"![](粘贴图片/{n}.png)" for n in range(6)))
+
+        with (
+            patch.object(page, "_startInlineAI") as organize,
+            patch.object(page, "_startBroadcast") as broadcast,
+        ):
+            page._onBroadcast()
+        organize.assert_not_called()
+        broadcast.assert_not_called()
+
+        parent = QWidget()
+        self.addCleanup(parent.close)
+        with patch.object(AIMarkdownDialog, "_fetchQuota"):
+            dialog = AIMarkdownDialog(page.contentInput.toPlainText(), parent)
+        self.addCleanup(dialog.close)
+        with (
+            patch("app.view.pages.broadcast_page.MessageBox") as message,
+            patch("app.view.pages.broadcast_page._AIMarkdownRequest.start") as start,
+        ):
+            self.assertFalse(dialog.validate())
+        start.assert_not_called()
+        self.assertIn("最多看 5 张", message.call_args.args[1])
 
     def testTextWithoutImagesIsUntouched(self):
         text, images = client_ai_markdown.protectImages("作业")
 
         self.assertEqual(text, "作业")
         self.assertEqual(client_ai_markdown.restoreImages("结果", images), "结果")
-
-    def testLostImagesStartTheirOwnParagraphAfterATableOrList(self):
-        _text, images = client_ai_markdown.protectImages("![](a.png)")
-
-        self.assertEqual(
-            client_ai_markdown.restoreImages("| A |\n| --- |\n| 1 |", images),
-            "| A |\n| --- |\n| 1 |\n\n![](a.png)",
-        )
 
     def testMarkersNeverCollideWithTextTheTeacherTyped(self):
         text, images = client_ai_markdown.protectImages("见【图1】和【图2】\n![](a.png)")

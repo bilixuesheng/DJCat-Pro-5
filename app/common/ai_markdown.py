@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import re
 import uuid
@@ -66,7 +67,8 @@ def fetchQuota():
             response.close()
 
 
-# AI 整理时图片那一行常被改写或丢掉：发出去之前换成【图N】，回来再换回原样，路径也不发到服务端。
+# AI 整理时图片那一行常被改写或丢掉：发出去之前换成【图N】（Image Marker），图片本身按编号
+# 附在请求里，回来再把标记换回原样；路径不发到服务端。理由见 docs/adr/0016。
 _IMAGE_RE = re.compile(
     r"!\[[^\]\n]*\]\((?:<[^>\n]*>|[^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)"
 )
@@ -99,18 +101,90 @@ def protectImages(text):
 
 
 def restoreImages(text, protected):
-    """Put the images back where the AI left their markers; lost ones go at the end."""
-    missing = []
+    """Put the images back where the AI left their markers.
+
+    A marker the AI left out means it chose not to show that picture (often because it
+    wrote the homework in the picture out as text), so that picture stays out.
+    """
     for index, image in enumerate(protected.images, 1):
         marker = re.escape(protected.marker.format(index))
         # 被 AI 包上加粗或斜体的标记整个换掉，否则图片落在强调里只剩说明文字。
         pattern = re.compile(rf"(\*\*\*|___|\*\*|__|~~|\*|_)?{marker}(?(1)\1)")
-        if not pattern.search(text):
-            missing.append(image)
-            continue
         text = pattern.sub(lambda _match: image, text, count=1)
         text = pattern.sub("", text)
-    if missing:
-        # 空一行另起一段：紧跟在表格、列表或 Alert 后面会被并进最后一行或最后一项。
-        text = text.rstrip("\n") + "\n\n" + "\n".join(missing)
     return text
+
+
+MAX_AI_IMAGES = 5
+TOO_MANY_IMAGES_HINT = (
+    f"AI 整理一次最多看 {MAX_AI_IMAGES} 张图片，请删掉多余的图片后再整理"
+)
+# 作业照片要看清字：长边留到 2400 px，再压到服务端收的 1.5 MB 以内。
+_AI_IMAGE_SIDE = 2400
+_AI_IMAGE_BYTES = 1_500_000
+
+
+def imageCount(text):
+    return len(_IMAGE_RE.findall(text))
+
+
+def _imageSource(markdown):
+    """The ``src`` a Markdown view would load for one ``![…](…)``, or ""."""
+    from pyqt_github_markdown.markdown_service import MarkdownService
+
+    for node in MarkdownService().toTree(markdown).walk():
+        if node.type == "image":
+            return node.attrs.get("src", "")
+    return ""
+
+
+def _encodeForAI(image):
+    """JPEG bytes of ``image`` small enough to send, or None."""
+    from PySide6.QtCore import QBuffer, QIODevice, Qt
+    from PySide6.QtGui import QColor, QImage, QPainter
+
+    if max(image.width(), image.height()) > _AI_IMAGE_SIDE:
+        image = image.scaled(
+            _AI_IMAGE_SIDE,
+            _AI_IMAGE_SIDE,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+    if image.hasAlphaChannel():
+        # JPEG 没有透明：透明的截图垫白底，否则透明处会变成黑的。
+        flattened = QImage(image.size(), QImage.Format.Format_RGB32)
+        flattened.fill(QColor("white"))
+        painter = QPainter(flattened)
+        painter.drawImage(0, 0, image)
+        painter.end()
+        image = flattened
+    for quality in (85, 75, 65, 55, 45):
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        if image.save(buffer, "JPG", quality) and buffer.size() <= _AI_IMAGE_BYTES:
+            return bytes(buffer.data())
+    return None
+
+
+def loadImagesForAI(protected, root, cancelEvent):
+    """The pictures to send with an AI Markdown Conversion: [{"marker", "data"}, …].
+
+    Read the way the Projection shows them; a picture that can't be read is left out
+    and only its marker goes.
+    """
+    from pyqt_github_markdown.blocks.image_block import loadImage
+
+    images = []
+    for index, markdown in enumerate(protected.images[:MAX_AI_IMAGES], 1):
+        if cancelEvent.is_set():
+            return []
+        image = loadImage(_imageSource(markdown), root, cancelEvent)
+        data = _encodeForAI(image) if image is not None else None
+        if data is not None:
+            images.append(
+                {
+                    "marker": protected.marker.format(index),
+                    "data": base64.b64encode(data).decode("ascii"),
+                }
+            )
+    return images

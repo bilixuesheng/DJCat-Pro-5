@@ -1,5 +1,6 @@
 """The Projection editor's body text box. The 「粘贴」 button, Ctrl+V and drag-and-drop all
-paste through ``pasteFrom()``, so they follow the same rules."""
+paste through ``pasteFrom()``, so they follow the same rules; 「插入图片」 goes through
+``insertImageFiles()``, the same way as image files copied in Explorer."""
 
 import base64
 import re
@@ -103,6 +104,16 @@ class ProjectionContentEdit(TextEdit):
             self._insertText(text)
             return
         self.pasteHint.emit(NOTHING_TO_PASTE_HINT)
+
+    def insertImageFiles(self, paths: list[str]) -> None:
+        """「插入图片」: copy the chosen files as Pasted Images, each on a line of its own."""
+        if self.isReadOnly():
+            return
+        images = [path for path in map(_localImagePath, paths) if path]
+        if images:
+            self._insertLines(
+                "\n".join(imageMarkdown(self._store.copyFile(path)) for path in images)
+            )
 
     def _imageDestination(self, src: str) -> str | None:
         if src.lower().startswith("data:"):

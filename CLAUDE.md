@@ -335,7 +335,9 @@ Exam Countdown 与 Fullscreen Clock 的标题和时间在同一处、同样大�
 
 内联整理必须保存开始时的标题和正文快照；完成后投送完整结果，用户取消时先停止接收迟到信号，再立即投送快照正文。
 
-正文里的图片不发给 AI：`_AIMarkdownRequest` 用 `ai_markdown.protectImages()` 把每张图换成【图N】（正文里老师自己写着「【图1】」时换一种括号），`resultText()`／`restoreImages()` 再换回原样，被 AI 包上加粗、斜体或删除线的标记整个换掉，AI 弄丢的按原顺序空一行补在末尾（紧跟在表格、列表后面会被并进去）。内联整理和 AI 整理对话框都经它；流式显示途中看到的是【图N】，结束时才换回。
+正文里的图片换成 Image Marker 发给 AI，图片本身随请求附上（docs/adr/0016）：`_AIMarkdownRequest` 用 `ai_markdown.protectImages()` 把每张图换成【图N】（正文里老师自己写着「【图1】」时换一种括号），在工作线程里由 `loadImagesForAI()` 读图：经 `pyqt_github_markdown` 的 `loadImage()`，与投送显示同一套来源规则（Pasted Image、盘符路径、公网网址，不读网络共享），缩到长边 2400 px、透明处垫白，压成 1.5 MB 以内的 JPEG；读不到的只发标记。`resultText()`／`restoreImages()` 再换回原样，被 AI 包上加粗、斜体或删除线的标记整个换掉；AI 没写的标记那张图就不显示，不再补在末尾（AI 看得到图，没写多半是把图里的作业写成了文字）。正文超过 `MAX_AI_IMAGES`（5）张图时不整理：「整理并投送」弹提示、什么都不投送，AI 整理对话框弹框后留在原处；额度不足按原文投送时不受这条限制。内联整理和 AI 整理对话框都经它；流式显示途中看到的是【图N】，结束时才换回。
+
+「粘贴」右边的「插入图片」用系统文件对话框多选图片，经 `ProjectionContentEdit.insertImageFiles()` 与从资源管理器复制图片文件后粘贴走同一条路：存成 Pasted Image，每张各占一行插在光标处，一次撤销。没勾 Markdown 或整理进行中时置灰。
 
 Projection 编辑器只在自己可见且处于整理模式时查额度：显示时、勾上"整理并投送"时、AI Markdown 对话框关闭后，以及期间每 30 秒一次（跟上 0 点刷新、双倍时段起止和管理员改额度）；整理结束时直接用回应带回的剩余点数，整理进行中不查。启动恢复时编辑器不可见，不会为此发请求。它和 AI Markdown 对话框各查各的，不共享额度状态。
 
@@ -389,7 +391,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/view/components/time_text.py` | Display Window 的时间：按固定数字格排字，比例字体走秒也不晃 |
 | `app/view/components/window_transition.py` | Window Transition：Display Window 在全屏、窗口化和 Floating Button 之间切换的快照形变、动画层和交接顺序 |
 | `app/view/components/setting_section.py` | Setting Section 的下钻容器、导航行、推移动画和命中高亮 |
-| `app/view/components/projection_content_edit.py` | Projection 编辑器的正文输入框：「粘贴」按钮、Ctrl+V 和拖入共用的粘贴规则 |
+| `app/view/components/projection_content_edit.py` | Projection 编辑器的正文输入框：「粘贴」按钮、Ctrl+V 和拖入共用的粘贴规则，以及「插入图片」 |
 | `app/view/components/setting_preview.py` | Setting Preview：`MainWindowReplica` 用真实组件按主窗口当前尺寸复刻整个主窗口（主页横幅、外观、字体、软件图标四处共用）、托盘菜单与任务栏、投送／倒计时／时钟窗口（标题、正文或大时间、角落按钮） |
 | `app/view/components/wallpaper_rotation.py` | Wallpaper Rotation 的概要行和编辑对话框：加图、文件夹导入、拖动排序、清空 |
 | `app/view/components/asset_icon.py` | `AssetIcon`：QFluentWidgets 没有、随程序发布在 `app/assets/icons/` 的 Fluent 风格图标 |
