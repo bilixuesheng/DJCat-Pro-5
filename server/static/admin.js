@@ -677,4 +677,364 @@
         event.preventDefault();
         submitAsync(form);
     });
+    // —— Prompt Example 编辑区：Image Marker 检查、图片和输出预览 ——
+    // 规则与客户端 app/common/ai_markdown.py 一致：四种括号是同一种标记的不同写法，
+    // 投送时被加粗的标记照样换回图片，只有输入里没有的编号会原样显示成文字。
+    const MARKER_SOURCE = "【图(\\d{1,3})】|〔图(\\d{1,3})〕|〖图(\\d{1,3})〗|【图片(\\d{1,3})】";
+    const EMPHASIS_SOURCE = "(\\*\\*\\*|___|\\*\\*|__|~~|\\*|_)";
+    const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapeHtml = (text) => text
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const findMarkers = (text) => [...text.matchAll(new RegExp(MARKER_SOURCE, "g"))].map((match) => ({
+        label: match[0],
+        index: match.index,
+        number: Number(match.slice(1).find(Boolean)),
+    }));
+
+    const templateRegExp = (template, flags = "g") => new RegExp(
+        escapeRegExp(template).replace("\\{\\}", "(\\d{1,3})"), flags,
+    );
+
+    const analyseMarkers = (input, output) => {
+        const inputLabels = [...new Set(findMarkers(input).map((marker) => marker.label))];
+        const known = new Set(inputLabels);
+        const placed = new Set();
+        const occurrences = findMarkers(output).map((marker) => {
+            const before = output.slice(0, marker.index).match(new RegExp(`${EMPHASIS_SOURCE}$`));
+            const after = output.slice(marker.index + marker.label.length);
+            const bolded = Boolean(before && after.startsWith(before[1]));
+            const extra = !known.has(marker.label) || placed.has(marker.label);
+            if (!extra) placed.add(marker.label);
+            return { ...marker, bolded, extra, outOfOrder: false };
+        });
+        let furthest = -1;
+        occurrences.filter((marker) => !marker.extra).forEach((marker) => {
+            const position = inputLabels.indexOf(marker.label);
+            if (position < furthest) marker.outOfOrder = true;
+            furthest = Math.max(furthest, position);
+        });
+        return {
+            inputLabels,
+            missing: new Set(inputLabels.filter((label) => !placed.has(label))),
+            occurrences,
+        };
+    };
+
+    const fixMarkers = (input, output) => {
+        let text = output.replace(
+            new RegExp(`${EMPHASIS_SOURCE}(${MARKER_SOURCE})\\1`, "g"),
+            (_, __, label) => label,
+        );
+        const extras = analyseMarkers(input, text).occurrences.filter((marker) => marker.extra);
+        extras.reverse().forEach((marker) => {
+            const lineStart = text.lastIndexOf("\n", marker.index - 1) + 1;
+            const lineEndIndex = text.indexOf("\n", marker.index);
+            const lineEnd = lineEndIndex === -1 ? text.length : lineEndIndex;
+            const line = text.slice(lineStart, marker.index) + text.slice(marker.index + marker.label.length, lineEnd);
+            if (line.trim()) {
+                text = text.slice(0, marker.index) + text.slice(marker.index + marker.label.length);
+            } else {
+                // 标记独占一行：连同这一行一起删，不留空行。
+                text = text.slice(0, lineStart) + text.slice(Math.min(text.length, lineEnd + 1));
+            }
+        });
+        return text;
+    };
+
+    const renderInline = (text, imageFor) => {
+        const tokens = [];
+        const keep = (html) => {
+            tokens.push(html);
+            return `\u0000${tokens.length - 1}\u0000`;
+        };
+        let html = text
+            .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, () => keep('<span class="preview-image-missing">图片</span>'))
+            .replace(new RegExp(MARKER_SOURCE, "g"), (label) => keep(imageFor(label)))
+            .replace(/`([^`\n]+)`/g, (_, code) => keep(`<code>${escapeHtml(code)}</code>`));
+        html = escapeHtml(html)
+            .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, "$1")
+            .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "<strong>$2</strong>")
+            .replace(/~~(?=\S)(.+?)(?<=\S)~~/g, "<del>$1</del>")
+            .replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?!\w)/g, "$1<em>$2</em>")
+            .replace(/(^|[^\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?!\w)/g, "$1<em>$2</em>");
+        return html.replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[Number(index)]);
+    };
+
+    // 投送的方言（docs/adr/0015）：单个换行就换行；只隔空行的引用并入上一个引用或 Alert，
+    // 遇到下一个 [!KIND] 才另起一块。
+    const renderMarkdown = (text, imageFor) => {
+        const lines = text.replace(/\r\n?/g, "\n").split("\n");
+        const blocks = [];
+        let current = null;
+        const close = () => {
+            current = null;
+        };
+        const lineHtml = (line) => renderInline(line, imageFor);
+        lines.forEach((line) => {
+            const quote = line.match(/^\s*>\s?(.*)$/);
+            if (!line.trim()) {
+                if (current?.type !== "quote") close();
+                else current.blank = true;
+                return;
+            }
+            if (quote) {
+                const alert = quote[1].match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+                if (alert || current?.type !== "quote") {
+                    current = { type: "quote", kind: alert ? alert[1].toLowerCase() : "quote", lines: [] };
+                    blocks.push(current);
+                    if (alert && alert[2]) current.lines.push(alert[2]);
+                } else if (current.blank) {
+                    current.lines.push("");
+                }
+                current.blank = false;
+                if (!alert) current.lines.push(quote[1]);
+                return;
+            }
+            if (current?.type === "quote") close();
+            if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+                blocks.push({ type: "hr" });
+                close();
+                return;
+            }
+            const heading = line.match(/^\s*(#{1,6})\s+(.*)$/);
+            if (heading) {
+                blocks.push({ type: "heading", level: heading[1].length, text: heading[2] });
+                close();
+                return;
+            }
+            const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
+            const ordered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+            if (bullet || ordered) {
+                const type = bullet ? "ul" : "ol";
+                if (current?.type !== type) {
+                    current = { type, items: [] };
+                    blocks.push(current);
+                }
+                current.items.push((bullet || ordered)[1]);
+                return;
+            }
+            if (current?.type !== "paragraph") {
+                current = { type: "paragraph", lines: [] };
+                blocks.push(current);
+            }
+            current.lines.push(line);
+        });
+        return blocks.map((block) => {
+            if (block.type === "hr") return "<hr>";
+            if (block.type === "heading") return `<h${block.level}>${lineHtml(block.text)}</h${block.level}>`;
+            if (block.type === "ul" || block.type === "ol") {
+                return `<${block.type}>${block.items.map((item) => `<li>${lineHtml(item)}</li>`).join("")}</${block.type}>`;
+            }
+            if (block.type === "quote") {
+                const body = block.lines.map(lineHtml).join("<br>");
+                if (block.kind === "quote") return `<blockquote>${body}</blockquote>`;
+                const title = block.kind[0].toUpperCase() + block.kind.slice(1);
+                // 后台的 CSP 不允许 style 属性，颜色按种类挂在类名上。
+                return `<blockquote class="preview-alert preview-alert-${block.kind}"><p class="preview-alert-title">${title}</p>${body}</blockquote>`;
+            }
+            return `<p>${block.lines.map(lineHtml).join("<br>")}</p>`;
+        }).join("");
+    };
+
+    // 上传的图片在浏览器里缩到长边 2400 px、压成 1.5 MB 以内的 JPEG，与老师电脑发来的一致。
+    const MAX_IMAGE_SIDE = 2400;
+    const MAX_IMAGE_BYTES = 1_500_000;
+    const compressImage = async (file) => {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close?.();
+        for (const quality of [0.85, 0.75, 0.65, 0.55, 0.45]) {
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+            if (blob && blob.size <= MAX_IMAGE_BYTES) {
+                return await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsDataURL(blob);
+                });
+            }
+        }
+        throw new Error("图片压缩后仍超过 1.5 MB，请换一张小一点的图");
+    };
+
+    document.querySelectorAll("[data-example-editor]").forEach((editor) => {
+        const input = editor.querySelector("[data-editor-input]");
+        const output = editor.querySelector("[data-editor-output]");
+        const chips = {
+            input: editor.querySelector('[data-marker-chips="input"]'),
+            output: editor.querySelector('[data-marker-chips="output"]'),
+        };
+        const warning = editor.querySelector("[data-marker-warning]");
+        const warningText = editor.querySelector("[data-marker-warning-text]");
+        const fixButton = editor.querySelector("[data-marker-fix]");
+        const strip = editor.querySelector("[data-image-strip]");
+        const emptyStrip = editor.querySelector("[data-image-empty]");
+        const upload = editor.querySelector("[data-image-upload]");
+        const hiddenInputs = editor.querySelector("[data-image-inputs]");
+        const preview = editor.querySelector("[data-markdown-preview]");
+        const template = editor.dataset.markerTemplate || "【图{}】";
+        const formId = input.getAttribute("form");
+        let images = JSON.parse(editor.dataset.images || "[]");
+
+        // 只有和图片同一种括号的标记才对应图片：另一种括号是老师自己写的字。
+        const imageForLabel = (label) => {
+            const match = label.match(templateRegExp(template, ""));
+            if (!match || match[0] !== label) return undefined;
+            return images.find((image) => image.n === Number(match[1]))?.url;
+        };
+        const imageFor = (label) => {
+            const url = imageForLabel(label);
+            return url
+                ? `<img class="preview-image" src="${escapeHtml(url)}" alt="${escapeHtml(label)}">`
+                : `<span class="preview-image-missing">${escapeHtml(label)}</span>`;
+        };
+
+        const chip = (label, notes, danger) => {
+            const element = document.createElement("span");
+            element.className = `marker-chip${danger ? " is-danger" : notes.length ? " is-muted" : ""}`;
+            const url = imageForLabel(label);
+            if (url) {
+                const thumbnail = document.createElement("img");
+                thumbnail.src = url;
+                thumbnail.alt = "";
+                element.append(thumbnail);
+            }
+            element.append(document.createTextNode(label.replace(/[【】〔〕〖〗]/g, "")));
+            if (notes.length) {
+                const note = document.createElement("small");
+                note.textContent = notes.join("、");
+                element.append(note);
+            }
+            return element;
+        };
+
+        const refresh = () => {
+            const result = analyseMarkers(input.value, output.value);
+            chips.input.replaceChildren(...result.inputLabels.map((label) => chip(
+                label, result.missing.has(label) ? ["输出里没放"] : [], false,
+            )));
+            chips.output.replaceChildren(...result.occurrences.map((marker) => chip(
+                marker.label,
+                marker.extra
+                    ? ["多余"]
+                    : [marker.bolded && "加粗", marker.outOfOrder && "顺序不同"].filter(Boolean),
+                marker.extra,
+            )));
+            const extras = result.occurrences.filter((marker) => marker.extra).length;
+            const bolded = result.occurrences.filter((marker) => marker.bolded && !marker.extra).length;
+            warning.hidden = !extras && !bolded;
+            warning.classList.toggle("is-danger", extras > 0);
+            warningText.textContent = extras
+                ? `输出里有 ${extras} 个输入里没有或重复的图片标记，投送时会原样显示成文字。`
+                : `输出里有 ${bolded} 个图片标记被加粗了，示例会教 AI 也这样写。`;
+            preview.innerHTML = renderMarkdown(output.value, imageFor);
+        };
+
+        const syncImages = () => {
+            images.sort((a, b) => a.n - b.n);
+            hiddenInputs.replaceChildren(...images.map((image) => {
+                const field = document.createElement("input");
+                field.type = "hidden";
+                field.name = "image";
+                field.value = image.value;
+                if (formId) field.setAttribute("form", formId);
+                return field;
+            }));
+            strip.querySelectorAll(".image-card").forEach((card) => card.remove());
+            emptyStrip.hidden = images.length > 0;
+            images.forEach((image) => {
+                const card = document.createElement("figure");
+                const picture = document.createElement("img");
+                const caption = document.createElement("figcaption");
+                const remove = document.createElement("button");
+                card.className = "image-card";
+                picture.src = image.url;
+                picture.alt = template.replace("{}", image.n);
+                caption.textContent = template.replace("{}", image.n);
+                remove.type = "button";
+                remove.className = "table-action";
+                remove.textContent = "删除";
+                remove.addEventListener("click", () => removeImage(image.n));
+                caption.append(remove);
+                card.append(picture, caption);
+                strip.append(card);
+            });
+            refresh();
+        };
+
+        const renumber = (text, removed) => {
+            const label = escapeRegExp(template.replace("{}", removed));
+            // 独占一行的标记连同这一行一起删，不留空行。
+            const cleared = text
+                .replace(new RegExp(`^[ \\t]*${label}[ \\t]*(?:\\n|$)`, "gm"), "")
+                .replace(new RegExp(label, "g"), "");
+            return cleared.replace(templateRegExp(template), (marker, number) => {
+                const value = Number(number);
+                return value > removed ? template.replace("{}", value - 1) : marker;
+            });
+        };
+
+        const removeImage = (number) => {
+            images = images.filter((image) => image.n !== number).map((image) => {
+                if (image.n < number) return image;
+                const n = image.n - 1;
+                return { ...image, n, value: `${n}|${image.value.split("|").slice(1).join("|")}` };
+            });
+            input.value = renumber(input.value, number);
+            output.value = renumber(output.value, number);
+            syncImages();
+            showToast("已删除这张图和它的标记，后面的图片编号依次减一", "info");
+        };
+
+        const nextNumber = () => Math.max(
+            0,
+            ...images.map((image) => image.n),
+            ...[...input.value.matchAll(templateRegExp(template)), ...output.value.matchAll(templateRegExp(template))]
+                .map((match) => Number(match[1])),
+        ) + 1;
+
+        const insertMarker = (label) => {
+            const start = input.selectionStart ?? input.value.length;
+            const end = input.selectionEnd ?? start;
+            const before = input.value.slice(0, start);
+            const after = input.value.slice(end);
+            const prefix = before && !before.endsWith("\n") ? "\n" : "";
+            const suffix = after && !after.startsWith("\n") ? "\n" : "";
+            input.value = `${before}${prefix}${label}${suffix}${after}`;
+            const caret = before.length + prefix.length + label.length;
+            input.setSelectionRange(caret, caret);
+        };
+
+        upload.addEventListener("change", async () => {
+            const files = [...upload.files];
+            upload.value = "";
+            for (const file of files) {
+                try {
+                    const dataUrl = await compressImage(file);
+                    const n = nextNumber();
+                    images.push({ n, value: `${n}|${dataUrl}`, url: dataUrl });
+                    insertMarker(template.replace("{}", n));
+                } catch (error) {
+                    showToast(error.message || `无法读取图片 ${file.name}`, "error");
+                }
+            }
+            syncImages();
+        });
+
+        fixButton.addEventListener("click", () => {
+            output.value = fixMarkers(input.value, output.value);
+            refresh();
+        });
+        input.addEventListener("input", refresh);
+        output.addEventListener("input", refresh);
+        syncImages();
+    });
 })();

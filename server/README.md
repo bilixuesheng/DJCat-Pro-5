@@ -115,6 +115,7 @@ location ^~ /ai/ {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;
     proxy_read_timeout 150s;
+    client_max_body_size 12m;
 }
 
 location = /error-reports {
@@ -128,6 +129,8 @@ location = /error-reports {
 ```
 
 后台「注册机器」的 IP 属地取自 `X-Real-IP`，上面每段都要带上它；少了它，属地会一律显示「未知」。
+
+AI 整理会附上老师贴的图片（一次至多 5 张），请求最大约 12 MB，`/ai/` 那段必须带 `client_max_body_size 12m;`。Nginx 默认只收 1 MB，少了这一行，带图的整理会被 Nginx 直接以 413 挡掉、到不了服务端。
 
 `dash.djcatpro.top` 保留已有的 `location /` 代理和登录限速配置。两个站点都应传递 `$host`，不要把 Host 固定为 `127.0.0.1`，否则应用层无法隔离域名。
 
@@ -150,7 +153,7 @@ curl -I https://dash.djcatpro.top/admin/login
 
 `api.djcatpro.top` 原有站点继续把 `/ai/markdown` 反代到 `127.0.0.1:18080`，并保持 `proxy_buffering off`。
 
-在宝塔中新建 `dash.djcatpro.top` 站点、申请 SSL 后，将其反向代理配置为：
+在宝塔中新建 `dash.djcatpro.top` 站点、申请 SSL 后，将其反向代理配置为（`client_max_body_size` 是给提示词示例上传图片用的）：
 
 ```nginx
 location / {
@@ -161,6 +164,7 @@ location / {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 150s;
+    client_max_body_size 12m;
 }
 ```
 

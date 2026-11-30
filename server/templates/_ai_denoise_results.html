@@ -1,0 +1,32 @@
+{% if suggestions %}
+<form class="section-block denoise-results" method="post" action="{{ url_for('adminPromptExamplesDenoiseApply') }}" data-async-form aria-labelledby="denoise-title">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="section-heading">
+        <div><span class="section-index">去噪</span><h2 id="denoise-title">建议清出的示例</h2></div>
+        <span>{{ suggestions|length }} 条</span>
+    </div>
+    <p class="denoise-hint">整理模型挑出了下面这些。取消勾选的会留下；确定后勾选的示例会被删除，来源整理记录改为未通过。</p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th scope="col">清出</th><th scope="col">顺序</th><th scope="col">输入内容</th><th scope="col">输出内容</th><th scope="col">理由</th></tr></thead>
+            <tbody>
+            {% for suggestion in suggestions %}
+                <tr>
+                    <td><input type="checkbox" name="example" value="{{ suggestion.example.id }}:{{ suggestion.fingerprint }}" checked aria-label="清出第 {{ suggestion.position }} 条示例"></td>
+                    <td><code>{{ '%02d'|format(suggestion.position) }}</code></td>
+                    <td class="cell-truncate">{{ suggestion.example.input_content }}{% if suggestion.example.images %}（{{ suggestion.example.images|length }} 张图）{% endif %}</td>
+                    <td class="cell-truncate">{{ suggestion.example.output_content }}</td>
+                    <td>{{ suggestion.reason or '—' }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="form-actions">
+        <span></span>
+        <button class="button button-danger" type="submit">确定清出</button>
+    </div>
+</form>
+{% else %}
+<p class="denoise-hint">整理模型没有找到可以清出的示例。</p>
+{% endif %}

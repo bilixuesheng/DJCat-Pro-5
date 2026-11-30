@@ -3,6 +3,7 @@
 {% block title %}整理记录 · AI 写 Markdown{% endblock %}
 {% block page_name %}整理记录{% endblock %}
 
+{% set filter_args = {'images': '1'} if images_only else {} %}
 {% block content %}
 <header class="page-header">
     <div>
@@ -11,7 +12,7 @@
         <p>浏览 AI Markdown 转换的输入输出记录，审批后可加入提示词示例。</p>
     </div>
     <div class="page-header-actions">
-        <a class="button button-primary" href="{{ url_for('adminConversionLogReview') }}">进入 RLHF （基于人类反馈的强化学习）模式</a>
+        <a class="button button-primary" href="{{ url_for('adminConversionLogReview', **filter_args) }}">进入 RLHF （基于人类反馈的强化学习）模式</a>
     </div>
 </header>
 
@@ -22,15 +23,20 @@
     </div>
     <div class="machine-filters filter-bar">
         <div class="filter-tabs" role="tablist" aria-label="记录状态筛选">
-            <a class="button {{ 'button-primary' if status == 'all' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='all') }}" {% if status == 'all' %}aria-current="true"{% endif %}>全部</a>
-            <a class="button {{ 'button-primary' if status == 'pending' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='pending') }}" {% if status == 'pending' %}aria-current="true"{% endif %}>未审批</a>
-            <a class="button {{ 'button-primary' if status == 'approved' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='approved') }}" {% if status == 'approved' %}aria-current="true"{% endif %}>已加入</a>
-            <a class="button {{ 'button-primary' if status == 'rejected' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='rejected') }}" {% if status == 'rejected' %}aria-current="true"{% endif %}>未通过</a>
+            <a class="button {{ 'button-primary' if status == 'all' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='all', **filter_args) }}" {% if status == 'all' %}aria-current="true"{% endif %}>全部</a>
+            <a class="button {{ 'button-primary' if status == 'pending' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='pending', **filter_args) }}" {% if status == 'pending' %}aria-current="true"{% endif %}>未审批</a>
+            <a class="button {{ 'button-primary' if status == 'approved' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='approved', **filter_args) }}" {% if status == 'approved' %}aria-current="true"{% endif %}>已加入</a>
+            <a class="button {{ 'button-primary' if status == 'rejected' else 'button-secondary' }}" href="{{ url_for('adminConversionLogs', status='rejected', **filter_args) }}" {% if status == 'rejected' %}aria-current="true"{% endif %}>未通过</a>
         </div>
+        {% if images_only %}
+            <a class="button button-primary" href="{{ url_for('adminConversionLogs', status=status) }}" aria-current="true">只看含图片</a>
+        {% else %}
+            <a class="button button-secondary" href="{{ url_for('adminConversionLogs', status=status, images='1') }}">只看含图片</a>
+        {% endif %}
     </div>
     <div class="table-wrap">
         <table>
-            <thead><tr><th scope="col">#</th><th scope="col">机器</th><th scope="col">输入内容</th><th scope="col">输出内容</th><th scope="col">时间</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+            <thead><tr><th scope="col">#</th><th scope="col">机器</th><th scope="col">输入内容</th><th scope="col">输出内容</th><th scope="col">图片</th><th scope="col">时间</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
             <tbody>
             {% for log in logs %}
                 <tr>
@@ -38,6 +44,7 @@
                     <td><code>{{ log.machine_code }}</code></td>
                     <td class="cell-truncate">{{ log.input_content }}</td>
                     <td class="cell-truncate">{{ log.output_content }}</td>
+                    <td>{% if log.image_count %}{{ log.image_count }} 张图{% else %}—{% endif %}</td>
                     <td>{{ log.created_at }}</td>
                     <td>
                         {% if log.status == 'pending' %}未审批
@@ -58,7 +65,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td class="empty" colspan="7">没有找到符合条件的整理记录。</td></tr>
+                <tr><td class="empty" colspan="8">没有找到符合条件的整理记录。</td></tr>
             {% endfor %}
             </tbody>
         </table>
@@ -67,11 +74,11 @@
     {% if total_pages > 1 %}
     <nav class="pagination" aria-label="分页导航">
         {% if page > 1 %}
-            <a class="button button-secondary" href="{{ url_for('adminConversionLogs', status=status, page=page-1) }}">上一页</a>
+            <a class="button button-secondary" href="{{ url_for('adminConversionLogs', status=status, page=page-1, **filter_args) }}">上一页</a>
         {% endif %}
         <span class="pagination-indicator">{{ page }} / {{ total_pages }}</span>
         {% if page < total_pages %}
-            <a class="button button-secondary" href="{{ url_for('adminConversionLogs', status=status, page=page+1) }}">下一页</a>
+            <a class="button button-secondary" href="{{ url_for('adminConversionLogs', status=status, page=page+1, **filter_args) }}">下一页</a>
         {% endif %}
     </nav>
     {% endif %}

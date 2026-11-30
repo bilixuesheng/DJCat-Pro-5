@@ -370,8 +370,14 @@ class AIMarkdownTest(unittest.TestCase):
         self.assertIn("以上为系统默认提示词", prompt)
         self.assertTrue(prompt.endswith(customStyle))
 
-    def testPromptExamplesAreAppendedToTheTemplate(self):
-        rows = [{"input_content": "数学做大册103页", "output_content": "- 做大册103页"}]
+    def testPromptExamplesAreSentAsEarlierTurns(self):
+        rows = [
+            {
+                "input_content": "数学做大册103页",
+                "output_content": "- 做大册103页",
+                "images": "[]",
+            }
+        ]
         with (
             patch.object(
                 ai_markdown,
@@ -380,12 +386,17 @@ class AIMarkdownTest(unittest.TestCase):
             ),
             patch.object(ai_markdown, "_promptExamples", return_value=rows),
         ):
-            prompt = ai_markdown._systemPrompt("")
+            messages = ai_markdown._conversionMessages("", "英语做97页")
 
-        self.assertTrue(prompt.startswith(ai_markdown.DEFAULT_PROMPT_TEMPLATE))
-        self.assertIn("此处给一些格式示例：", prompt)
-        self.assertIn("原输入：\n数学做大册103页", prompt)
-        self.assertIn("要求输出：\n- 做大册103页", prompt)
+        self.assertEqual(
+            messages,
+            [
+                {"role": "system", "content": ai_markdown.DEFAULT_PROMPT_TEMPLATE},
+                {"role": "user", "content": "数学做大册103页"},
+                {"role": "assistant", "content": "- 做大册103页"},
+                {"role": "user", "content": "英语做97页"},
+            ],
+        )
 
     def testClientSendsEnabledCustomStyle(self):
         response = MagicMock()

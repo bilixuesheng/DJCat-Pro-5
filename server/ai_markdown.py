@@ -30,15 +30,23 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 try:
+    from . import ai_images
     from .ip_location import ipLocation
 except ImportError:
+    import ai_images
     from ip_location import ipLocation
 
 DEFAULT_DAILY_QUOTA = 15
 MAX_CONTENT_LENGTH = 24_000
 MAX_CUSTOM_STYLE_LENGTH = 4_000
 MAX_SYSTEM_PROMPT_LENGTH = 20_000
-MAX_REQUEST_BYTES = 128 * 1024
+# 一次整理至多附 5 张图（客户端缩到长边 2400 px、每张压到 1.5 MB 以内），base64 后约 10 MB；
+# Nginx 的 client_max_body_size 要跟着放到 12m。
+MAX_REQUEST_IMAGES = 5
+MAX_IMAGE_BYTES = 1_500_000
+MAX_REQUEST_BYTES = 12 * 1024 * 1024
+# 每次整理都带上全部示例图：示例合计 10 张，加上老师的 5 张，不超过 15 张。
+MAX_EXAMPLE_IMAGES = 10
 PROCESSING_TIMEOUT = timedelta(minutes=15)
 REQUEST_LOG_RETENTION_DAYS = 180
 CONVERSION_LOG_RETENTION_DAYS = 30
@@ -78,7 +86,9 @@ DEFAULT_PROMPT_TEMPLATE = (
     "必须要像下面的示例一样用---分开\n"
     "由于该内容需要在电脑屏幕上显示，尽量让行数不多。\n"
     "作业的学科不明确时，在学科标题处写【学科】。能从作业内容判断出学科时，"
-    "可以写出具体学科，但务必确保准确，拿不准就写【学科】。"
+    "可以写出具体学科，但务必确保准确，拿不准就写【学科】。\n"
+    "【图1】【图2】这样的标记代表随后附上的第 1、2 张图片，图片可能就是作业内容。"
+    "要在输出里放图片时，写它的标记。"
 )
 
 DEFAULT_EXAMPLES = [
@@ -186,23 +196,69 @@ def _migrateMachines(database):
         database.execute("ALTER TABLE machines ADD COLUMN last_location TEXT")
 
 
-def _migratePromptExamples(database):
-    existing = database.execute(
-        "SELECT COUNT(*) FROM prompt_examples"
-    ).fetchone()[0]
-    if existing:
-        return
-    now = _nowIso()
+def _migrateImageColumns(database):
+    logColumns = {row[1] for row in database.execute("PRAGMA table_info(conversion_logs)")}
+    if "images" not in logColumns:
+        database.execute(
+            "ALTER TABLE conversion_logs ADD COLUMN images TEXT NOT NULL DEFAULT '[]'"
+        )
+    exampleColumns = {
+        row[1] for row in database.execute("PRAGMA table_info(prompt_examples)")
+    }
+    if "images" not in exampleColumns:
+        database.execute(
+            "ALTER TABLE prompt_examples ADD COLUMN images TEXT NOT NULL DEFAULT '[]'"
+        )
+    if "builtin" not in exampleColumns:
+        database.execute(
+            "ALTER TABLE prompt_examples ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0"
+        )
+        # 加标记之前改过内容的内置示例认不出来，只能当作管理员自己的示例。
+        for inputText, outputText in DEFAULT_EXAMPLES:
+            database.execute(
+                "UPDATE prompt_examples SET builtin = 1 "
+                "WHERE input_content = ? AND output_content = ?",
+                (inputText, outputText),
+            )
+    if "source_log_id" not in exampleColumns:
+        database.execute("ALTER TABLE prompt_examples ADD COLUMN source_log_id INTEGER")
+        # 以前加入的示例不记来源：内容与某条已加入的整理记录一字不差才认它为来源。
+        database.execute(
+            """
+            UPDATE prompt_examples SET source_log_id = (
+                SELECT MAX(cl.id) FROM conversion_logs cl
+                WHERE cl.status = 'approved'
+                  AND cl.input_content = prompt_examples.input_content
+                  AND cl.output_content = prompt_examples.output_content
+            )
+            WHERE builtin = 0
+            """
+        )
+    database.commit()
+
+
+def _insertBuiltinExamples(database, now):
     database.executemany(
         """
-        INSERT INTO prompt_examples(input_content, output_content, sort_order, created_at)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO prompt_examples(
+            input_content, output_content, sort_order, created_at, builtin
+        )
+        VALUES (?, ?, ?, ?, 1)
         """,
         [
             (inputText, outputText, index, now)
             for index, (inputText, outputText) in enumerate(DEFAULT_EXAMPLES)
         ],
     )
+
+
+def _migratePromptExamples(database):
+    existing = database.execute(
+        "SELECT COUNT(*) FROM prompt_examples"
+    ).fetchone()[0]
+    if existing:
+        return
+    _insertBuiltinExamples(database, _nowIso())
     stored = database.execute(
         "SELECT value FROM settings WHERE key = 'system_prompt'"
     ).fetchone()
@@ -217,21 +273,37 @@ def _migratePromptExamples(database):
 def _promptExamples():
     with closing(_connect()) as database:
         return database.execute(
-            "SELECT input_content, output_content FROM prompt_examples "
+            "SELECT input_content, output_content, images FROM prompt_examples "
             "ORDER BY sort_order, id"
         ).fetchall()
 
 
-def _formatExamples(rows):
-    if not rows:
-        return ""
-    parts = ["此处给一些格式示例："]
+def _imageDirectory(kind):
+    return ai_images.imageDirectory(DATABASE_PATH, kind)
+
+
+def _storedImageParts(kind, images):
+    """[(marker, data, fileName), …] for images still on disk."""
+    directory = _imageDirectory(kind)
+    parts = []
+    for image in sorted(images, key=lambda item: item["n"]):
+        data = ai_images.readImage(directory, image["file"])
+        if data is not None:
+            marker = image.get("marker") or ai_images.CANONICAL_TEMPLATE.format(image["n"])
+            parts.append((marker, data, image["file"]))
+    return parts
+
+
+def _exampleMessages(rows):
+    """Each Prompt Example as a user/assistant turn; images ride on the user turn."""
+    messages = []
     for row in rows:
-        parts.append(
-            f"原输入：\n{row['input_content']}\n"
-            f"要求输出：\n{row['output_content']}"
+        images = _storedImageParts("examples", ai_images.parseImages(row["images"]))
+        messages.append(
+            {"role": "user", "content": ai_images.userContent(row["input_content"], images)}
         )
-    return "\n".join(parts)
+        messages.append({"role": "assistant", "content": row["output_content"]})
+    return messages
 
 
 def _systemPrompt(customStyle):
@@ -239,12 +311,23 @@ def _systemPrompt(customStyle):
         _setting("system_prompt", DEFAULT_PROMPT_TEMPLATE).strip()
         or DEFAULT_PROMPT_TEMPLATE
     )
-    examplesText = _formatExamples(_promptExamples())
-    systemPrompt = f"{template}\n{examplesText}" if examplesText else template
     customStyle = customStyle.strip()
     if not customStyle:
-        return systemPrompt
-    return f"{systemPrompt}{CUSTOM_STYLE_PREFIX}{customStyle}"
+        return template
+    return f"{template}{CUSTOM_STYLE_PREFIX}{customStyle}"
+
+
+def _conversionMessages(customStyle, content, images=()):
+    """What the model is sent: rules, the Prompt Examples as earlier turns, then the teacher.
+
+    Prompt Examples used to be written into the system prompt as text; they are
+    turns now because their images can only travel inside a message.
+    """
+    return [
+        {"role": "system", "content": _systemPrompt(customStyle)},
+        *_exampleMessages(_promptExamples()),
+        {"role": "user", "content": ai_images.userContent(content, list(images))},
+    ]
 
 
 def _machineId(value):
@@ -432,7 +515,8 @@ def _connect():
             output_content TEXT NOT NULL,
             custom_style TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending'
+            status TEXT NOT NULL DEFAULT 'pending',
+            images TEXT NOT NULL DEFAULT '[]'
         );
         CREATE INDEX IF NOT EXISTS conversion_logs_status_idx
             ON conversion_logs(status);
@@ -443,7 +527,10 @@ def _connect():
             input_content TEXT NOT NULL,
             output_content TEXT NOT NULL,
             sort_order INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            images TEXT NOT NULL DEFAULT '[]',
+            builtin INTEGER NOT NULL DEFAULT 0,
+            source_log_id INTEGER
         );
         INSERT OR IGNORE INTO machines(machine_id, registered_at, last_seen_at)
         SELECT
@@ -455,6 +542,7 @@ def _connect():
                     """
                 )
                 _migrateMachines(database)
+                _migrateImageColumns(database)
                 _migratePromptExamples(database)
                 _initializedDatabases[databaseKey] = _databaseIdentity(
                     databaseKey, database
@@ -898,6 +986,10 @@ def convert():
             f"自定义 Markdown 风格不能超过 {MAX_CUSTOM_STYLE_LENGTH} 个字符",
             400,
         )
+    try:
+        images = _requestImages(body.get("images", []), content)
+    except ai_images.ImageError as error:
+        return _error(str(error), 400)
 
     try:
         machineId = _machineId(body.get("machine_id"))
@@ -912,7 +1004,7 @@ def convert():
         limit = _dailyQuota(machineId)
         cost = _quotaCost()
         model = _deepseekModel()
-        systemPrompt = _systemPrompt(customStyle)
+        messages = _conversionMessages(customStyle, content.strip(), images)
     except (RuntimeError, sqlite3.Error):
         return _error("AI 配置暂时不可用，请稍后再试。", 503)
     try:
@@ -944,10 +1036,7 @@ def convert():
             },
             json={
                 "model": model,
-                "messages": [
-                    {"role": "system", "content": systemPrompt},
-                    {"role": "user", "content": content.strip()},
-                ],
+                "messages": messages,
                 "thinking": {"type": "disabled"},
                 "stream": True,
                 "max_tokens": 8192,
@@ -997,7 +1086,7 @@ def convert():
                     outputText = "".join(outputChunks)
                     if outputText.strip():
                         _saveConversionLog(
-                            machineId, content.strip(), outputText, customStyle
+                            machineId, content.strip(), outputText, customStyle, images
                         )
 
     return Response(
@@ -1029,21 +1118,66 @@ def _collectOutputChunk(line, chunks):
         pass
 
 
-def _saveConversionLog(machineId, inputContent, outputContent, customStyle):
+def _requestImages(value, content):
+    """The images a conversion request carries: [(marker, data, fileName), …].
+
+    The teacher's client sends each image with the Image Marker that stands for
+    it in the text; an image whose marker is not in the text could never be put
+    back, so it is turned away rather than forwarded.
+    """
+    if value in (None, []):
+        return []
+    if not isinstance(value, list):
+        raise ai_images.ImageError("图片数据无效")
+    if len(value) > MAX_REQUEST_IMAGES:
+        raise ai_images.ImageError(
+            f"一次最多附 {MAX_REQUEST_IMAGES} 张图片，请删掉多余的图片后再整理"
+        )
+    images = []
+    seen = set()
+    for item in value:
+        marker = item.get("marker") if isinstance(item, dict) else None
+        _, number = ai_images.markerStyle(marker)
+        if number is None or marker not in content or marker in seen:
+            raise ai_images.ImageError("图片标记无效")
+        seen.add(marker)
+        data, extension = ai_images.decodeImage(item.get("data"), MAX_IMAGE_BYTES)
+        fileName = f"{hashlib.sha256(data).hexdigest()}.{extension}"
+        images.append((marker, data, fileName))
+    return images
+
+
+def _saveConversionLog(machineId, inputContent, outputContent, customStyle, images=()):
     try:
+        stored = []
+        for marker, data, fileName in images:
+            ai_images.storeImage(
+                _imageDirectory("logs"), data, fileName.rsplit(".", 1)[1]
+            )
+            stored.append(
+                {"n": ai_images.markerStyle(marker)[1], "file": fileName, "marker": marker}
+            )
         with closing(_connect()) as database:
             database.execute(
                 """
                 INSERT INTO conversion_logs
-                    (machine_id, input_content, output_content, custom_style, created_at)
-                VALUES (?, ?, ?, ?, ?)
+                    (machine_id, input_content, output_content, custom_style,
+                     created_at, images)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (machineId, inputContent, outputContent, customStyle, _nowIso()),
+                (
+                    machineId,
+                    inputContent,
+                    outputContent,
+                    customStyle,
+                    _nowIso(),
+                    ai_images.dumpImages(stored),
+                ),
             )
             database.commit()
         # 挂在写入路径上（每天至多执行一次）：管理员不打开记录页也要清。
         _cleanupConversionLogs()
-    except sqlite3.Error:
+    except (sqlite3.Error, OSError):
         pass
 
 
@@ -1069,9 +1203,44 @@ def _cleanupConversionLogs():
             "DELETE FROM conversion_logs WHERE created_at < ? AND status = 'pending'",
             (cutoff,),
         ).rowcount
+        # 已审批的记录文字留着，图片和待审的一样只留 30 天；加进示例的图另有一份。
+        database.execute(
+            "UPDATE conversion_logs SET images = '[]' "
+            "WHERE created_at < ? AND images != '[]'",
+            (cutoff,),
+        )
         _putSetting(database, "conversion_log_cleanup_day", today)
         database.commit()
+    _removeUnusedLogImages()
     return deleted
+
+
+def _referencedImages(table):
+    with closing(_connect()) as database:
+        rows = database.execute(
+            f"SELECT images FROM {table} WHERE images != '[]'"
+        ).fetchall()
+    return {
+        image["file"] for row in rows for image in ai_images.parseImages(row["images"])
+    }
+
+
+def _removeUnusedLogImages():
+    try:
+        ai_images.removeUnreferenced(
+            _imageDirectory("logs"), _referencedImages("conversion_logs")
+        )
+    except (sqlite3.Error, OSError):
+        pass
+
+
+def _removeUnusedExampleImages():
+    try:
+        ai_images.removeUnreferenced(
+            _imageDirectory("examples"), _referencedImages("prompt_examples")
+        )
+    except (sqlite3.Error, OSError):
+        pass
 
 
 def _adminHost():
@@ -1528,13 +1697,20 @@ def adminSettings():
 
 _CONVERSION_LOG_SELECT = """
     SELECT cl.id, cl.input_content, cl.output_content, cl.custom_style,
-           cl.created_at, cl.status, m.id AS machine_number
+           cl.created_at, cl.status, cl.images, m.id AS machine_number
     FROM conversion_logs cl
     LEFT JOIN machines m ON m.machine_id = cl.machine_id
 """
 
+# 带图的记录：附了图，或者正文里有 Image Marker（发图之前的客户端只发标记）。
+_HAS_IMAGES_SQL = "(cl.images != '[]' OR " + " OR ".join(
+    f"cl.input_content LIKE '%{template.format(1)}%'"
+    for template in ai_images.MARKER_TEMPLATES
+) + ")"
+
 
 def _conversionLog(row):
+    images = ai_images.parseImages(row["images"])
     return {
         "id": row["id"],
         "machine_code": (
@@ -1545,13 +1721,28 @@ def _conversionLog(row):
         "custom_style": row["custom_style"],
         "created_at": row["created_at"],
         "status": row["status"],
+        "images": images,
+        "image_count": max(
+            len(images), len(ai_images.markerNumbers(row["input_content"]))
+        ),
     }
 
 
-def _conversionLogRows(status="all", page=1, perPage=20):
+def _conversionLogWhere(status="all", imagesOnly=False):
+    conditions, parameters = [], []
+    if status != "all":
+        conditions.append("cl.status = ?")
+        parameters.append(status)
+    if imagesOnly:
+        conditions.append(_HAS_IMAGES_SQL)
+    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+    return where, tuple(parameters)
+
+
+def _conversionLogRows(status="all", page=1, perPage=20, imagesOnly=False):
     _cleanupConversionLogs()
     offset = (page - 1) * perPage
-    where, parameters = ("", ()) if status == "all" else ("WHERE cl.status = ?", (status,))
+    where, parameters = _conversionLogWhere(status, imagesOnly)
     with closing(_connect()) as database:
         total = database.execute(
             f"SELECT COUNT(*) FROM conversion_logs cl {where}", parameters
@@ -1582,7 +1773,96 @@ def _updateConversionLogStatus(logId, status):
     return cursor.rowcount == 1
 
 
-def _approveConversionLog(logId, inputContent, outputContent):
+class ExampleImageError(ValueError):
+    pass
+
+
+def _submittedImages(inputContent, logImages=(), exampleImages=()):
+    """The images posted with an example, each as ``{"n", "source", …}``.
+
+    The editor posts one ``image`` field per picture, ``"<n>|<source>"``. The
+    source is a picture the log or the example already has (``log:<file>``,
+    ``example:<file>``) or a new upload (``data:…``); only pictures that belong
+    to the record being edited can be named, so a form cannot copy in any file.
+    """
+    allowed = {
+        "log": {image["file"] for image in logImages},
+        "example": {image["file"] for image in exampleImages},
+    }
+    images, numbers = [], set()
+    for value in request.form.getlist("image"):
+        numberText, _, source = value.partition("|")
+        try:
+            number = int(numberText)
+        except ValueError:
+            raise ExampleImageError("图片数据无效") from None
+        if not 1 <= number <= 999 or number in numbers:
+            raise ExampleImageError("图片编号无效")
+        numbers.add(number)
+        marker = next(
+            (
+                template.format(number)
+                for template in ai_images.MARKER_TEMPLATES
+                if template.format(number) in inputContent
+            ),
+            None,
+        )
+        if marker is None:
+            raise ExampleImageError(
+                f"第 {number} 张图片在输入内容里没有对应的"
+                f"{ai_images.CANONICAL_TEMPLATE.format(number)}"
+            )
+        kind, _, payload = source.partition(":")
+        if kind in allowed:
+            if payload not in allowed[kind]:
+                raise ExampleImageError("图片已不存在，请刷新页面后重试")
+            images.append({"n": number, "marker": marker, "source": kind, "file": payload})
+        elif kind == "data":
+            try:
+                data, extension = ai_images.decodeImage(source, MAX_IMAGE_BYTES)
+            except ai_images.ImageError as error:
+                raise ExampleImageError(str(error)) from None
+            images.append(
+                {"n": number, "marker": marker, "source": "data", "data": data, "extension": extension}
+            )
+        else:
+            raise ExampleImageError("图片数据无效")
+    return sorted(images, key=lambda image: image["n"])
+
+
+def _storeExampleImages(images):
+    """Put the submitted pictures in the examples folder; returns what the row stores."""
+    target = _imageDirectory("examples")
+    stored = []
+    for image in images:
+        if image["source"] == "data":
+            fileName = ai_images.storeImage(target, image["data"], image["extension"])
+        else:
+            fileName = image["file"]
+            if image["source"] == "log" and not ai_images.copyImage(
+                _imageDirectory("logs"), target, fileName
+            ):
+                raise ExampleImageError("这条记录的图片已过期清理，请删掉图片后再加入")
+        entry = {"n": image["n"], "file": fileName}
+        if image["marker"] != ai_images.CANONICAL_TEMPLATE.format(image["n"]):
+            entry["marker"] = image["marker"]
+        stored.append(entry)
+    return ai_images.dumpImages(stored)
+
+
+def _checkExampleImageLimit(database, count, exceptId=None):
+    rows = database.execute(
+        "SELECT images FROM prompt_examples WHERE id != ?", (exceptId or 0,)
+    ).fetchall()
+    others = sum(len(ai_images.parseImages(row["images"])) for row in rows)
+    if others + count > MAX_EXAMPLE_IMAGES:
+        raise ExampleImageError(
+            f"提示词示例里的图片合计最多 {MAX_EXAMPLE_IMAGES} 张，"
+            f"其他示例已有 {others} 张，请先删掉一些示例图片"
+        )
+
+
+def _approveConversionLog(logId, inputContent, outputContent, images=()):
     """Promote a Conversion Log to a Prompt Example exactly once.
 
     The status change and the insert share one transaction and the insert only
@@ -1590,6 +1870,7 @@ def _approveConversionLog(logId, inputContent, outputContent):
     a second tab cannot add the same example twice.
     """
     now = _nowIso()
+    storedImages = _storeExampleImages(images)
     with closing(_connect()) as database:
         database.execute("BEGIN IMMEDIATE")
         cursor = database.execute(
@@ -1600,48 +1881,81 @@ def _approveConversionLog(logId, inputContent, outputContent):
         if cursor.rowcount != 1:
             database.rollback()
             return False
-        _appendPromptExample(database, inputContent, outputContent, now)
+        try:
+            _checkExampleImageLimit(database, len(images))
+        except ExampleImageError:
+            database.rollback()
+            raise
+        _appendPromptExample(
+            database, inputContent, outputContent, now, storedImages, logId
+        )
         database.commit()
     return True
 
 
-def _appendPromptExample(database, inputContent, outputContent, now):
+def _appendPromptExample(
+    database, inputContent, outputContent, now, images="[]", sourceLogId=None
+):
     maxOrder = database.execute(
         "SELECT COALESCE(MAX(sort_order), -1) FROM prompt_examples"
     ).fetchone()[0]
     database.execute(
         """
-        INSERT INTO prompt_examples(input_content, output_content, sort_order, created_at)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO prompt_examples(
+            input_content, output_content, sort_order, created_at, images, source_log_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (inputContent, outputContent, maxOrder + 1, now),
+        (inputContent, outputContent, maxOrder + 1, now, images, sourceLogId),
     )
 
 
-def _addPromptExample(inputContent, outputContent):
+def _addPromptExample(inputContent, outputContent, images=()):
+    storedImages = _storeExampleImages(images)
     with closing(_connect()) as database:
         database.execute("BEGIN IMMEDIATE")
-        _appendPromptExample(database, inputContent, outputContent, _nowIso())
+        try:
+            _checkExampleImageLimit(database, len(images))
+        except ExampleImageError:
+            database.rollback()
+            raise
+        _appendPromptExample(database, inputContent, outputContent, _nowIso(), storedImages)
         database.commit()
+
+
+def _promptExample(row):
+    example = dict(row)
+    example["images"] = ai_images.parseImages(example.get("images"))
+    example["builtin"] = bool(example.get("builtin"))
+    return example
 
 
 def _getPromptExample(exampleId):
     with closing(_connect()) as database:
         row = database.execute(
-            "SELECT id, input_content, output_content FROM prompt_examples "
-            "WHERE id = ?",
+            "SELECT id, input_content, output_content, images, builtin, source_log_id "
+            "FROM prompt_examples WHERE id = ?",
             (exampleId,),
         ).fetchone()
-    return dict(row) if row else None
+    return _promptExample(row) if row else None
 
 
-def _updatePromptExample(exampleId, inputContent, outputContent):
+def _updatePromptExample(exampleId, inputContent, outputContent, images=()):
+    storedImages = _storeExampleImages(images)
     with closing(_connect()) as database:
+        database.execute("BEGIN IMMEDIATE")
+        try:
+            _checkExampleImageLimit(database, len(images), exceptId=exampleId)
+        except ExampleImageError:
+            database.rollback()
+            raise
         cursor = database.execute(
-            "UPDATE prompt_examples SET input_content = ?, output_content = ? WHERE id = ?",
-            (inputContent, outputContent, exampleId),
+            "UPDATE prompt_examples SET input_content = ?, output_content = ?, images = ? "
+            "WHERE id = ?",
+            (inputContent, outputContent, storedImages, exampleId),
         )
         database.commit()
+    _removeUnusedExampleImages()
     return cursor.rowcount == 1
 
 
@@ -1651,6 +1965,7 @@ def _deletePromptExample(exampleId):
             "DELETE FROM prompt_examples WHERE id = ?", (exampleId,)
         )
         database.commit()
+    _removeUnusedExampleImages()
     return cursor.rowcount == 1
 
 
@@ -1682,10 +1997,11 @@ def _reorderPromptExamples(orderedIds, originalIds):
 def _allPromptExamples():
     with closing(_connect()) as database:
         rows = database.execute(
-            "SELECT id, input_content, output_content, sort_order, created_at "
+            "SELECT id, input_content, output_content, sort_order, created_at, "
+            "images, builtin, source_log_id "
             "FROM prompt_examples ORDER BY sort_order, id"
         ).fetchall()
-    return [dict(row) for row in rows]
+    return [_promptExample(row) for row in rows]
 
 
 def _resetPromptExamples():
@@ -1693,17 +2009,9 @@ def _resetPromptExamples():
     with closing(_connect()) as database:
         database.execute("BEGIN IMMEDIATE")
         database.execute("DELETE FROM prompt_examples")
-        database.executemany(
-            """
-            INSERT INTO prompt_examples(input_content, output_content, sort_order, created_at)
-            VALUES (?, ?, ?, ?)
-            """,
-            [
-                (inputText, outputText, index, now)
-                for index, (inputText, outputText) in enumerate(DEFAULT_EXAMPLES)
-            ],
-        )
+        _insertBuiltinExamples(database, now)
         database.commit()
+    _removeUnusedExampleImages()
 
 
 def _renderAdminPrompt(systemPrompt=None):
@@ -1773,6 +2081,14 @@ def adminPromptReset():
     )
 
 
+def _imagesOnlyArgument():
+    return request.args.get("images") == "1"
+
+
+def _reviewUrlValues():
+    return {"images": "1"} if _imagesOnlyArgument() else {}
+
+
 @app.get("/admin/ai/markdown/logs/")
 @_loginRequired
 def adminConversionLogs():
@@ -1783,16 +2099,81 @@ def adminConversionLogs():
         page = max(1, int(request.args.get("page", "1")))
     except ValueError:
         page = 1
-    logs, total, totalPages = _conversionLogRows(status, page)
+    imagesOnly = _imagesOnlyArgument()
+    logs, total, totalPages = _conversionLogRows(status, page, imagesOnly=imagesOnly)
     return render_template(
         "admin_ai_logs.html",
         csrf_token=_csrfToken(),
         current_page="ai_logs",
         logs=logs,
         status=status,
+        images_only=imagesOnly,
         page=page,
         total=total,
         total_pages=totalPages,
+    )
+
+
+@app.get("/admin/ai/markdown/images/<kind>/<fileName>")
+@_loginRequired
+def adminAIImage(kind, fileName):
+    if kind not in {"logs", "examples"} or not ai_images.validFileName(fileName):
+        abort(404)
+    data = ai_images.readImage(_imageDirectory(kind), fileName)
+    if data is None:
+        abort(404)
+    return Response(data, mimetype=ai_images.mimeType(fileName))
+
+
+def _editorImages(kind, images):
+    """The pictures an example editor starts with, for admin.js."""
+    directory = _imageDirectory(kind)
+    source = "log" if kind == "logs" else "example"
+    return [
+        {
+            "n": image["n"],
+            "value": f"{image['n']}|{source}:{image['file']}",
+            "url": url_for("adminAIImage", kind=kind, fileName=image["file"]),
+        }
+        for image in sorted(images, key=lambda item: item["n"])
+        if (directory / image["file"]).is_file()
+    ]
+
+
+def _imageTemplate(images):
+    """The bracket style an example's pictures are written in."""
+    for image in images:
+        template, _ = ai_images.markerStyle(image.get("marker"))
+        if template:
+            return template
+    return None
+
+
+def _logEditor(log, inputContent=None, outputContent=None):
+    """Texts and pictures of a log as the approval pages show them."""
+    template = _imageTemplate(log["images"])
+    normalized = ai_images.normalizedMarkers(
+        [log["input_content"], log["output_content"]], template
+    )
+    changed = normalized != [log["input_content"], log["output_content"]]
+    return {
+        "input_content": normalized[0] if inputContent is None else inputContent,
+        "output_content": normalized[1] if outputContent is None else outputContent,
+        "images": _editorImages("logs", log["images"]),
+        "marker_template": (
+            ai_images.CANONICAL_TEMPLATE if changed or template is None else template
+        ),
+    }
+
+
+def _renderConversionLogAdd(log, inputContent=None, outputContent=None):
+    return render_template(
+        "admin_ai_log_add.html",
+        csrf_token=_csrfToken(),
+        current_page="ai_logs",
+        log=log,
+        editor=_logEditor(log, inputContent, outputContent),
+        max_example_images=MAX_EXAMPLE_IMAGES,
     )
 
 
@@ -1805,17 +2186,46 @@ def adminConversionLogAdd(logId):
     return _renderConversionLogAdd(log)
 
 
-def _renderConversionLogAdd(log, inputContent=None, outputContent=None):
-    return render_template(
-        "admin_ai_log_add.html",
-        csrf_token=_csrfToken(),
-        current_page="ai_logs",
-        log=log,
-        input_content=log["input_content"] if inputContent is None else inputContent,
-        output_content=(
-            log["output_content"] if outputContent is None else outputContent
-        ),
-    )
+def _submittedLogExample(log, endpoint, renderer, urlValues=None):
+    """The posted example built from a log, or the response that turns it away."""
+    rawInput = request.form.get("input_content", "")
+    rawOutput = request.form.get("output_content", "")
+    inputContent, outputContent = rawInput.strip(), rawOutput.strip()
+    if not inputContent or not outputContent:
+        return None, _adminResponse(
+            "输入和输出内容不能为空",
+            "error",
+            endpoint,
+            400,
+            urlValues=urlValues,
+            renderer=lambda: renderer(rawInput, rawOutput),
+        )
+    try:
+        images = _submittedImages(inputContent, logImages=log["images"])
+    except ExampleImageError as error:
+        return None, _adminResponse(
+            str(error),
+            "error",
+            endpoint,
+            400,
+            urlValues=urlValues,
+            renderer=lambda: renderer(rawInput, rawOutput),
+        )
+    return (inputContent, outputContent, images), None
+
+
+def _approveSubmittedLog(logId, example, endpoint, renderer, urlValues=None):
+    try:
+        return _approveConversionLog(logId, *example), None
+    except ExampleImageError as error:
+        return None, _adminResponse(
+            str(error),
+            "error",
+            endpoint,
+            400,
+            urlValues=urlValues,
+            renderer=lambda: renderer(example[0], example[1]),
+        )
 
 
 @app.post("/admin/ai/markdown/logs/<int:logId>/add")
@@ -1825,20 +2235,19 @@ def adminConversionLogAddSubmit(logId):
     log = _getConversionLog(logId)
     if not log:
         return _adminResponse("未找到该记录", "error", "adminConversionLogs", 404)
-    inputContent = request.form.get("input_content", "").strip()
-    outputContent = request.form.get("output_content", "").strip()
-    if not inputContent or not outputContent:
-        return _adminResponse(
-            "输入和输出内容不能为空",
-            "error",
-            "adminConversionLogs",
-            400,
-            renderer=lambda: _renderConversionLogAdd(
-                log, request.form.get("input_content", ""),
-                request.form.get("output_content", ""),
-            ),
-        )
-    if not _approveConversionLog(logId, inputContent, outputContent):
+
+    def renderer(inputContent, outputContent):
+        return _renderConversionLogAdd(log, inputContent, outputContent)
+
+    example, rejected = _submittedLogExample(log, "adminConversionLogs", renderer)
+    if rejected:
+        return rejected
+    approved, rejected = _approveSubmittedLog(
+        logId, example, "adminConversionLogs", renderer
+    )
+    if rejected:
+        return rejected
+    if not approved:
         return _adminResponse(
             "这条记录已加入过示例", "info", "adminConversionLogs", navigate=True
         )
@@ -1847,31 +2256,45 @@ def adminConversionLogAddSubmit(logId):
     )
 
 
-@app.get("/admin/ai/markdown/logs/review")
-@_loginRequired
-def adminConversionLogReview():
-    with closing(_connect()) as database:
-        row = database.execute(
-            f"{_CONVERSION_LOG_SELECT} WHERE cl.status = 'pending' "
-            "ORDER BY cl.created_at ASC LIMIT 1"
-        ).fetchone()
-    if not row:
-        return _adminResponse(
-            "没有待审批的记录", "info", "adminConversionLogs"
-        )
-    log = _conversionLog(row)
-    pendingCount = 0
-    with closing(_connect()) as database:
-        pendingCount = database.execute(
-            "SELECT COUNT(*) FROM conversion_logs WHERE status = 'pending'"
-        ).fetchone()[0]
+def _renderConversionLogReview(log, pendingCount, inputContent=None, outputContent=None):
     return render_template(
         "admin_ai_log_review.html",
         csrf_token=_csrfToken(),
         current_page="ai_logs",
         log=log,
         pending_count=pendingCount,
+        images_only=_imagesOnlyArgument(),
+        editor=_logEditor(log, inputContent, outputContent),
+        max_example_images=MAX_EXAMPLE_IMAGES,
     )
+
+
+def _pendingCount(imagesOnly):
+    where, parameters = _conversionLogWhere("pending", imagesOnly)
+    with closing(_connect()) as database:
+        return database.execute(
+            f"SELECT COUNT(*) FROM conversion_logs cl {where}", parameters
+        ).fetchone()[0]
+
+
+@app.get("/admin/ai/markdown/logs/review")
+@_loginRequired
+def adminConversionLogReview():
+    imagesOnly = _imagesOnlyArgument()
+    where, parameters = _conversionLogWhere("pending", imagesOnly)
+    with closing(_connect()) as database:
+        row = database.execute(
+            f"{_CONVERSION_LOG_SELECT} {where} ORDER BY cl.created_at ASC LIMIT 1",
+            parameters,
+        ).fetchone()
+    if not row:
+        return _adminResponse(
+            "没有待审批的带图记录" if imagesOnly else "没有待审批的记录",
+            "info",
+            "adminConversionLogs",
+            urlValues=_reviewUrlValues(),
+        )
+    return _renderConversionLogReview(_conversionLog(row), _pendingCount(imagesOnly))
 
 
 @app.post("/admin/ai/markdown/logs/<int:logId>/approve")
@@ -1881,17 +2304,38 @@ def adminConversionLogApprove(logId):
     log = _getConversionLog(logId)
     if not log:
         return _adminResponse("未找到该记录", "error", "adminConversionLogs", 404)
-    inputContent = request.form.get("input_content", "").strip()
-    outputContent = request.form.get("output_content", "").strip()
-    if not inputContent or not outputContent:
-        return _adminResponse(
-            "输入和输出内容不能为空", "error", "adminConversionLogs", 400
+    urlValues = _reviewUrlValues()
+
+    def renderer(inputContent, outputContent):
+        return _renderConversionLogReview(
+            log, _pendingCount(_imagesOnlyArgument()), inputContent, outputContent
         )
-    if not _approveConversionLog(logId, inputContent, outputContent):
+
+    example, rejected = _submittedLogExample(
+        log, "adminConversionLogReview", renderer, urlValues
+    )
+    if rejected:
+        return rejected
+    approved, rejected = _approveSubmittedLog(
+        logId, example, "adminConversionLogReview", renderer, urlValues
+    )
+    if rejected:
+        return rejected
+    if not approved:
         return _adminResponse(
-            "这条记录已加入过示例", "info", "adminConversionLogReview"
+            "这条记录已加入过示例",
+            "info",
+            "adminConversionLogReview",
+            urlValues=urlValues,
+            navigate=True,
         )
-    return _adminResponse("示例已加入提示词", "success", "adminConversionLogReview")
+    return _adminResponse(
+        "示例已加入提示词",
+        "success",
+        "adminConversionLogReview",
+        urlValues=urlValues,
+        navigate=True,
+    )
 
 
 @app.post("/admin/ai/markdown/logs/<int:logId>/reject")
@@ -1899,7 +2343,13 @@ def adminConversionLogApprove(logId):
 def adminConversionLogReject(logId):
     _checkCsrf()
     _updateConversionLogStatus(logId, "rejected")
-    return _adminResponse("已标记为未通过", "success", "adminConversionLogReview")
+    return _adminResponse(
+        "已标记为未通过",
+        "success",
+        "adminConversionLogReview",
+        urlValues=_reviewUrlValues(),
+        navigate=True,
+    )
 
 
 @app.post("/admin/ai/markdown/logs/<int:logId>/status")
@@ -1913,6 +2363,10 @@ def adminConversionLogSetStatus(logId):
     return _adminResponse("状态已更新", "success", "adminConversionLogs")
 
 
+def _exampleImageTotal(examples):
+    return sum(len(example["images"]) for example in examples)
+
+
 @app.get("/admin/ai/markdown/examples/")
 @_loginRequired
 def adminPromptExamples():
@@ -1922,34 +2376,53 @@ def adminPromptExamples():
         csrf_token=_csrfToken(),
         current_page="ai_examples",
         examples=examples,
+        image_total=_exampleImageTotal(examples),
+        max_example_images=MAX_EXAMPLE_IMAGES,
     )
 
 
-def _renderPromptExampleForm(exampleId=None, inputContent="", outputContent=""):
+def _renderPromptExampleForm(
+    exampleId=None, inputContent="", outputContent="", images=()
+):
     return render_template(
         "admin_ai_example.html",
         csrf_token=_csrfToken(),
         current_page="ai_examples",
         example_id=exampleId,
-        input_content=inputContent,
-        output_content=outputContent,
+        editor={
+            "input_content": inputContent,
+            "output_content": outputContent,
+            "images": _editorImages("examples", images),
+            "marker_template": _imageTemplate(images) or ai_images.CANONICAL_TEMPLATE,
+        },
+        max_example_images=MAX_EXAMPLE_IMAGES,
     )
 
 
-def _submittedPromptExample(exampleId=None):
+def _submittedPromptExample(exampleId=None, exampleImages=()):
     """The posted example, or the response that turns it away."""
     rawInput = request.form.get("input_content", "")
     rawOutput = request.form.get("output_content", "")
     inputContent, outputContent = rawInput.strip(), rawOutput.strip()
-    if inputContent and outputContent:
-        return inputContent, outputContent, None
-    return None, None, _adminResponse(
-        "输入和输出内容不能为空",
-        "error",
-        "adminPromptExamples",
-        400,
-        renderer=lambda: _renderPromptExampleForm(exampleId, rawInput, rawOutput),
-    )
+
+    def rejected(message):
+        return None, _adminResponse(
+            message,
+            "error",
+            "adminPromptExamples",
+            400,
+            renderer=lambda: _renderPromptExampleForm(
+                exampleId, rawInput, rawOutput, exampleImages
+            ),
+        )
+
+    if not inputContent or not outputContent:
+        return rejected("输入和输出内容不能为空")
+    try:
+        images = _submittedImages(inputContent, exampleImages=exampleImages)
+    except ExampleImageError as error:
+        return rejected(str(error))
+    return (inputContent, outputContent, images), None
 
 
 @app.route("/admin/ai/markdown/examples/new", methods=["GET", "POST"])
@@ -1958,10 +2431,19 @@ def adminPromptExampleNew():
     if request.method == "GET":
         return _renderPromptExampleForm()
     _checkCsrf()
-    inputContent, outputContent, rejected = _submittedPromptExample()
+    example, rejected = _submittedPromptExample()
     if rejected:
         return rejected
-    _addPromptExample(inputContent, outputContent)
+    try:
+        _addPromptExample(*example)
+    except ExampleImageError as error:
+        return _adminResponse(
+            str(error),
+            "error",
+            "adminPromptExamples",
+            400,
+            renderer=lambda: _renderPromptExampleForm(None, example[0], example[1]),
+        )
     return _adminResponse(
         "示例已加入", "success", "adminPromptExamples", navigate=True
     )
@@ -1972,20 +2454,33 @@ def adminPromptExampleNew():
 )
 @_loginRequired
 def adminPromptExampleEdit(exampleId):
+    stored = _getPromptExample(exampleId)
+    if not stored:
+        return _adminResponse("未找到该示例", "error", "adminPromptExamples", 404)
     if request.method == "GET":
-        example = _getPromptExample(exampleId)
-        if not example:
-            return _adminResponse(
-                "未找到该示例", "error", "adminPromptExamples", 404
-            )
         return _renderPromptExampleForm(
-            exampleId, example["input_content"], example["output_content"]
+            exampleId,
+            stored["input_content"],
+            stored["output_content"],
+            stored["images"],
         )
     _checkCsrf()
-    inputContent, outputContent, rejected = _submittedPromptExample(exampleId)
+    example, rejected = _submittedPromptExample(exampleId, stored["images"])
     if rejected:
         return rejected
-    if not _updatePromptExample(exampleId, inputContent, outputContent):
+    try:
+        updated = _updatePromptExample(exampleId, *example)
+    except ExampleImageError as error:
+        return _adminResponse(
+            str(error),
+            "error",
+            "adminPromptExamples",
+            400,
+            renderer=lambda: _renderPromptExampleForm(
+                exampleId, example[0], example[1], stored["images"]
+            ),
+        )
+    if not updated:
         return _adminResponse("未找到该示例", "error", "adminPromptExamples", 404)
     return _adminResponse(
         "示例已更新", "success", "adminPromptExamples", navigate=True
@@ -2036,6 +2531,212 @@ def adminPromptExamplesReset():
         "success",
         "adminPromptExamples",
         data={"replace": {"prompt-examples": rows}},
+    )
+
+
+DENOISE_PROMPT = (
+    "你在帮管理员整理「AI 写 Markdown」的 few-shot 示例。每个示例是老师的原始输入和期望的 "
+    "Markdown 输出，输入里的【图1】【图2】代表随后附上的第 1、2 张图片。\n"
+    "请只从标着「可清理」的示例里挑出两种：\n"
+    "1. 意义不大的。比如只有一行作业，输出只是给这一行套上学科标题和一个列表项"
+    "（输入「化学做98页」，输出「**【化学】**\\n- 做98页」）。\n"
+    "2. 教的规律已经被别的示例（包括内置示例）教过的。\n"
+    "某个示例要是唯一在教「图片放在哪、图片就是作业时怎么写」的，就不要挑它。拿不准的不要挑。\n"
+    '只回答 JSON：{"remove": [{"id": 示例编号, "reason": "一句话理由，可以提到别的示例编号"}]}；'
+    '没有可清理的就回答 {"remove": []}。'
+)
+
+
+def _exampleFingerprint(example):
+    """Changes whenever the example's text or pictures change."""
+    payload = json.dumps(
+        [example["input_content"], example["output_content"], example["images"]],
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
+
+
+def _denoiseMessages(examples):
+    parts = []
+    for example in examples:
+        label = "内置，只作参照，不能挑" if example["builtin"] else "可清理"
+        parts.append(
+            {
+                "type": "text",
+                "text": (
+                    f"示例 #{example['id']}（{label}）\n"
+                    f"输入：\n{example['input_content']}\n"
+                    f"输出：\n{example['output_content']}"
+                ),
+            }
+        )
+        for marker, data, fileName in _storedImageParts("examples", example["images"]):
+            parts.append({"type": "text", "text": f"示例 #{example['id']} 的{marker}："})
+            parts.append(
+                {"type": "image_url", "image_url": {"url": ai_images.dataUrl(data, fileName)}}
+            )
+    return [
+        {"role": "system", "content": DENOISE_PROMPT},
+        {"role": "user", "content": parts},
+    ]
+
+
+class DenoiseError(RuntimeError):
+    pass
+
+
+def _denoiseSuggestions(examples):
+    """Ask the conversion model which examples add little: [(example, reason), …]."""
+    apiKey = _deepseekApiKey()
+    if not apiKey:
+        raise DenoiseError("还没有配置 DeepSeek API 密钥，请先到「AI 配置」填写")
+    response = None
+    try:
+        response = requests.post(
+            DEEPSEEK_API,
+            headers={"Authorization": f"Bearer {apiKey}", "Content-Type": "application/json"},
+            json={
+                "model": _deepseekModel(),
+                "messages": _denoiseMessages(examples),
+                "thinking": {"type": "disabled"},
+                "response_format": {"type": "json_object"},
+                "stream": False,
+                "max_tokens": 4096,
+            },
+            # Nginx 和 gunicorn 都等 150 秒，这里要先放弃。
+            timeout=(10, 120),
+        )
+        if not _httpsResponseChain(response, DEEPSEEK_API):
+            raise DenoiseError("AI 服务连接未保持 HTTPS")
+        status = response.status_code
+        if status >= 500:
+            raise DenoiseError(DEEPSEEK_OFFLINE_MESSAGE)
+        if status >= 400:
+            raise DenoiseError(
+                f"DeepSeek 拒绝了这次请求（HTTP {status}），"
+                "请检查「AI 配置」里的密钥、余额，以及模型是否支持图片。"
+            )
+        content = response.json()["choices"][0]["message"]["content"]
+        suggestions = json.loads(content)["remove"]
+        if not isinstance(suggestions, list):
+            raise TypeError
+    except requests.RequestException:
+        raise DenoiseError(DEEPSEEK_OFFLINE_MESSAGE) from None
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise DenoiseError("整理模型的回答无法解析，请再试一次") from None
+    finally:
+        if response is not None:
+            response.close()
+
+    candidates = {example["id"]: example for example in examples if not example["builtin"]}
+    picked, seen = [], set()
+    for suggestion in suggestions:
+        if not isinstance(suggestion, dict):
+            continue
+        try:
+            exampleId = int(suggestion.get("id"))
+        except (TypeError, ValueError):
+            continue
+        if exampleId in candidates and exampleId not in seen:
+            seen.add(exampleId)
+            reason = suggestion.get("reason")
+            picked.append(
+                (candidates[exampleId], reason.strip()[:200] if isinstance(reason, str) else "")
+            )
+    return picked
+
+
+def _clearDenoisedExamples(choices):
+    """Delete the confirmed examples and mark their logs 未通过; skip ones changed since."""
+    cleared = skipped = 0
+    with closing(_connect()) as database:
+        database.execute("BEGIN IMMEDIATE")
+        for exampleId, fingerprint in choices:
+            row = database.execute(
+                "SELECT id, input_content, output_content, images, builtin, source_log_id "
+                "FROM prompt_examples WHERE id = ?",
+                (exampleId,),
+            ).fetchone()
+            example = _promptExample(row) if row else None
+            if (
+                example is None
+                or example["builtin"]
+                or _exampleFingerprint(example) != fingerprint
+            ):
+                skipped += 1
+                continue
+            database.execute("DELETE FROM prompt_examples WHERE id = ?", (exampleId,))
+            if example["source_log_id"]:
+                database.execute(
+                    "UPDATE conversion_logs SET status = 'rejected' WHERE id = ?",
+                    (example["source_log_id"],),
+                )
+            cleared += 1
+        database.commit()
+    _removeUnusedExampleImages()
+    return cleared, skipped
+
+
+@app.post("/admin/ai/markdown/examples/denoise")
+@_loginRequired
+def adminPromptExamplesDenoise():
+    _checkCsrf()
+    examples = _allPromptExamples()
+    if not any(not example["builtin"] for example in examples):
+        return _adminResponse(
+            "除了内置示例没有别的示例，不用去噪", "info", "adminPromptExamples"
+        )
+    try:
+        suggestions = _denoiseSuggestions(examples)
+    except (DenoiseError, RuntimeError) as error:
+        return _adminResponse(str(error), "error", "adminPromptExamples", 502)
+    order = {example["id"]: index for index, example in enumerate(examples, 1)}
+    results = render_template(
+        "_ai_denoise_results.html",
+        csrf_token=_csrfToken(),
+        suggestions=[
+            {
+                "example": example,
+                "position": order[example["id"]],
+                "reason": reason,
+                "fingerprint": _exampleFingerprint(example),
+            }
+            for example, reason in sorted(suggestions, key=lambda item: order[item[0]["id"]])
+        ],
+    )
+    message = (
+        f"找到 {len(suggestions)} 条可以清出的示例，确认后再清出"
+        if suggestions
+        else "没有找到可以清出的示例"
+    )
+    return _adminResponse(
+        message,
+        "success" if suggestions else "info",
+        "adminPromptExamples",
+        data={"replace": {"denoise-results": results}},
+    )
+
+
+@app.post("/admin/ai/markdown/examples/denoise/apply")
+@_loginRequired
+def adminPromptExamplesDenoiseApply():
+    _checkCsrf()
+    choices = []
+    for value in request.form.getlist("example"):
+        exampleId, _, fingerprint = value.partition(":")
+        try:
+            choices.append((int(exampleId), fingerprint))
+        except ValueError:
+            return _adminResponse("去噪数据无效", "error", "adminPromptExamples", 400)
+    if not choices:
+        return _adminResponse("没有勾选要清出的示例", "info", "adminPromptExamples")
+    cleared, skipped = _clearDenoisedExamples(choices)
+    message = f"已清出 {cleared} 条示例，来源整理记录已标为未通过"
+    if skipped:
+        message += f"；{skipped} 条在这期间被改过或删了，已跳过"
+    return _adminResponse(
+        message, "success" if cleared else "info", "adminPromptExamples", navigate=True
     )
 
 

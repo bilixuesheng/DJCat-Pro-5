@@ -265,7 +265,7 @@ class PromptExampleEditingTest(TestCase):
         csrf = self._login()
         # 从旧版升级、比对没通过的库：示例既在提示词正文里，也在示例表里。
         ai_markdown._saveSystemPrompt(ai_markdown._LEGACY_SYSTEM_PROMPT)
-        self.assertEqual(ai_markdown._systemPrompt("").count("原输入："), 8)
+        self.assertEqual(ai_markdown._systemPrompt("").count("原输入："), 4)
 
         response = self._post("/admin/ai/markdown/prompt/reset", csrf)
 
@@ -274,9 +274,12 @@ class PromptExampleEditingTest(TestCase):
             ai_markdown.DEFAULT_PROMPT_TEMPLATE,
         )
         self.assertIsNone(ai_markdown._setting("system_prompt"))
-        prompt = ai_markdown._systemPrompt("")
-        self.assertEqual(prompt.count("此处给一些格式示例："), 1)
-        self.assertEqual(prompt.count("原输入："), len(ai_markdown.DEFAULT_EXAMPLES))
+        messages = ai_markdown._conversionMessages("", "作业")
+        self.assertEqual(messages[0]["content"], ai_markdown.DEFAULT_PROMPT_TEMPLATE)
+        self.assertEqual(
+            [message["content"] for message in messages[1:-1:2]],
+            [inputText for inputText, _ in ai_markdown.DEFAULT_EXAMPLES],
+        )
 
     def testAddingFromTheLogListSendsTheBrowserBackToTheLogs(self):
         csrf = self._login()
