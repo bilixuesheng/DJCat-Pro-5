@@ -289,11 +289,11 @@ _Avoid_: 进度条／progress bar（它不表达百分比）、loading spinner�
 _Avoid_: theme、CSS、System Prompt
 
 **Conversion Log（整理记录）**:
-一次成功的 AI Markdown Conversion 的完整输入、输出和元数据快照，存储在服务端供管理员审阅。审批后可提升为 Prompt Example。
+一次成功的 AI Markdown Conversion 的完整输入、输出和元数据快照，带图片时连同发给模型的那几张图，存储在服务端供管理员审阅，30 天后清掉。审批后可提升为 Prompt Example。
 _Avoid_: request log（那是额度和计费的元数据记录）、history、转化记录
 
 **Image Marker（图片标记）**:
-AI Markdown Conversion 发出正文前，客户端把每张 Markdown 图片换成的编号文字，通常是「【图1】」「【图2】」；正文里本来就有这种写法时改用另一种括号。整理完客户端按编号换回原图，所以服务端和 Conversion Log 里只有 Image Marker，没有图片路径。审批时要看输出是否保住了输入里的每个 Image Marker；Prompt Example 里统一写成「【图N】」。
+AI Markdown Conversion 时，正文里每张 Markdown 图片换成的编号文字，通常是「【图1】」「【图2】」；正文里本来就有这种写法时改用另一种括号。第 N 张图片本身随请求附上，模型看得到图，也可能把图里的作业写成文字；它在输出里写了哪个 Image Marker，投送时那里就显示哪张原图，没写的就不显示。图片路径始终不发出去。Prompt Example 里统一写成「【图N】」。
 _Avoid_: 占位符、图片路径、【图N】标签
 
 **RLHF 模式（基于人类反馈的强化学习模式）**:
@@ -305,7 +305,7 @@ _Avoid_: 快速审批（旧名）、训练、微调
 _Avoid_: 全局系统提示词（容易误解成整份系统提示词）、提示词上半部分
 
 **Prompt Example**:
-纳入系统提示词的 few-shot 输入输出对。来源有两种：管理员从 Conversion Log 中选取并编辑后加入，或在后台直接编写；两者加入后没有区别。运行时按顺序动态拼接到 Prompt Template 之后，Prompt Template 本身不应再写示例。
+每次 AI Markdown Conversion 都发给模型的 few-shot 输入输出对，输入可以带图片（全部 Prompt Example 合计至多 10 张）。来源有两种：管理员从 Conversion Log 中选取并编辑后加入，或在后台直接编写；两者加入后没有区别。运行时按顺序跟在 Prompt Template 之后，Prompt Template 本身不应再写示例。
 _Avoid_: sample、template、system prompt（Prompt Example 是提示词的一部分，不是提示词本身）
 
 **Built-in Example（内置示例）**:
@@ -313,7 +313,7 @@ _Avoid_: sample、template、system prompt（Prompt Example 是提示词的一�
 _Avoid_: 默认示例（容易理解成"没改过的示例"）
 
 **Example Denoise（示例去噪）**:
-管理员一键让整理模型从 Built-in Example 以外的 Prompt Example 里，挑出意义不大的（如只有一行"化学做98页"）或者规律已被别的示例教过的。模型只给建议并说明理由，管理员勾选确认后才清出：示例删除，来源 Conversion Log 改为未通过。
+管理员一键让整理模型从 Built-in Example 以外的 Prompt Example 里，挑出意义不大的（如只有一行"化学做98页"）或者规律已被别的示例教过的。示例里的图片一并交给模型看。模型只给建议并说明理由，管理员勾选确认后才清出：示例删除，来源 Conversion Log 改为未通过。
 _Avoid_: 清理、去重（不只是删重复的）、自动删除（不经确认什么都不删）
 
 ### 更新
