@@ -922,3 +922,82 @@ class AIMarkdownTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AIImageMarkerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance()
+
+    def testImagesAreSentAsMarkersAndPutBackWhereTheAiLeftThem(self):
+        text, images = client_ai_markdown.protectImages(
+            "作业\n![](粘贴图片/1.png)\n看 ![图](<C:\\a b\\作业(1).png>) 吧"
+        )
+
+        self.assertEqual(text, "作业\n【图1】\n看 【图2】 吧")
+        self.assertEqual(
+            client_ai_markdown.restoreImages("**作业**\n**【图1】**\n- 看【图2】", images),
+            "**作业**\n![](粘贴图片/1.png)\n- 看![图](<C:\\a b\\作业(1).png>)",
+        )
+
+    def testMarkersWrappedInAnyEmphasisBecomePlainImages(self):
+        _text, images = client_ai_markdown.protectImages("![](a.png)")
+
+        for wrapped in ("***【图1】***", "___【图1】___", "~~【图1】~~", "__【图1】__"):
+            with self.subTest(wrapped=wrapped):
+                self.assertEqual(
+                    client_ai_markdown.restoreImages(wrapped, images), "![](a.png)"
+                )
+
+    def testImagesTheAiDroppedGoAtTheEndInOrder(self):
+        _text, images = client_ai_markdown.protectImages("![](a.png)作业![](b.png)![](c.png)")
+
+        self.assertEqual(
+            client_ai_markdown.restoreImages("**作业**\n【图2】", images),
+            "**作业**\n![](b.png)\n\n![](a.png)\n![](c.png)",
+        )
+
+    def testTextWithoutImagesIsUntouched(self):
+        text, images = client_ai_markdown.protectImages("作业")
+
+        self.assertEqual(text, "作业")
+        self.assertEqual(client_ai_markdown.restoreImages("结果", images), "结果")
+
+    def testLostImagesStartTheirOwnParagraphAfterATableOrList(self):
+        _text, images = client_ai_markdown.protectImages("![](a.png)")
+
+        self.assertEqual(
+            client_ai_markdown.restoreImages("| A |\n| --- |\n| 1 |", images),
+            "| A |\n| --- |\n| 1 |\n\n![](a.png)",
+        )
+
+    def testMarkersNeverCollideWithTextTheTeacherTyped(self):
+        text, images = client_ai_markdown.protectImages("见【图1】和【图2】\n![](a.png)")
+
+        self.assertNotIn("![](a.png)", text)
+        self.assertEqual(text.count("【图1】"), 1)
+        self.assertEqual(
+            client_ai_markdown.restoreImages(text, images), "见【图1】和【图2】\n![](a.png)"
+        )
+
+    def testInlineOrganizeSendsMarkersAndRestoresTheResult(self):
+        request = _AIMarkdownRequest("作业\n![](粘贴图片/1.png)")
+        request._resultChunks = ["**作业**\n", "【图1】"]
+
+        self.assertEqual(request._source, "作业\n【图1】")
+        self.assertEqual(request.resultText(), "**作业**\n![](粘贴图片/1.png)")
+
+    def testAiDialogShowsAndUsesTheRestoredResult(self):
+        parent = QWidget()
+        self.addCleanup(parent.close)
+        with patch.object(AIMarkdownDialog, "_fetchQuota"):
+            dialog = AIMarkdownDialog("作业\n![](粘贴图片/1.png)", parent)
+        self.addCleanup(dialog.close)
+        with patch("app.view.pages.broadcast_page._AIMarkdownRequest.start"):
+            dialog.validate()
+        dialog._appendChunk("**作业**\n【图1】")
+
+        dialog._onConversionFinished(9, 15, 1)
+
+        self.assertEqual(dialog.resultText(), "**作业**\n![](粘贴图片/1.png)")
+        self.assertEqual(dialog.inputEdit.toPlainText(), "**作业**\n![](粘贴图片/1.png)")

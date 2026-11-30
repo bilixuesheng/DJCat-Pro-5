@@ -14,6 +14,7 @@ DJCat Pro 5 的实现规则和架构约束。领域术语见 `CONTEXT.md`。
 - **Projection** 的纯文本正文由 `QTextEdit` 渲染，Markdown 正文由 `MarkdownView(largeText=True)` 渲染；两者是同一 Projection 的互斥显示方式。
 - Projection 编辑器的标题保存在 `cfg.broadcastTitle`，离开编辑器后仍保留；正文不作为编辑草稿持久化。
 - **Projection Snapshot** 保存在 `cfg.lastBroadcast`；开始 Projection 时立即写入，关闭或返回编辑只清除活动状态，不删除可再次导入的内容。
+- **Pasted Image** 存在 `PASTED_IMAGE_DIR`（App Data Directory 下的「粘贴图片」），正文里只写 `粘贴图片/…` 短名字，`MarkdownView` 相对 App Data Directory 找，所以随 Storage Migration 一起搬、正文不用改写。启动时 MainWindow 在后台删掉 Projection Snapshot 不再引用的；它不是 Cache，清除缓存不碰它。理由见 `docs/adr/0015-classroom-markdown-dialect.md`。
 - **Installed Mode** 与 **Portable Mode** 共享相同的目录结构，Storage Migration 移动的是整个 App Data Directory，不是单独的设置文件。
 - **Application Icon** 由个性化设置统一控制，管主窗口和启动页；**Tray Icon** 默认跟随它，也可在「系统托盘」里单独换图。Tray Menu 的"主页"入口跟随 Tray Icon：两者都跟随默认时保留原有的猫图标。
 - **Tray Card Shortcut**、主页固定项和 Application Store 共享 `cfg.pinnedHomeCards` 中的稳定引用；图片缓存路径只是可更新的派生元数据。
@@ -48,6 +49,8 @@ QFluentWidgets 的控件经样式表和 `getFont()` 用 `qconfig.fontFamilies`�
 `app/view/components/font_picker.py` 的字体选择弹窗用一个自绘的 `FontList` 画全部字体，每行用这款字体自己写名字（符号字体改用界面字体），理由与 `IconGrid` 相同；中文字体那一档只列含简体中文的字体；西文字体那一档只列不含简体中文的字体，「跟随系统」也只在系统字体不含汉字时列出，否则汉字也由西文字体显示、中文字体永远不起作用；竖排的 `@` 字体一律不列。字体列表的高度在 2 到 9 行之间伸缩、内容少时按内容高：主窗口最矮 400 px，卡片被压矮时由它让出高度，固定高度会压到示例文字和按钮上。
 
 Corner Button 只有关闭按钮可能带细边，条件是主题色恰好是纯黑或纯白（接近的不算），边色与按钮反色、不看背景；纯白时图标和文字用黑色，纯黑纯白的悬停和按下用固定灰阶。这套配色统一经 `window_background.closeButtonColors()` 取，真实窗口和 Setting Preview 共用。细边在 `paintEvent` 里用一条圆角路径画完，不用样式表的 `border`：样式表把直边和圆弧分开画，半透明的边在接头处叠出亮点（`tests/test_theme_color.py` 检查）。Corner Button 从 QFluentWidgets 的样式表登记里注销，自己跟着主题和主题色重设样式；登记着的话，组件库每换一次主题或主题色就把它套回自己的按钮样式。
+
+**`app/view/components/projection_content_edit.py` 拥有 Projection 编辑器的粘贴规则。** 「粘贴」按钮、Ctrl+V 和拖入都走 `pasteFrom()`，不另写一套；输入框 `setAcceptRichText(False)`，编辑器里看到的就是投送出来的。顺序固定：资源管理器复制的图片文件（复制的不是图片时只提示，不把 Qt 给的文件地址当文字贴）→ 网页／Word 图文（剪贴板里有文字时；浏览器「复制图片」只有 `<img>` 和图片本身时直接用图片，不去下载）→ 截图等图片本身 → 纯文字 → 什么都没有就提示。HTML 里没有图片、列表、表格或加粗斜体时 `htmlToMarkdown()` 返回 `None`、照纯文字贴：编辑器自己剪切粘贴、VS Code 和聊天软件复制的文字也带 HTML，转一遍只会把正文里的 Markdown 转义坏。图片一律经 `PastedImageStore` 存成 Pasted Image、每张各占一行；网页图片先插网址、后台一张一张下载（远程图片的 DNS 查询名额只有几个，同时开会当场失败），下好再按网址（大小写一致）换成短名字，粘贴后还没动过正文时换名并进那次粘贴的撤销步骤，下载失败留着网址；没勾 Markdown 时图片不插入、只提示，图文只贴文字。光标在哪贴在哪，有选中就替换，一次粘贴是一步撤销。网页／Word 图文由 `app/common/html_markdown.py` 的 `htmlToMarkdown()` 交给 `QTextDocument` 解析后逐段写成 Markdown：只留加粗、斜体、列表、表格和图片，标题写成加粗的一行，链接只留文字，删除线和分割线去掉；Word 用符号字体画的假项目符号（`·`、`Ø`…）和「1.」加空格写成真列表，贴着标点的加粗把标点挪到 `**` 外面（CommonMark 不认「**注意：**明天」），表格里的图片挪到表格后面；不用 `QTextDocument.toMarkdown()`，它按 80 列折行，而单个换行在投送里就是换行。`PastedImageStore` 当场定下名字（日期加序号），在后台写成同目录的 `.名字.tmp` 再改名，投送不会读到写了一半的图；刚粘贴完就投送时，`ImagePlaceholder` 看到这个临时文件就等它写完（最多 30 秒），不当成找不到；本机临时图（Word、QQ）和 `data:` 图片也存成 Pasted Image，网络共享路径不读。
 
 **`app/common/install_location.py` 独占 Application Install Location 与 Application Relocation 的规则。** 其他模块用 `installLocation()` 取位置，不拿 `PROGRAM_DIR` 当安装位置。它管新位置能不能用（`targetProblem()`：程序目录和数据目录里面、与当前位置互相包含、磁盘根目录、网络位置都不行）、能不能写、提权（`grantUsersModify()` 以管理员身份运行 `icacls`，给 Users 组 `S-1-5-32-545` 授继承的"修改"；`Windows` 目录和 `Program Files`、`ProgramData`、`Users` 根目录不提权）、同名冲突、大小与空间、搬动与撤回、迁移记录的收尾，以及提交（`commitInstallLocation()` 一次存盘，搬过应用时按 Storage Migration 的规则改写 `cfg` 里落在旧位置下的绝对路径）。搬动先结束可执行文件在旧位置下的进程；同一个盘逐个改名，跨盘复制进 `.<名>.relocating-<token>` 再改名；任何一步失败都撤回到旧位置。配置里的位置已经是新位置就算提交了：`cfg.appRelocation` 只记旧位置、新位置、文件夹和 token，下次启动由 `recoverRelocation()` 据此收尾到其中一边，旧位置暂时不可用时留着记录下次再试。`relocationState()` 是唯一的进度状态：`RELOCATING` 期间 `applicationsBlocked()` 为真，ApplicationStore 拒绝安装、卸载和打开，应用市场按钮显示"迁移中"。
 
@@ -277,7 +280,7 @@ Catalog Order 由 `server/app_store.py` 按稳定 ID 写入数据库。拖拽和
 
 ### 配置和文件
 
-`app/config/paths.py` 是 App Data Directory 及其所有派生目录的唯一来源。其他模块使用 `CONFIG_PATH`、`LOG_DIR`、`PROGRAM_DIR`、`APP_STORE_CACHE_DIR` 和 `HOME_CARD_ICON_DIR`，不得自行重新拼接另一套根目录。`PROGRAM_DIR` 只是默认的 Application Install Location，实际位置经 `install_location.installLocation()` 取。`rebasePaths()` 是 Storage Migration 与 Application Relocation 共用的路径改写规则。
+`app/config/paths.py` 是 App Data Directory 及其所有派生目录的唯一来源。其他模块使用 `CONFIG_PATH`、`LOG_DIR`、`PROGRAM_DIR`、`APP_STORE_CACHE_DIR`、`HOME_CARD_ICON_DIR` 和 `PASTED_IMAGE_DIR`，不得自行重新拼接另一套根目录。`PASTED_IMAGE_DIR` 的文件夹名就是正文里短名字的前缀，改名会让已有的投送找不到图。`PROGRAM_DIR` 只是默认的 Application Install Location，实际位置经 `install_location.installLocation()` 取。`rebasePaths()` 是 Storage Migration 与 Application Relocation 共用的路径改写规则。
 
 Storage Migration 的安全约束：
 
@@ -289,6 +292,8 @@ Storage Migration 的安全约束：
 - 每次启动只读取当前 App Data Directory 的 `UserConfig.json`；迁移后的 Installed Application 连同清单和安装目录继续支持打开、更新及卸载，不回退读取旧模式目录。
 
 **ImageCache** 拥有应用图片和临时 Package 所在缓存根目录的清理互斥。设置页「应用」里的「缓存」卡片是 Cache：ImageCache 加上可清理的日志。存在下载或安装操作时整次拒绝，日志也不清；设置页只发出用户意图，显示 `ImageCache.size()` 与 `clearableLogSize()` 之和。点删除按钮先弹「清除缓存」确认框；有下载或安装时直接报错、不弹框，点「清除」后 `clearAppStoreCache()` 仍在锁里再查一次。
+
+Pasted Image 不属于 Cache：它在 App Data Directory 的「粘贴图片」文件夹，不在缓存根目录下，清除缓存不碰它，只由启动时的清理按 Projection Snapshot 删除。
 
 Application Home Card 的图片由 MainWindow 的 `_refillPinnedIcons()` 补齐，不等 Application Store 页面加载目录：清理缓存后和每次启动各跑一次，还在的图片刷新修改时间（ImageCache 7 天自动清理只看修改时间，而只有应用市场核对图片时才会碰它），缺了的在后台按卡片自己存的 `icon_url` 补下，已下架的应用也补得回来。图片路径由网址算出，补下的图落回原路径，清理时不清空 `icon_path`：主页卡片手里已经读进内存的图标照常显示，不闪默认图标。显示着默认图标的 Application Home Card（建卡时文件不在）在 HomePage 每收到一次固定卡片快照时重读一次图片，所以补图完成后 MainWindow 照发快照，应用市场的图片核对在路径不变时也照发，Tray Menu 跟着主页快照换图。只有真缺图时才在后台线程里导入 `application_store`，启动不为此提前加载它。补下失败只记日志、不重试，等下次启动或打开应用市场。
 
@@ -312,6 +317,8 @@ Projection 的两种正文渲染器必须保持这些共同约束：
 - Projection 切换正文类型或关闭时释放旧正文控件，并立即取消其远程 Markdown 图片下载；返回编辑时仍从独立的 Projection 内容快照恢复。
 - 全屏时 Markdown 正文未处理的鼠标按压和拖动必须在 `MarkdownView` 边界停止，不能冒泡到外层无边框 Projection 窗口；窗口化时由 Projection 统一接管正文拖动，但短按链接和操作按钮仍需保持可用。
 
+Projection 的 Markdown 在四处有意和 GitHub 不同，投送和更新日志用同一套，理由见 `docs/adr/0015-classroom-markdown-dialect.md`：只隔一个换行就换行（`inline.py` 把 softbreak 写成 `<br>`）；只隔空行的引用并入上一个引用或 Alert，遇到下一个 `[!KIND]` 才另起（`renderer._groupQuotes()`）；图片认 http 和 https 网址（都只连 DNS 校验过的公网地址，连接钉在校验过的那个 IP 上）、盘符路径（含中文、空格、「复制为路径」的双引号，`markdown_service` 解析前包进 `<>`）、`file:///C:/…` 和相对 `imageRoot` 的短名字，网络共享（`\\server\…`、`file://server/…`）一律不读，读这种路径时 Windows 会递上本机登录凭据的哈希；`resolveImageSource()` 是唯一的判定。和文字写在同一行的图片拆成单独一行。图片在后台线程解码成不超过 3840 宽、400 万像素的 `QImage`，回到 GUI 线程才变 `QPixmap`；显示时按正文宽度缩小、不放大，窗口变了跟着变。画图的 `_ImageView` 不能有自己的布局：`QWidgetItem` 遇到带布局的控件只问布局的 `heightForWidth`，不调控件自己的，图片会被排成 0 高。显示不出来时占位写明原因：找不到图片、无法读取图片、图片下载失败或不支持的图片地址。
+
 Projection、Exam Countdown 和 Fullscreen Clock 共用的 `WindowBackground` 会覆盖整个窗口背景。窗口化时的 `1 px #808080` 边界线必须由该组件在主题色、纯色或图片绘制完成后最后绘制；全屏时不绘制。不得恢复为父窗口 QSS 边框，否则背景子控件会再次把它盖住。配置值 `主题色` 是历史名称，不是强调色：Projection 取跟随深浅主题的窗口底色（`projectionThemeBackground()`），Exam Countdown 和 Fullscreen Clock 不论主题都铺黑底；设置页把它分别显示为"跟随主题"和"默认黑色"，存储值不变，预览与真实窗口共用同一个底色函数。
 
 背景图片按物理像素缩放后标上设备像素比，缓存键包含设备像素比，与主页横幅同理。解码后的原图先经 `screens.fitToScreens()` 缩到最大屏幕的物理尺寸（仍盖满屏幕），Display Window 和设置里的预览共用模块级的一份，只记最近三张；主页横幅同样只留屏幕大小的一份。Projection、Exam Countdown 与 Fullscreen Clock 的窗口化背景、图片裁剪和边框共用 8 px 圆角；首次显示前启用透明窗口表面，不依赖 Win11 系统圆角。Qt 阴影只附着在背景组件上，四周各留 12 px 透明空间，Exam Countdown 与 Fullscreen Clock 的可见内容仍为 600 × 190，Projection 初始可见尺寸仍为可用屏幕的一半；字体、布局与角落按钮按 `contentsRect()` 定位，不能把阴影空间算进正文尺寸。切回全屏（含保留任务栏模式）时清除透明边距、圆角、边框和阴影，背景重新铺满窗口。Projection 保留窗口化缩放：Windows 命中测试使用消息中的坐标，按 DPI 转为背景局部坐标，在可见圆角边界内侧 12 px、外侧 2 px 的圆角区域判断四边及四角，不将透明阴影外沿作为边框。圆角外的空白和角落按钮不触发缩放；全屏禁用缩放。
@@ -327,6 +334,8 @@ Exam Countdown 与 Fullscreen Clock 的标题和时间在同一处、同样大�
 改动 Busy Glow 前先读 `docs/adr/0002-busy-glow-custom-paint.md`。要守住的：重绘自限 60 Hz；已长出的部分是以底边中点为中心的单段圆弧，入场窗口乘进渐变 alpha，不另画遮罩；锥形渐变按周长弧长参数化，几何变化时在 `resizeEvent` 重建，动画期间只转相位、改 alpha；光晕在 `HALO_PIXEL` 倍的低分辨率缓冲里画，只有边线按设备像素描，不要退回多遍宽笔叠加；深色主题光晕按 `Plus` 加性合成、边线正常叠加，深浅主题是两套配方。
 
 内联整理必须保存开始时的标题和正文快照；完成后投送完整结果，用户取消时先停止接收迟到信号，再立即投送快照正文。
+
+正文里的图片不发给 AI：`_AIMarkdownRequest` 用 `ai_markdown.protectImages()` 把每张图换成【图N】（正文里老师自己写着「【图1】」时换一种括号），`resultText()`／`restoreImages()` 再换回原样，被 AI 包上加粗、斜体或删除线的标记整个换掉，AI 弄丢的按原顺序空一行补在末尾（紧跟在表格、列表后面会被并进去）。内联整理和 AI 整理对话框都经它；流式显示途中看到的是【图N】，结束时才换回。
 
 Projection 编辑器只在自己可见且处于整理模式时查额度：显示时、勾上"整理并投送"时、AI Markdown 对话框关闭后，以及期间每 30 秒一次（跟上 0 点刷新、双倍时段起止和管理员改额度）；整理结束时直接用回应带回的剩余点数，整理进行中不查。启动恢复时编辑器不可见，不会为此发请求。它和 AI Markdown 对话框各查各的，不共享额度状态。
 
@@ -362,6 +371,8 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/common/wallpaper.py` | Wallpaper Task：轮换取图、文件夹导入和后台换壁纸 |
 | `app/platform/wallpaper.py` | 用 `SystemParametersInfoW` 换当前用户的桌面壁纸 |
 | `app/common/clock.py` | Calibrated Time、Time Offset（含 Daily Drift）和 Bell Time：所有"现在几点"的来源 |
+| `app/common/pasted_images.py` | Pasted Image：后台存截图、复制图片文件和下载网页图片，当场定短名字；启动时清掉不再引用的 |
+| `app/common/html_markdown.py` | 把网页／Word 粘贴来的图文写成 Projection Markdown，只留加粗、斜体、列表、表格和图片 |
 | `app/common/time_sync.py` | Time Sync：NTP 查询、后台同步、何时重新同步和同步状态；不知道设置页 |
 | `tools/updater/updater.c` | Client Update 的独立更新器：等待进程退出、把暂存目录整目录换名为程序目录（失败时换回备份）、重启 DJCat；另有 `--stamp-product-name` 模式供反弹窗拦截改写版本资源里的产品名（重建 VS_VERSIONINFO、备份校验回滚），可带静默标志，重启时透传 `--silence`，供开机静默启动的自动轮换用 |
 | `app/view/windows/main_window.py` | 桌面组合根、导航、长期运行任务和 Client Update UI |
@@ -378,6 +389,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/view/components/time_text.py` | Display Window 的时间：按固定数字格排字，比例字体走秒也不晃 |
 | `app/view/components/window_transition.py` | Window Transition：Display Window 在全屏、窗口化和 Floating Button 之间切换的快照形变、动画层和交接顺序 |
 | `app/view/components/setting_section.py` | Setting Section 的下钻容器、导航行、推移动画和命中高亮 |
+| `app/view/components/projection_content_edit.py` | Projection 编辑器的正文输入框：「粘贴」按钮、Ctrl+V 和拖入共用的粘贴规则 |
 | `app/view/components/setting_preview.py` | Setting Preview：`MainWindowReplica` 用真实组件按主窗口当前尺寸复刻整个主窗口（主页横幅、外观、字体、软件图标四处共用）、托盘菜单与任务栏、投送／倒计时／时钟窗口（标题、正文或大时间、角落按钮） |
 | `app/view/components/wallpaper_rotation.py` | Wallpaper Rotation 的概要行和编辑对话框：加图、文件夹导入、拖动排序、清空 |
 | `app/view/components/asset_icon.py` | `AssetIcon`：QFluentWidgets 没有、随程序发布在 `app/assets/icons/` 的 Fluent 风格图标 |
@@ -391,7 +403,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/common/error_report.py` | Error Report 的客户端一侧：整理调用栈、去掉安装位置和用户名、同一次运行去重、后台上报 |
 | `app/common/anti_popup_block.py` | 反弹窗拦截的规则：伪装产品名的取值与随机换名、只读读出磁盘上现有产品名、启动自检与提示显隐；不写 exe、不碰 Qt |
 | `app/view/components/anti_block_tip.py` | 反拦截提示：InfoBar Warning 配色的黄色卡片，文案、× 本次隐藏、「前往开启」与「不再显示」三个信号；显隐与持久化由设置页决定 |
-| `pyqt_github_markdown/` | 项目内置 Markdown 渲染器；不承载 DJCat 业务规则 |
+| `pyqt_github_markdown/` | 项目内置 Markdown 渲染器；不承载 DJCat 业务规则（Pasted Image 的位置由 `MarkdownView` 以 `imageRoot` 交进来），但投送 Markdown 与 GitHub 不同的四处写在这里，见 ADR 0015 |
 
 `app/common/application_version.py` 只包含架构和版本比较等纯函数，允许 MainWindow 在启动阶段导入。重量较大的 `app/common/application_store.py`、Custom Home Card 编辑器和 Markdown 渲染器分别在对应页面、编辑操作或更新日志首次需要时导入；`edge_tts` 依赖只在实际查询音色或合成语音时导入。
 
@@ -446,6 +458,7 @@ chdir to the user folder, not APP_DIR (programs DJCat opens inherit it and would
         Process Guard (rules from cfg.homeCardTasks) and MemoryRelease (after silent startup
         it trims once at 60 s; hidden for 10 min, the Settings page and Application Store go)
       → restore valid active Projection Snapshot only when recovery is enabled
+      → delete Pasted Images the Projection Snapshot no longer uses, in a background thread
       → start Process Guard (after silent startup it only watches for the first 60 s)
       → dispatch startup event and, when applicable, silent-startup event
   → bind activation request and aboutToQuit
