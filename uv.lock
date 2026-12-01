@@ -205,7 +205,7 @@ wheels = [
 
 [[package]]
 name = "djcat-pro-5"
-version = "5.2.9+kb261201"
+version = "5.2.9+kb261202"
 source = { editable = "." }
 dependencies = [
     { name = "edge-tts" },
