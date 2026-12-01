@@ -535,4 +535,5 @@ class DefaultPromptTest(TestCase):
         self.assertIn("【图1】【图2】这样的标记代表随后附上的第 1、2 张图片", prompt)
         for template in ai_images.MARKER_TEMPLATES[1:]:
             self.assertIn(template.format(1), prompt)
+        self.assertIn("当整理原文中手动写了【图1】这样的标记时，为了避免冲突", prompt)
         self.assertIn("照这次正文里写的那种括号", prompt)
