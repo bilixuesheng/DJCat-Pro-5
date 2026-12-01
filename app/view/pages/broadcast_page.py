@@ -1443,7 +1443,7 @@ class BroadcastEditPage(QWidget):
     def _updateMarkdownUi(self):
         markdownEnabled = self.markdownCheckBox.isChecked()
         if markdownEnabled:
-            self.contentInput.setPlaceholderText("支持Markdown语法（注意，在该模式下换行要换两次）")
+            self.contentInput.setPlaceholderText("支持 Markdown 语法")
         else:
             self.contentInput.setPlaceholderText("在此输入要投送的正文")
         self.organizeCheckBox.setVisible(markdownEnabled)
