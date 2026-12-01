@@ -1,0 +1,47 @@
+{#- 审批和编辑 Prompt Example 共用的编辑区：输入输出、Image Marker 检查、图片和输出预览。
+    需要 editor（input_content、output_content、images、marker_template）、section_start；
+    form_id 给定时，文本框和图片字段都挂到那个表单上（RLHF 模式页的「未通过」是另一个表单）。 -#}
+{% set form_attr %}{% if form_id %} form="{{ form_id }}"{% endif %}{% endset %}
+<div class="example-editor" data-example-editor data-marker-template="{{ editor.marker_template }}" data-images="{{ editor.images|tojson|forceescape }}" data-max-images="{{ max_example_images }}">
+    <section class="form-section form-section-full" aria-labelledby="content-title">
+        <div>
+            <div class="form-section-title"><span>{{ '%02d'|format(section_start) }}</span><div><h2 id="content-title">示例内容</h2><p>{{ content_hint }}</p></div></div>
+            <div class="form-fields two-columns form-fields-spaced">
+                <label>输入内容
+                    <textarea name="input_content" rows="16" required data-editor-input{{ form_attr }}>{{ editor.input_content }}</textarea>
+                    <span class="marker-chips" data-marker-chips="input" aria-live="polite"></span>
+                </label>
+                <label>输出内容
+                    <textarea name="output_content" rows="16" required data-editor-output{{ form_attr }}>{{ editor.output_content }}</textarea>
+                    <span class="marker-chips" data-marker-chips="output" aria-live="polite"></span>
+                </label>
+            </div>
+            <div class="marker-warning" data-marker-warning hidden>
+                <p data-marker-warning-text></p>
+                <button class="button button-secondary" type="button" data-marker-fix>一键修复</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="form-section form-section-full" aria-labelledby="images-title">
+        <div>
+            <div class="form-section-title"><span>{{ '%02d'|format(section_start + 1) }}</span><div><h2 id="images-title">图片</h2><p>第 N 张图对应输入里的【图N】。删掉一张图会连同它的标记一起删掉；上传的图会在输入的光标处插入新标记。全部示例的图片合计最多 {{ max_example_images }} 张。</p></div></div>
+            <div class="image-strip" data-image-strip>
+                <p class="image-strip-empty" data-image-empty>没有图片。</p>
+            </div>
+            <div class="image-strip-actions">
+                <label class="button button-secondary image-upload">上传图片<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-image-upload></label>
+            </div>
+            <div data-image-inputs hidden>
+                {% for image in editor.images %}<input type="hidden" name="image" value="{{ image.value }}"{{ form_attr }}>{% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <section class="form-section form-section-full" aria-labelledby="preview-title">
+        <div>
+            <div class="form-section-title"><span>{{ '%02d'|format(section_start + 2) }}</span><div><h2 id="preview-title">输出预览</h2><p>按投送的规则显示输出内容：单个换行就换行，【图N】处显示对应的图片。</p></div></div>
+            <div class="markdown-preview" data-markdown-preview></div>
+        </div>
+    </section>
+</div>

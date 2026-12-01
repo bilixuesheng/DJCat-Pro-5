@@ -25,7 +25,8 @@ DJCat Pro 5 的实现规则和架构约束。领域术语见 `CONTEXT.md`。
 - **Process Guard** 是 `trigger` 为 `guard` 的 Home Card Task，和其他自动任务存在同一个 `cfg.homeCardTasks` 里、共用 Task Master Switch 和各条的启用开关；定时匹配和 Application Lifecycle Event 都跳过它。理由见 `docs/adr/0011-process-guard.md`。
 - **Interval Task** 是 `trigger` 为 `interval` 的 Home Card Task，**Wallpaper Task** 是 `mode` 为 `wallpaper` 的 Home Card Task，两者可以任意搭配（Process Guard 除外）。Interval Task 的到点只由起点和间隔决定，错过的由 Catch-up Run 补一次；它的起算时刻、执行到的到点和 Wallpaper Task 的 Current Wallpaper 按任务 ID 记在 `cfg.homeCardTaskState`，不写回任务列表。固定壁纸和 Wallpaper Rotation 各存各的；主页的「设置壁纸」Home Action 只设一张固定的图。理由见 `docs/adr/0013-interval-and-wallpaper-tasks.md`。
 - Existing-card 模式的 **Home Card Task** 只保存稳定 Home Card key、用于失效提示的标题快照和打开／关闭动作；关闭只适用于 Default Home Card。Custom 模式直接拥有 Action Sequence，但不会创建 Custom Home Card。
-- AI Markdown Conversion 使用 Machine Identity 领取和结算 Daily Quota；Machine Code 只是定位该身份的可见别名。
+- AI Markdown Conversion 使用 Machine Identity 领取和结算 Daily Quota；Machine Code 只是定位该身份的可见别名。带图的整理与纯文字扣点相同。
+- AI Markdown Conversion 把正文里的图片换成 **Image Marker**、图片按编号随请求发给模型，模型输出里写了哪个标记那里就显示哪张原图；理由见 `docs/adr/0016-ai-markdown-sees-images.md`。**RLHF 模式** 只挑选 Prompt Example，不训练模型。
 - **Last Seen** 与 **IP Location** 一起改写：服务端收到某个 Machine Identity 的注册、查额度、整理或 Error Report 请求时记下时间和来源 IP 的属地，只存属地文字，不存 IP。客户端每次启动都向 `/register` 报到一次，已有 Machine Code 也一样；没报到成功（开机自启时网络常常还没通）就由 MainWindow 按 30 秒、1、2、5 分钟、之后每 10 分钟重试，直到成功或退出。
 - Projection 编辑器中的"整理并投送"只在 Markdown 模式显示并独立记忆；它复用 AI Markdown Conversion，但启动恢复必须绕过整理流程并原样恢复 Projection Snapshot。已知剩余额度不够本次扣点时，按钮改为"投送（额度不足）"并按原文投送，勾选和配置都不动；查不到额度时照常整理，由服务端判断。
 - **Error Report** 由服务端按 **Error Signature** 归并成组，每组按 Machine Identity 和日期各记一行次数；Machine Code 只是显示用的别名。
@@ -235,6 +236,10 @@ Portable Mode 的 `APP_DIR\DJCatPro` 在换名前**改名**进新目录，不是
 
 Conversion Log 提升为 Prompt Example 必须在同一事务里完成状态变更和插入，且只在状态真正改变时插入（审批页双击或开两个标签页都会重复提交）。Prompt Example 的新顺序必须恰好是当前示例的一个排列。整理记录的过期清理挂在写入路径上（每天至多执行一次），不能只挂在管理员打开的页面上。
 
+**`server/ai_images.py` 独占 Image Marker 的写法和 AI 整理图片的存取。** 发给模型的是系统提示词（Prompt Template 加 Custom Markdown Style）、每条 Prompt Example 一问一答两条消息、最后是老师的正文；图片只能放在消息里，所以示例不再拼进系统提示词。带图的消息先放正文，再按编号每张图前垫一句「【图N】：」；不带图的消息仍是纯字符串，纯文字请求与以前一字不差。老师的请求在 `images` 里按 Image Marker 附图：至多 `MAX_REQUEST_IMAGES`（5）张、每张至多 1.5 MB，标记必须出现在正文里，不合格整次 400、不扣额度；请求上限 12 MB，Nginx 的 `client_max_body_size` 要跟着放到 12m。图片按内容哈希存在数据库旁的 `ai-images/logs`、`ai-images/examples`，行里只存 `[{n, file, marker}]`（`marker` 是 〔图N〕 这类非标准写法时才存）；加进示例时从 logs 复制一份到 examples。整理记录的图和待审记录一样 30 天后清掉，已审批的记录只清图、留文字；没有行引用的文件随清理删除，写入不满一小时的不删（请求可能刚存图、还没提交那一行）。全部示例的图合计至多 `MAX_EXAMPLE_IMAGES`（10）张，加入和保存时在事务里核对。审批页（RLHF 模式、加入示例、编辑示例）的表单字段 `image` 是 `n|log:<文件>`、`n|example:<文件>` 或 `n|data:…`，只认这条记录自己的图，每张图的 【图n】 必须在输入里。页面打开时把整条记录只用一种括号写的标记换成 【图N】，图片用的那种括号与老师自己写的 【图N】 冲突时不换。Image Marker 的检查、一键修复、上传压缩（长边 2400 px、1.5 MB 以内的 JPEG）和输出预览都在 admin.js 里：只有输入里没有或重复的标记算问题（投送时会原样显示成文字），丢了、乱序、加粗只用灰色标出；一键修复只删多余的、去掉加粗，不补图。预览照投送的方言排版（docs/adr/0015），颜色挂在类名上，后台 CSP 不允许 `style` 属性。
+
+Built-in Example 由 `builtin` 列标记，建库和「恢复默认示例」时写入，Example Denoise 永不挑它。Prompt Example 的 `source_log_id` 记它来自哪条 Conversion Log；加列以前的示例按内容和已加入的记录一字不差才认来源。Example Denoise 用整理模型（`response_format: json_object`、关思考，120 秒内放弃以免撞上 150 秒的网关超时）只给建议：结果连同每条示例的指纹交给页面，确认时指纹变了（期间改过或删了）就跳过，删掉的示例的来源记录改为未通过。
+
 节假日豁免按 **Working Day** 判断：先查国务院放假安排（holiday-cn 数据），安排里没有的日子才按周末兜底；不能用 nager.at。日历拉取失败也要记下当天已试过，没拉到的年份保留已知日期。
 
 AI Markdown Conversion 失败时由服务端按 DeepSeek 的回应归因：只有 DeepSeek 离线（连不上或 5xx）才说"不是我们的问题"，4xx（密钥失效、余额不足、提示词超长）要请管理员处理。客户端收到服务端 JSON 就原样显示；5xx 且没有 JSON 时显示基础服务器离线；一个回应都没收到时先提示检查本机网络。
@@ -330,7 +335,9 @@ Exam Countdown 与 Fullscreen Clock 的标题和时间在同一处、同样大�
 
 内联整理必须保存开始时的标题和正文快照；完成后投送完整结果，用户取消时先停止接收迟到信号，再立即投送快照正文。
 
-正文里的图片不发给 AI：`_AIMarkdownRequest` 用 `ai_markdown.protectImages()` 把每张图换成【图N】（正文里老师自己写着「【图1】」时换一种括号），`resultText()`／`restoreImages()` 再换回原样，被 AI 包上加粗、斜体或删除线的标记整个换掉，AI 弄丢的按原顺序空一行补在末尾（紧跟在表格、列表后面会被并进去）。内联整理和 AI 整理对话框都经它；流式显示途中看到的是【图N】，结束时才换回。
+正文里的图片换成 Image Marker 发给 AI，图片本身随请求附上（docs/adr/0016）：`_AIMarkdownRequest` 用 `ai_markdown.protectImages()` 把每张图换成【图N】（正文里老师自己写着「【图1】」时换一种括号），在工作线程里由 `loadImagesForAI()` 读图：经 `pyqt_github_markdown` 的 `loadImage()`，与投送显示同一套来源规则（Pasted Image、盘符路径、公网网址，不读网络共享），缩到长边 2400 px、透明处垫白，压成 1.5 MB 以内的 JPEG；读不到的只发标记。`resultText()`／`restoreImages()` 再换回原样，被 AI 包上加粗、斜体或删除线的标记整个换掉；AI 没写的标记那张图就不显示，不再补在末尾（AI 看得到图，没写多半是把图里的作业写成了文字）。正文超过 `MAX_AI_IMAGES`（5）张图时不整理：「整理并投送」弹提示、什么都不投送，AI 整理对话框弹框后留在原处；额度不足按原文投送时不受这条限制。内联整理和 AI 整理对话框都经它；流式显示途中看到的是【图N】，结束时才换回。
+
+「粘贴」右边的「插入图片」用系统文件对话框多选图片，经 `ProjectionContentEdit.insertImageFiles()` 与从资源管理器复制图片文件后粘贴走同一条路：存成 Pasted Image，每张各占一行插在光标处，一次撤销。没勾 Markdown 或整理进行中时置灰。
 
 Projection 编辑器只在自己可见且处于整理模式时查额度：显示时、勾上"整理并投送"时、AI Markdown 对话框关闭后，以及期间每 30 秒一次（跟上 0 点刷新、双倍时段起止和管理员改额度）；整理结束时直接用回应带回的剩余点数，整理进行中不查。启动恢复时编辑器不可见，不会为此发请求。它和 AI Markdown 对话框各查各的，不共享额度状态。
 
@@ -384,7 +391,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/view/components/time_text.py` | Display Window 的时间：按固定数字格排字，比例字体走秒也不晃 |
 | `app/view/components/window_transition.py` | Window Transition：Display Window 在全屏、窗口化和 Floating Button 之间切换的快照形变、动画层和交接顺序 |
 | `app/view/components/setting_section.py` | Setting Section 的下钻容器、导航行、推移动画和命中高亮 |
-| `app/view/components/projection_content_edit.py` | Projection 编辑器的正文输入框：「粘贴」按钮、Ctrl+V 和拖入共用的粘贴规则 |
+| `app/view/components/projection_content_edit.py` | Projection 编辑器的正文输入框：「粘贴」按钮、Ctrl+V 和拖入共用的粘贴规则，以及「插入图片」 |
 | `app/view/components/setting_preview.py` | Setting Preview：`MainWindowReplica` 用真实组件按主窗口当前尺寸复刻整个主窗口（主页横幅、外观、字体、软件图标四处共用）、托盘菜单与任务栏、投送／倒计时／时钟窗口（标题、正文或大时间、角落按钮） |
 | `app/view/components/wallpaper_rotation.py` | Wallpaper Rotation 的概要行和编辑对话框：加图、文件夹导入、拖动排序、清空 |
 | `app/view/components/asset_icon.py` | `AssetIcon`：QFluentWidgets 没有、随程序发布在 `app/assets/icons/` 的 Fluent 风格图标 |
@@ -407,6 +414,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | Module | Responsibility |
 |---|---|
 | `server/ai_markdown.py` | Machine Identity、Daily Quota、Last Seen、AI Markdown Conversion 和管理接口 |
+| `server/ai_images.py` | Image Marker 的写法与归一、图片校验、按内容哈希存取和清理、带图消息的拼装 |
 | `server/ip_location.py` | IP Location：用随服务端发布的 ip2region IPv4 离线库把来源 IP 换成「省 市」 |
 | `server/app_store.py` | Application Catalog、下载重定向/计数和应用市场管理页面 |
 | `server/error_reports.py` | Error Report：公开的上报接口、Error Signature 归并、过期清理和「客户端报错」页面 |

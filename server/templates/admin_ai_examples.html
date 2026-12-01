@@ -8,16 +8,22 @@
     <div>
         <div class="eyebrow">AI 写 Markdown</div>
         <h1>提示词示例</h1>
-        <p>管理发送给模型的 few-shot 示例，运行时按顺序拼接在提示词之后。拖拽调整顺序。</p>
+        <p>管理发送给模型的 few-shot 示例，运行时按顺序跟在提示词之后。拖拽调整顺序。示例图片 <span data-example-image-total>{{ image_total }}</span> / {{ max_example_images }} 张。</p>
     </div>
     <div class="page-header-actions page-header-buttons">
         <a class="button button-primary" href="{{ url_for('adminPromptExampleNew') }}">新增示例</a>
+        <form method="post" action="{{ url_for('adminPromptExamplesDenoise') }}" data-async-form data-confirm="一键去噪会把全部示例（连同图片）发给整理模型，让它在内置示例以外挑出意义不大或规律重复的示例。挑完先给你确认，不会直接删除。是否开始？">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button button-secondary" type="submit">一键去噪</button>
+        </form>
         <form method="post" action="{{ url_for('adminPromptExamplesReset') }}" data-async-form data-confirm="确定恢复为默认示例？当前所有自定义示例将被替换。">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button class="button button-danger" type="submit">恢复默认示例</button>
         </form>
     </div>
 </header>
+
+<div data-replace="denoise-results"></div>
 
 <section class="section-block" aria-labelledby="examples-title">
     <div class="section-heading">
@@ -26,7 +32,7 @@
     </div>
     <div class="table-wrap">
         <table data-empty-message="还没有示例，可以新增、从整理记录加入或恢复默认示例。" data-sortable-table data-order-url="{{ url_for('adminPromptExamplesReorder') }}" data-csrf-token="{{ csrf_token }}">
-            <thead><tr><th scope="col">顺序</th><th scope="col">输入内容</th><th scope="col">输出内容</th><th scope="col">添加时间</th><th scope="col">操作</th></tr></thead>
+            <thead><tr><th scope="col">顺序</th><th scope="col">输入内容</th><th scope="col">输出内容</th><th scope="col">图片</th><th scope="col">添加时间</th><th scope="col">操作</th></tr></thead>
             <tbody data-replace="prompt-examples">
             {% include "_ai_example_rows.html" %}
             </tbody>

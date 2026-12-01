@@ -405,3 +405,71 @@ class PasteButtonTest(unittest.TestCase):
 
         page._finishInlineAI()
         self.assertTrue(page.pasteBtn.isEnabled())
+
+
+class InsertImageButtonTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance()
+
+    def setUp(self):
+        isolateCfg(self)
+        cfg.set(cfg.broadcastMarkdownEnabled, True)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+    def _page(self):
+        page = BroadcastEditPage()
+        self.addCleanup(page.close)
+        page.pastedImages._directory = self.root / "粘贴图片"
+        self.addCleanup(
+            ProjectionContentEditTest._waitForBackgroundWrites, self
+        )
+        return page
+
+    _waitFor = ProjectionContentEditTest._waitFor
+
+    def testInsertImageSitsRightOfPasteAndInsertsPastedImages(self):
+        page = self._page()
+        page.resize(1000, 700)
+        page.show()
+        QApplication.processEvents()
+        # 按位置比，不去取布局项：两个测试各拿一次 QLayoutItem 的包装，回收时会崩溃。
+        self.assertEqual(page.insertImageBtn.y(), page.pasteBtn.y())
+        self.assertLess(page.pasteBtn.x(), page.insertImageBtn.x())
+        self.assertLess(page.insertImageBtn.x(), page.aiBtn.x())
+        self.assertEqual(page.insertImageBtn.text(), "插入图片")
+        first, second = self.root / "一.png", self.root / "二 2.png"
+        for path in (first, second):
+            path.write_bytes(_pngBytes())
+        page.contentInput.setPlainText("作业")
+        page.contentInput.moveCursor(QTextCursor.MoveOperation.End)
+
+        with patch(
+            "app.view.pages.broadcast_page.QFileDialog.getOpenFileNames",
+            return_value=([str(first), str(self.root / "说明.docx"), str(second)], ""),
+        ):
+            page.insertImageBtn.click()
+
+        self.assertRegex(
+            page.contentInput.toPlainText(),
+            r"^作业\n!\[\]\(粘贴图片/\d{8}-1\.png\)\n!\[\]\(粘贴图片/\d{8}-2\.png\)$",
+        )
+        page.contentInput.undo()
+        self.assertEqual(page.contentInput.toPlainText(), "作业")
+
+    def testInsertImageIsGreyInPlainTextModeAndWhileOrganizing(self):
+        page = self._page()
+        self.assertTrue(page.insertImageBtn.isEnabled())
+
+        page.markdownCheckBox.setChecked(False)
+        self.assertFalse(page.insertImageBtn.isEnabled())
+        page.markdownCheckBox.setChecked(True)
+        page.contentInput.setPlainText("作业")
+        with patch("app.view.pages.broadcast_page._AIMarkdownRequest.start"):
+            page._startInlineAI()
+        self.assertFalse(page.insertImageBtn.isEnabled())
+
+        page._finishInlineAI()
+        self.assertTrue(page.insertImageBtn.isEnabled())

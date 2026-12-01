@@ -405,6 +405,29 @@ def _readLocalImage(path: str) -> tuple[QImage | None, str]:
     return (image, "") if image is not None else (None, "无法读取图片")
 
 
+def loadImage(src: str, root, cancelEvent: threading.Event | None = None) -> QImage | None:
+    """Read the image a Markdown ``src`` points at, the way an ``ImagePlaceholder`` would.
+
+    For callers that need the picture itself rather than a widget. Blocks on files and the
+    network, so it belongs on a worker thread; returns None when the image can't be read.
+    """
+    cancelEvent = cancelEvent or threading.Event()
+    kind, value = resolveImageSource(src, root)
+    if kind == "resource":
+        image = QImage(value)
+        return None if image.isNull() else image
+    if kind == "local":
+        _waitWhileWritten(value, cancelEvent)
+        return _readLocalImage(value)[0]
+    if kind == "remote":
+        try:
+            data = fetchRemoteImage(value, cancelEvent)
+        except Exception:
+            return None
+        return decodeImageBytes(data) if len(data) <= _MAX_BYTES else None
+    return None
+
+
 class _ImageView(QWidget):
     """Draws the image no wider than its own width and never larger than the image."""
 

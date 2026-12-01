@@ -232,12 +232,16 @@ class AIAdminTest(TestCase):
         self.assertEqual(response.status_code, 200)
         home = self.client.get("/admin/", base_url="https://dash.djcatpro.top")
         self.assertIn("API 已配置", home.get_data(as_text=True))
-        systemPrompt = ai_markdown._systemPrompt("用户微调")
+        messages = ai_markdown._conversionMessages("用户微调", "作业")
+        systemPrompt = messages[0]["content"]
         self.assertTrue(systemPrompt.startswith("管理员设置的全局提示词"))
-        # 示例由 Prompt Example 提供，夹在管理员模板和用户微调之间。
-        self.assertIn("此处给一些格式示例：", systemPrompt)
         self.assertTrue(
             systemPrompt.endswith(f"{ai_markdown.CUSTOM_STYLE_PREFIX}用户微调")
+        )
+        # Prompt Example 跟在系统提示词后面，一问一答，最后才是老师这次的正文。
+        self.assertEqual(
+            [message["role"] for message in messages[1:]],
+            ["user", "assistant"] * len(ai_markdown.DEFAULT_EXAMPLES) + ["user"],
         )
         self.assertEqual(
             ai_markdown._quotaCost(

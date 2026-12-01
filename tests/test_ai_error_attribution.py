@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 import requests
 from PySide6.QtWidgets import QApplication
 
+from app.common.ai_markdown import ProtectedImages
 from app.config.constants import AI_MARKDOWN_API
 from app.view.pages import broadcast_page
 from server import ai_markdown
@@ -92,6 +93,7 @@ class ClientAttributionTest(TestCase):
             _limit=15,
             _cost=1,
             _source="作业",
+            _images=ProtectedImages([], "【图{}】"),
             _responseLock=threading.Lock(),
             _cancelEvent=threading.Event(),
             _activeResponse=None,

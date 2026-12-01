@@ -7,6 +7,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSiz
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
+    QFileDialog,
     QHBoxLayout,
     QScroller,
     QStyle,
@@ -53,8 +54,12 @@ if sys.platform == "win32":
     import win32gui
 
 from app.common.ai_markdown import (
+    MAX_AI_IMAGES,
     PEAK_HOURS_TEXT,
+    TOO_MANY_IMAGES_HINT,
     fetchQuota,
+    imageCount,
+    loadImagesForAI,
     machineId,
     protectImages,
     restoreImages,
@@ -63,7 +68,7 @@ from app.common.pasted_images import PastedImageStore
 from app.common.update_download import isHttpsResponseChain
 from app.config.cfg import cfg
 from app.config.constants import AI_MARKDOWN_API
-from app.config.paths import ASSET_DIR
+from app.config.paths import APP_DATA_DIR, ASSET_DIR
 from app.platform.screens import screenFor
 from app.view.components.busy_glow import BusyGlowOverlay
 from app.view.components.frame_rate import trackFrameRate
@@ -916,6 +921,12 @@ def _streamAIMarkdown(request, emitChunk):
             payload["custom_style"] = customStyle
     response = None
     try:
+        # 在工作线程里读图、压缩：本机大图和网址图片都可能要好几秒。
+        images = loadImagesForAI(request._images, APP_DATA_DIR, request._cancelEvent)
+        if request._cancelEvent.is_set():
+            return
+        if images:
+            payload["images"] = images
         response = requests.post(
             AI_MARKDOWN_API,
             json=payload,
@@ -1108,6 +1119,14 @@ class AIMarkdownDialog(MessageBoxBase):
 
         self._source = self.inputEdit.toPlainText().strip()
         if not self._source:
+            return False
+        if imageCount(self._source) > MAX_AI_IMAGES:
+            dialog = MessageBox("图片太多", TOO_MANY_IMAGES_HINT, self)
+            dialog.cancelButton.hide()
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
             return False
 
         self._startConversion()
@@ -1361,6 +1380,11 @@ class BroadcastEditPage(QWidget):
         self.pasteBtn.setText("粘贴")
         self.pasteBtn.clicked.connect(self._pasteClipboard)
 
+        self.insertImageBtn = PushButton(self)
+        self.insertImageBtn.setIcon(FIF.PHOTO)
+        self.insertImageBtn.setText("插入图片")
+        self.insertImageBtn.clicked.connect(self._insertImages)
+
         self.aiBtn = PushButton(self)
         self.aiBtn.setIcon(QIcon(str(ASSET_DIR / "deepseek.png")))
         self.aiBtn.setText("AI 整理 Markdown")
@@ -1375,6 +1399,7 @@ class BroadcastEditPage(QWidget):
 
         btnLayout.addWidget(self.templateBtn)
         btnLayout.addWidget(self.pasteBtn)
+        btnLayout.addWidget(self.insertImageBtn)
         btnLayout.addWidget(self.aiBtn)
         btnLayout.addStretch(1)
         btnLayout.addWidget(self.broadcastBtn)
@@ -1423,6 +1448,8 @@ class BroadcastEditPage(QWidget):
             self.contentInput.setPlaceholderText("在此输入要投送的正文")
         self.organizeCheckBox.setVisible(markdownEnabled)
         self.aiBtn.setEnabled(markdownEnabled and self._inlineAIRequest is None)
+        # 纯文本投送显示不了图片，按钮灰掉；整理进行中正文不能改。
+        self.insertImageBtn.setEnabled(markdownEnabled and self._inlineAIRequest is None)
         if self._inlineAIRequest is None:
             if not self._organizeMode():
                 text = "投送"
@@ -1496,6 +1523,17 @@ class BroadcastEditPage(QWidget):
         finally:
             dialog.deleteLater()
             self._refreshQuota()
+
+    def _insertImages(self):
+        paths, _ = QFileDialog.getOpenFileNames(
+            self.window(),
+            "插入图片",
+            "",
+            "图片 (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.ico *.svg *.tif *.tiff)",
+        )
+        if paths:
+            self.contentInput.insertImageFiles(paths)
+        self.contentInput.setFocus()
 
     def _pasteClipboard(self):
         self.contentInput.pasteFrom(QApplication.clipboard().mimeData())
@@ -1588,6 +1626,15 @@ class BroadcastEditPage(QWidget):
             and not self._quotaInsufficient()
             and self.contentInput.toPlainText().strip()
         ):
+            if imageCount(self.contentInput.toPlainText()) > MAX_AI_IMAGES:
+                InfoBar.warning(
+                    "图片太多",
+                    TOO_MANY_IMAGES_HINT,
+                    duration=5000,
+                    position=InfoBarPosition.TOP,
+                    parent=self,
+                )
+                return
             self._startInlineAI()
             return
 
@@ -1649,6 +1696,7 @@ class BroadcastEditPage(QWidget):
             self.titleInput,
             self.templateBtn,
             self.pasteBtn,
+            self.insertImageBtn,
             self.aiBtn,
             self.organizeCheckBox,
             self.markdownCheckBox,
