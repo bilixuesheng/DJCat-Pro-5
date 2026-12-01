@@ -317,7 +317,7 @@ Projection 的两种正文渲染器必须保持这些共同约束：
 - Projection 切换正文类型或关闭时释放旧正文控件，并立即取消其远程 Markdown 图片下载；返回编辑时仍从独立的 Projection 内容快照恢复。
 - 全屏时 Markdown 正文未处理的鼠标按压和拖动必须在 `MarkdownView` 边界停止，不能冒泡到外层无边框 Projection 窗口；窗口化时由 Projection 统一接管正文拖动，但短按链接和操作按钮仍需保持可用。
 
-Projection 的 Markdown 在三处有意和 GitHub 不同，投送和更新日志用同一套，理由见 `docs/adr/0015-classroom-markdown-dialect.md`（换行照标准：只隔一个换行并成一行，要空一行才分段，编辑器提示"换行要换两次"）：只隔空行的引用并入上一个引用或 Alert，遇到下一个 `[!KIND]` 才另起（`renderer._groupQuotes()`）；图片认 http 和 https 网址（都只连 DNS 校验过的公网地址，连接钉在校验过的那个 IP 上）、盘符路径（含中文、空格、「复制为路径」的双引号，`markdown_service` 解析前包进 `<>`）、`file:///C:/…` 和相对 `imageRoot` 的短名字，网络共享（`\\server\…`、`file://server/…`）一律不读，读这种路径时 Windows 会递上本机登录凭据的哈希；`resolveImageSource()` 是唯一的判定。和文字写在同一行的图片拆成单独一行。图片在后台线程解码成不超过 3840 宽、400 万像素的 `QImage`，回到 GUI 线程才变 `QPixmap`；显示时按正文宽度缩小、不放大，窗口变了跟着变。画图的 `_ImageView` 不能有自己的布局：`QWidgetItem` 遇到带布局的控件只问布局的 `heightForWidth`，不调控件自己的，图片会被排成 0 高。显示不出来时占位写明原因：找不到图片、无法读取图片、图片下载失败或不支持的图片地址。
+Projection 的 Markdown 在四处有意和 GitHub 不同，投送和更新日志用同一套，理由见 `docs/adr/0015-classroom-markdown-dialect.md`：只隔一个换行就换行（`inline.py` 把 softbreak 写成 `<br>`）；只隔空行的引用并入上一个引用或 Alert，遇到下一个 `[!KIND]` 才另起（`renderer._groupQuotes()`）；图片认 http 和 https 网址（都只连 DNS 校验过的公网地址，连接钉在校验过的那个 IP 上）、盘符路径（含中文、空格、「复制为路径」的双引号，`markdown_service` 解析前包进 `<>`）、`file:///C:/…` 和相对 `imageRoot` 的短名字，网络共享（`\\server\…`、`file://server/…`）一律不读，读这种路径时 Windows 会递上本机登录凭据的哈希；`resolveImageSource()` 是唯一的判定。和文字写在同一行的图片拆成单独一行。图片在后台线程解码成不超过 3840 宽、400 万像素的 `QImage`，回到 GUI 线程才变 `QPixmap`；显示时按正文宽度缩小、不放大，窗口变了跟着变。画图的 `_ImageView` 不能有自己的布局：`QWidgetItem` 遇到带布局的控件只问布局的 `heightForWidth`，不调控件自己的，图片会被排成 0 高。显示不出来时占位写明原因：找不到图片、无法读取图片、图片下载失败或不支持的图片地址。
 
 Projection、Exam Countdown 和 Fullscreen Clock 共用的 `WindowBackground` 会覆盖整个窗口背景。窗口化时的 `1 px #808080` 边界线必须由该组件在主题色、纯色或图片绘制完成后最后绘制；全屏时不绘制。不得恢复为父窗口 QSS 边框，否则背景子控件会再次把它盖住。配置值 `主题色` 是历史名称，不是强调色：Projection 取跟随深浅主题的窗口底色（`projectionThemeBackground()`），Exam Countdown 和 Fullscreen Clock 不论主题都铺黑底；设置页把它分别显示为"跟随主题"和"默认黑色"，存储值不变，预览与真实窗口共用同一个底色函数。
 
@@ -405,7 +405,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/common/error_report.py` | Error Report 的客户端一侧：整理调用栈、去掉安装位置和用户名、同一次运行去重、后台上报 |
 | `app/common/anti_popup_block.py` | 反弹窗拦截的规则：伪装产品名的取值与随机换名、只读读出磁盘上现有产品名、启动自检与提示显隐；不写 exe、不碰 Qt |
 | `app/view/components/anti_block_tip.py` | 反拦截提示：InfoBar Warning 配色的黄色卡片，文案、× 本次隐藏、「前往开启」与「不再显示」三个信号；显隐与持久化由设置页决定 |
-| `pyqt_github_markdown/` | 项目内置 Markdown 渲染器；不承载 DJCat 业务规则（Pasted Image 的位置由 `MarkdownView` 以 `imageRoot` 交进来），但投送 Markdown 与 GitHub 不同的三处写在这里，见 ADR 0015 |
+| `pyqt_github_markdown/` | 项目内置 Markdown 渲染器；不承载 DJCat 业务规则（Pasted Image 的位置由 `MarkdownView` 以 `imageRoot` 交进来），但投送 Markdown 与 GitHub 不同的四处写在这里，见 ADR 0015 |
 
 `app/common/application_version.py` 只包含架构和版本比较等纯函数，允许 MainWindow 在启动阶段导入。重量较大的 `app/common/application_store.py`、Custom Home Card 编辑器和 Markdown 渲染器分别在对应页面、编辑操作或更新日志首次需要时导入；`edge_tts` 依赖只在实际查询音色或合成语音时导入。
 

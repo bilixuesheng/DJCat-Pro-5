@@ -24,8 +24,8 @@ def _token(node: SyntaxTreeNode, inlineCode: str) -> str:
         case "text":
             return html.escape(emoji.emojize(node.content, language="alias"))
         case "softbreak":
-            # 照 CommonMark：只隔一个换行并成一行，要空一行才分段，见 docs/adr/0015。
-            return " "
+            # 只隔一个换行也换行，不照 CommonMark 并成一行，见 docs/adr/0015。
+            return "<br>"
         case "hardbreak":
             return "<br>"
         case "code_inline":
