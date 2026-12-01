@@ -74,16 +74,16 @@ class MarkdownRendererTest(TestCase):
         code.onCopyClicked()
         self.assertEqual(QApplication.clipboard().text(), "print(1)\n")
 
-    def testSingleNewlineJoinsIntoOneLine(self):
+    def testSingleNewlineIsALineBreak(self):
         paragraph = self._render("第一行\n第二行")[0]
 
-        self.assertEqual(paragraph.text(), "第一行 第二行")
+        self.assertEqual(paragraph.text(), "第一行<br>第二行")
 
     def testAlertMarkerLineLeavesNoEmptyFirstLine(self):
         alert = self._render("> [!WARNING]\n> 第一行\n> 第二行")[0]
 
         body = alert.findChildren(QLabel, "paragraph")
-        self.assertEqual([label.text() for label in body], ["第一行 第二行"])
+        self.assertEqual([label.text() for label in body], ["第一行<br>第二行"])
 
     def testBlankLineSeparatedQuotesStayInTheAlertUntilTheNextMarker(self):
         blocks = self._render(
