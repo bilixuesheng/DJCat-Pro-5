@@ -804,22 +804,105 @@
         return html.replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[Number(index)]);
     };
 
+    // 行首空白按列算，Tab 跳到下一个 4 的倍数，与 CommonMark 相同。
+    const columnsOf = (whitespace) => [...whitespace].reduce(
+        (column, char) => (char === "\t" ? column + 4 - (column % 4) : column + 1), 0,
+    );
+    const HORIZONTAL_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+
+    const listItemOf = (line) => {
+        const match = line.match(/^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+)(.*)$/);
+        if (!match) return null;
+        const indent = columnsOf(match[1]);
+        let gap = columnsOf(match[1] + match[2] + match[3]) - indent - match[2].length;
+        // 标记后空了 5 列以上时，正文从标记后第 1 列算起（多出的算缩进代码，这里照正文显示）。
+        if (gap > 4 || !match[4].trim()) gap = 1;
+        const ordered = /\d/.test(match[2]);
+        return {
+            type: ordered ? "ol" : "ul",
+            start: ordered ? Number.parseInt(match[2], 10) : 1,
+            indent,
+            contentColumn: indent + match[2].length + gap,
+            text: match[4].trim(),
+        };
+    };
+
     // 投送的方言（docs/adr/0015）：单个换行就换行；只隔空行的引用并入上一个引用或 Alert，
-    // 遇到下一个 [!KIND] 才另起一块。
+    // 遇到下一个 [!KIND] 才另起一块。列表照 CommonMark 嵌套：子项要缩进到上一项正文的起始列
+    // （「- 」后 2 列、「1. 」后 3 列），与投送的 markdown-it 一致。
     const renderMarkdown = (text, imageFor) => {
         const lines = text.replace(/\r\n?/g, "\n").split("\n");
         const blocks = [];
         let current = null;
+        // 打开着的各层列表，最外层在前；每层的最后一项是正在写的那项。
+        let lists = null;
+        let listBlank = false;
         const close = () => {
             current = null;
         };
         const lineHtml = (line) => renderInline(line, imageFor);
+        const newList = (item) => ({ type: item.type, start: item.start, items: [] });
+        const addItem = (list, item) => {
+            list.items.push({
+                contentColumn: item.contentColumn,
+                parts: [{ type: "text", lines: [item.text] }],
+            });
+        };
+        const openItem = (depth) => lists[depth].items.at(-1);
+        const continueList = (line) => {
+            if (HORIZONTAL_RULE.test(line)) return false;
+            const item = listItemOf(line);
+            if (item) {
+                while (lists.length > 1 && item.indent < openItem(lists.length - 2).contentColumn) {
+                    lists.pop();
+                }
+                const depth = lists.length - 1;
+                if (item.indent >= openItem(depth).contentColumn) {
+                    const child = newList(item);
+                    openItem(depth).parts.push(child);
+                    lists.push(child);
+                } else if (lists[depth].type !== item.type) {
+                    const sibling = newList(item);
+                    if (depth === 0) blocks.push({ type: "list", list: sibling });
+                    else openItem(depth - 1).parts.push(sibling);
+                    lists[depth] = sibling;
+                }
+                addItem(lists.at(-1), item);
+                listBlank = false;
+                return true;
+            }
+            const indent = columnsOf(line.match(/^[ \t]*/)[0]);
+            if (listBlank) {
+                // 空行之后只有缩进到某项正文起始列的文字还属于那一项。
+                for (let depth = lists.length - 1; depth >= 0; depth -= 1) {
+                    if (indent >= openItem(depth).contentColumn) {
+                        lists.length = depth + 1;
+                        openItem(depth).parts.push({ type: "text", lines: [line.trim()] });
+                        listBlank = false;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (/^\s*(#{1,6}\s|>)/.test(line)) return false;
+            // 紧跟着的文字接在最里层那项后面（CommonMark 的惰性续行），投送里单个换行就换行。
+            const parts = openItem(lists.length - 1).parts;
+            if (parts.at(-1).type === "text") parts.at(-1).lines.push(line.trim());
+            else parts.push({ type: "text", lines: [line.trim()] });
+            return true;
+        };
         lines.forEach((line) => {
             const quote = line.match(/^\s*>\s?(.*)$/);
             if (!line.trim()) {
-                if (current?.type !== "quote") close();
+                if (lists) listBlank = true;
+                else if (current?.type !== "quote") close();
                 else current.blank = true;
                 return;
+            }
+            if (lists) {
+                if (continueList(line)) return;
+                lists = null;
+                listBlank = false;
             }
             if (quote) {
                 const alert = quote[1].match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
@@ -835,7 +918,7 @@
                 return;
             }
             if (current?.type === "quote") close();
-            if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+            if (HORIZONTAL_RULE.test(line)) {
                 blocks.push({ type: "hr" });
                 close();
                 return;
@@ -846,15 +929,13 @@
                 close();
                 return;
             }
-            const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
-            const ordered = line.match(/^\s*\d+[.)]\s+(.*)$/);
-            if (bullet || ordered) {
-                const type = bullet ? "ul" : "ol";
-                if (current?.type !== type) {
-                    current = { type, items: [] };
-                    blocks.push(current);
-                }
-                current.items.push((bullet || ordered)[1]);
+            const item = listItemOf(line);
+            if (item) {
+                const list = newList(item);
+                addItem(list, item);
+                blocks.push({ type: "list", list });
+                lists = [list];
+                close();
                 return;
             }
             if (current?.type !== "paragraph") {
@@ -863,12 +944,19 @@
             }
             current.lines.push(line);
         });
+        const listHtml = (list) => {
+            const start = list.type === "ol" && list.start !== 1 ? ` start="${list.start}"` : "";
+            const items = list.items.map((item) => `<li>${item.parts.map((part, index) => {
+                if (part.type !== "text") return listHtml(part);
+                const body = part.lines.map(lineHtml).join("<br>");
+                return index === 0 ? body : `<p>${body}</p>`;
+            }).join("")}</li>`);
+            return `<${list.type}${start}>${items.join("")}</${list.type}>`;
+        };
         return blocks.map((block) => {
             if (block.type === "hr") return "<hr>";
             if (block.type === "heading") return `<h${block.level}>${lineHtml(block.text)}</h${block.level}>`;
-            if (block.type === "ul" || block.type === "ol") {
-                return `<${block.type}>${block.items.map((item) => `<li>${lineHtml(item)}</li>`).join("")}</${block.type}>`;
-            }
+            if (block.type === "list") return listHtml(block.list);
             if (block.type === "quote") {
                 const body = block.lines.map(lineHtml).join("<br>");
                 if (block.kind === "quote") return `<blockquote>${body}</blockquote>`;

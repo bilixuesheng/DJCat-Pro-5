@@ -2157,6 +2157,12 @@ td small { color: var(--muted); }
 .markdown-preview blockquote { margin: 0 0 8px; }
 .markdown-preview ul,
 .markdown-preview ol { padding-left: 1.4em; }
+/* 投送的每一层无序列表都用同一个圆点，只靠缩进分层。 */
+.markdown-preview ul ul,
+.markdown-preview ol ul { list-style-type: disc; }
+.markdown-preview li > ul,
+.markdown-preview li > ol { margin: 0; }
+.markdown-preview li > p { margin: 4px 0 0; }
 .markdown-preview hr { margin: 12px 0; border: 0; border-top: 1px solid var(--line-strong); }
 .markdown-preview code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .markdown-preview blockquote {

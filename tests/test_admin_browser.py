@@ -358,3 +358,30 @@ def testSearchStaysAppliedWhenRowsAreDeletedOrReplaced(admin):
     assert len(_visibleRows(admin)) == len(shown)
     assert len(_rows(admin)) == len(examples)
     assert admin.locator("[data-item-count]").inner_text() == f"{len(shown)} / {len(examples)}"
+
+
+def testPreviewNestsListsLikeTheProjection(admin):
+    _open(admin, "/admin/ai/markdown/examples/new")
+    admin.locator("textarea[name=output_content]").fill(
+        "- 语文\n  - 背诵\n    - 第一段\n1. 数学\n  - 不够缩进，另起一个列表\n2. 英语\n   - 单词"
+    )
+    preview = admin.locator("[data-markdown-preview]")
+    nested = preview.evaluate(
+        "(node) => [...node.querySelectorAll('li')].map((item) => "
+        "[item.firstChild.textContent, item.parentElement.closest('li')"
+        "?.firstChild.textContent ?? null])"
+    )
+    assert nested == [
+        ["语文", None],
+        ["背诵", "语文"],
+        ["第一段", "背诵"],
+        ["数学", None],
+        ["不够缩进，另起一个列表", None],
+        ["英语", None],
+        ["单词", "英语"],
+    ]
+    # 投送每一层的无序列表都是同一个圆点。
+    styles = preview.evaluate(
+        "(node) => [...node.querySelectorAll('ul')].map((list) => getComputedStyle(list).listStyleType)"
+    )
+    assert set(styles) == {"disc"}
