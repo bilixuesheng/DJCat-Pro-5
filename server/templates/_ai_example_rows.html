@@ -1,5 +1,5 @@
 {% for example in examples %}
-    <tr data-sort-id="{{ example.id }}">
+    <tr data-sort-id="{{ example.id }}" data-search-text="{{ example.input_content }}&#10;{{ example.output_content }}">
         <td>
             <span class="drag-order"><button class="drag-handle" type="button" aria-label="拖动调整顺序，方向键也可调整">⠿</button><code data-order-position>{{ '%02d'|format(loop.index) }}</code></span>
         </td>

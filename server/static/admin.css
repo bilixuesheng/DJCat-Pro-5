@@ -1372,6 +1372,20 @@ input[type="checkbox"] {
     border-radius: var(--radius);
     background: var(--oat-light);
 }
+.table-search {
+    margin-bottom: 14px;
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px 16px;
+    border: 1px solid var(--line-faint);
+    border-radius: var(--radius);
+    background: var(--oat-light);
+}
+.table-search label { flex: 1 1 280px; }
+.table-search p { margin: 0 0 10px; color: var(--muted-strong); font-size: 13px; }
+.table-search label span,
 .machine-filters label span {
     margin-bottom: 0;
     color: var(--ink-secondary);
@@ -1509,6 +1523,14 @@ td.cell-time .cell-location {
     background: rgba(196, 112, 74, 0.04);
 }
 .drag-handle:active { cursor: grabbing; }
+[data-sortable-table].is-filtered .drag-handle,
+[data-sortable-table].is-filtered .drag-handle:hover {
+    border-color: var(--line);
+    color: var(--muted);
+    background: var(--surface);
+    opacity: 0.4;
+    cursor: not-allowed;
+}
 
 [data-sortable-table].is-sorting { user-select: none; }
 [data-sortable-table] tr.is-dragging {

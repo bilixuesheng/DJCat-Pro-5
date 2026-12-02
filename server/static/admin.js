@@ -355,7 +355,8 @@
         // 事件挂在表体上而不是每个手柄上，表体换成新行后拖拽照样可用。
         body.addEventListener("pointerdown", (event) => {
             const handle = event.target.closest(".drag-handle");
-            if (!handle || event.button !== 0 || table.dataset.sortSaving === "true") return;
+            if (!handle || event.button !== 0 || table.dataset.sortSaving === "true"
+                || table.classList.contains("is-filtered")) return;
             const row = handle.closest("tr[data-sort-id]");
             const bounds = row.getBoundingClientRect();
             const ghost = document.createElement("table");
@@ -391,7 +392,8 @@
         body.addEventListener("keydown", (event) => {
             const handle = event.target.closest(".drag-handle");
             if (!handle || !["ArrowUp", "ArrowDown"].includes(event.key)
-                || table.dataset.sortSaving === "true") return;
+                || table.dataset.sortSaving === "true"
+                || table.classList.contains("is-filtered")) return;
             const row = handle.closest("tr[data-sort-id]");
             const sibling = event.key === "ArrowUp"
                 ? row.previousElementSibling
@@ -406,6 +408,45 @@
         window.addEventListener("blur", () => {
             if (drag) finishDrag(drag.pointerId, false);
         });
+    });
+
+    // 表格搜索按行上 data-search-text 的完整正文即时筛选，单元格显示的是截断后的文字。
+    // 有搜索词时只看得到部分行，拖到哪里结果难以预料，所以期间不让排序。
+    const filterTable = (table) => {
+        const input = document.querySelector(`[data-table-search="${CSS.escape(table.id)}"]`);
+        if (!input) return;
+        const query = input.value.trim().toLocaleLowerCase();
+        const rows = sortableRows(table);
+        let shown = 0;
+        rows.forEach((row) => {
+            const match = !query
+                || (row.dataset.searchText || "").toLocaleLowerCase().includes(query);
+            row.hidden = !match;
+            if (match) shown += 1;
+        });
+        table.classList.toggle("is-filtered", Boolean(query));
+        const hint = input.closest(".table-search")?.querySelector("[data-table-search-hint]");
+        if (hint) hint.hidden = !query;
+        table.tBodies[0].querySelector("tr[data-search-empty]")?.remove();
+        if (query && rows.length && !shown) {
+            const row = table.tBodies[0].insertRow();
+            const cell = row.insertCell();
+            row.dataset.searchEmpty = "true";
+            cell.className = "empty";
+            cell.colSpan = table.tHead?.rows[0]?.cells.length || 1;
+            cell.textContent = table.dataset.searchEmptyMessage || "没有匹配的结果";
+        }
+        const count = document.querySelector("[data-item-count]");
+        if (count) count.textContent = query ? `${shown} / ${rows.length}` : String(rows.length);
+    };
+
+    document.querySelectorAll("[data-table-search]").forEach((input) => {
+        const table = document.getElementById(input.dataset.tableSearch);
+        if (!table) return;
+        input.addEventListener("input", () => filterTable(table));
+        table.addEventListener("admin:rows-replaced", () => filterTable(table));
+        table.addEventListener("admin:rows-removed", () => filterTable(table));
+        filterTable(table);
     });
 
     document.querySelectorAll("[data-toast]").forEach(prepareToast);
@@ -461,9 +502,10 @@
                 target.innerHTML = html;
                 const table = target.closest("[data-sortable-table]");
                 if (!table) return;
-                table.dispatchEvent(new CustomEvent("admin:rows-replaced"));
                 const count = document.querySelector("[data-item-count]");
                 if (count) count.textContent = String(sortableRows(table).length);
+                // 在条数之后发出：有搜索词时由表格搜索改写成「匹配数 / 总数」。
+                table.dispatchEvent(new CustomEvent("admin:rows-replaced"));
             });
         });
     };
@@ -549,6 +591,7 @@
                 if (target && count) {
                     count.textContent = String(Math.max(0, Number(count.textContent) - 1));
                 }
+                if (target) table?.dispatchEvent(new CustomEvent("admin:rows-removed"));
             }
         } catch (error) {
             showToast(error.message || "操作失败，请稍后重试", "error");

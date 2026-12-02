@@ -266,6 +266,8 @@ IP Location 由 `server/ip_location.py` 查随服务端发布的 ip2region IPv4 
 
 所有排序接口都接收 admin.js 提交的 `item_id` / `expected_item_id`，页面不得改写 `window.fetch` 去适配别的载荷格式。
 
+表格搜索（`data-table-search`，目前只有提示词示例页）在浏览器里按行上 `data-search-text` 的完整正文即时筛选，不按截断显示的单元格；有搜索词时停用拖拽和方向键排序，因为排序提交的是完整顺序，只看得到部分行时拖到哪里难以预料。行被删掉或被服务端换掉后照当前搜索词重新筛，条数显示「匹配数 / 总数」。
+
 admin.js 提交的表单里，控件不能取名 `action` 或 `method`：同名控件会遮住 `form.action`／`form.method`，请求就发到了 `[object RadioNodeList]`。一个表单有多个提交按钮时（如专属额度弹窗的「保存」和「恢复默认」），`submitAsync()` 带上按下的那个；它先取 `FormData` 再让按钮进入加载态，因为禁用的按钮不会被收进表单数据。
 
 Catalog Order 由 `server/app_store.py` 按稳定 ID 写入数据库。拖拽和键盘排序提交完整新顺序及原始顺序快照；服务端在事务内核对原始顺序，过期快照返回 HTTP 409。保存失败或拖拽取消时，浏览器恢复原顺序；拖拽浮影只是临时视觉状态，不参与命中测试或持久化。Application Preset 排序必须限定在所属 Application 内。

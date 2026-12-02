@@ -286,3 +286,75 @@ def testQuotaDialogSetsAndRestoresTheOverrideInPlace(admin):
     assert "专属" not in row.inner_text()
     assert ai_markdown._dailyQuota(machineId) == 15
     assert admin.evaluate("() => window.__samePage") is True
+
+
+def _visibleRows(page):
+    return page.evaluate(
+        "() => [...document.querySelectorAll('tbody > tr[data-sort-id]')]"
+        ".filter((row) => !row.hidden).map((row) => Number(row.dataset.sortId))"
+    )
+
+
+def testSearchingExamplesFiltersByFullTextAndPausesSorting(admin):
+    examples = ai_markdown._allPromptExamples()
+    target = examples[1]
+    # 搜输出正文的末尾：单元格截断显示，按显示的文字匹配会漏掉它。
+    needle = target["output_content"].strip().splitlines()[-1][-6:]
+    _open(admin, "/admin/ai/markdown/examples/")
+    before = _rows(admin)
+    search = admin.locator("[data-table-search]")
+
+    search.fill(needle.upper())
+    matched = [
+        example["id"]
+        for example in examples
+        if needle.lower() in (example["input_content"] + "\n" + example["output_content"]).lower()
+    ]
+    assert target["id"] in matched
+    assert _visibleRows(admin) == matched
+    assert admin.locator("[data-item-count]").inner_text() == f"{len(matched)} / {len(examples)}"
+    assert admin.locator("[data-table-search-hint]").is_visible()
+
+    admin.locator("tr[data-sort-id]:not([hidden]) .drag-handle").first.focus()
+    admin.keyboard.press("ArrowDown")
+    admin.wait_for_timeout(200)
+    assert _rows(admin) == before == _savedOrder()
+
+    search.fill("绝对不会出现在示例里的字")
+    assert _visibleRows(admin) == []
+    assert admin.locator("tbody tr", has_text="没有匹配的示例").is_visible()
+    assert admin.locator("[data-item-count]").inner_text() == f"0 / {len(examples)}"
+
+    search.fill("")
+    assert _visibleRows(admin) == before
+    assert admin.locator("[data-item-count]").inner_text() == str(len(examples))
+    assert not admin.locator("[data-table-search-hint]").is_visible()
+    admin.locator("tr[data-sort-id] .drag-handle").first.focus()
+    admin.keyboard.press("ArrowDown")
+    _toast(admin, "排序已保存")
+    assert _rows(admin) == [before[1], before[0], *before[2:]]
+
+
+def testSearchStaysAppliedWhenRowsAreDeletedOrReplaced(admin):
+    examples = ai_markdown._allPromptExamples()
+    _open(admin, "/admin/ai/markdown/examples/")
+    search = admin.locator("[data-table-search]")
+    first = examples[0]["input_content"].strip().splitlines()[0][:4]
+    search.fill(first)
+    shown = _visibleRows(admin)
+    assert shown
+
+    admin.locator("tr[data-sort-id]:not([hidden])").first.locator("button", has_text="删除").click()
+    _confirm(admin)
+    _toast(admin, "示例已删除")
+    assert admin.locator("[data-item-count]").inner_text() == (
+        f"{len(shown) - 1} / {len(examples) - 1}"
+    )
+
+    admin.locator("button", has_text="恢复默认示例").click()
+    _confirm(admin)
+    _toast(admin, "已恢复默认示例")
+    # 恢复默认会重新建示例，编号变了，按条数核对。
+    assert len(_visibleRows(admin)) == len(shown)
+    assert len(_rows(admin)) == len(examples)
+    assert admin.locator("[data-item-count]").inner_text() == f"{len(shown)} / {len(examples)}"
