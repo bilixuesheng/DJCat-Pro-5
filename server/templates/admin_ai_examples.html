@@ -30,8 +30,12 @@
         <div><span class="section-index">01</span><h2 id="examples-title">示例列表</h2></div>
         <span data-item-count>{{ examples|length }}</span>
     </div>
+    <div class="table-search">
+        <label><span>搜索</span><input type="search" placeholder="搜输入或输出的正文" autocomplete="off" data-table-search="prompt-examples-table"></label>
+        <p class="table-search-hint" data-table-search-hint hidden>清空搜索后可调整顺序</p>
+    </div>
     <div class="table-wrap">
-        <table data-empty-message="还没有示例，可以新增、从整理记录加入或恢复默认示例。" data-sortable-table data-order-url="{{ url_for('adminPromptExamplesReorder') }}" data-csrf-token="{{ csrf_token }}">
+        <table id="prompt-examples-table" data-search-empty-message="没有匹配的示例" data-empty-message="还没有示例，可以新增、从整理记录加入或恢复默认示例。" data-sortable-table data-order-url="{{ url_for('adminPromptExamplesReorder') }}" data-csrf-token="{{ csrf_token }}">
             <thead><tr><th scope="col">顺序</th><th scope="col">输入内容</th><th scope="col">输出内容</th><th scope="col">图片</th><th scope="col">添加时间</th><th scope="col">操作</th></tr></thead>
             <tbody data-replace="prompt-examples">
             {% include "_ai_example_rows.html" %}

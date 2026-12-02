@@ -236,9 +236,9 @@ Portable Mode 的 `APP_DIR\DJCatPro` 在换名前**改名**进新目录，不是
 
 Conversion Log 提升为 Prompt Example 必须在同一事务里完成状态变更和插入，且只在状态真正改变时插入（审批页双击或开两个标签页都会重复提交）。Prompt Example 的新顺序必须恰好是当前示例的一个排列。整理记录的过期清理挂在写入路径上（每天至多执行一次），不能只挂在管理员打开的页面上。
 
-**`server/ai_images.py` 独占 Image Marker 的写法和 AI 整理图片的存取。** 发给模型的是系统提示词（Prompt Template 加 Custom Markdown Style）、每条 Prompt Example 一问一答两条消息、最后是老师的正文；图片只能放在消息里，所以示例不再拼进系统提示词。带图的消息先放正文，再按编号每张图前垫一句「【图N】：」；不带图的消息仍是纯字符串，纯文字请求与以前一字不差。老师的请求在 `images` 里按 Image Marker 附图：至多 `MAX_REQUEST_IMAGES`（5）张、每张至多 1.5 MB，标记必须出现在正文里，不合格整次 400、不扣额度；请求上限 12 MB，Nginx 的 `client_max_body_size` 要跟着放到 12m。图片按内容哈希存在数据库旁的 `ai-images/logs`、`ai-images/examples`，行里只存 `[{n, file, marker}]`（`marker` 是 〔图N〕 这类非标准写法时才存）；加进示例时从 logs 复制一份到 examples。整理记录的图和待审记录一样 30 天后清掉，已审批的记录只清图、留文字；没有行引用的文件随清理删除，写入不满一小时的不删（请求可能刚存图、还没提交那一行）。全部示例的图合计至多 `MAX_EXAMPLE_IMAGES`（10）张，加入和保存时在事务里核对。审批页（RLHF 模式、加入示例、编辑示例）的表单字段 `image` 是 `n|log:<文件>`、`n|example:<文件>` 或 `n|data:…`，只认这条记录自己的图，每张图的 【图n】 必须在输入里。页面打开时把整条记录只用一种括号写的标记换成 【图N】，图片用的那种括号与老师自己写的 【图N】 冲突时不换。Image Marker 的检查、一键修复、上传压缩（长边 2400 px、1.5 MB 以内的 JPEG）和输出预览都在 admin.js 里：只有输入里没有或重复的标记算问题（投送时会原样显示成文字），丢了、乱序、加粗只用灰色标出；一键修复只删多余的、去掉加粗，不补图。预览照投送的方言排版（docs/adr/0015），颜色挂在类名上，后台 CSP 不允许 `style` 属性。
+**`server/ai_images.py` 独占 Image Marker 的写法和 AI 整理图片的存取。** 发给模型的是系统提示词（Prompt Template 加 Custom Markdown Style）、每条 Prompt Example 一问一答两条消息、最后是老师的正文；图片只能放在消息里，所以示例不再拼进系统提示词。带图的消息先放正文，再按编号每张图前垫一句「【图N】：」；不带图的消息仍是纯字符串，纯文字请求与以前一字不差。老师的请求在 `images` 里按 Image Marker 附图：至多 `MAX_REQUEST_IMAGES`（5）张、每张至多 1.5 MB，标记必须出现在正文里，不合格整次 400、不扣额度；请求上限 12 MB，Nginx 的 `client_max_body_size` 要跟着放到 12m。图片按内容哈希存在数据库旁的 `ai-images/logs`、`ai-images/examples`，行里只存 `[{n, file, marker}]`（`marker` 是 〔图N〕 这类非标准写法时才存）；加进示例时从 logs 复制一份到 examples。整理记录的图和待审记录一样 30 天后清掉，已审批的记录只清图、留文字；没有行引用的文件随清理删除，写入不满一小时的不删（请求可能刚存图、还没提交那一行）。全部示例的图合计至多 `MAX_EXAMPLE_IMAGES`（10）张，加入和保存时在事务里核对。审批页（RLHF 模式、加入示例、编辑示例）的表单字段 `image` 是 `n|log:<文件>`、`n|example:<文件>` 或 `n|data:…`，只认这条记录自己的图，每张图的 【图n】 必须在输入里。页面打开时把整条记录只用一种括号写的标记换成 【图N】，图片用的那种括号与老师自己写的 【图N】 冲突时不换。Image Marker 的检查、一键修复、上传压缩（长边 2400 px、1.5 MB 以内的 JPEG）和输出预览都在 admin.js 里：只有输入里没有或重复的标记算问题（投送时会原样显示成文字），丢了、乱序、加粗只用灰色标出；一键修复只删多余的、去掉加粗，不补图。预览照投送的方言排版（docs/adr/0015），列表照 CommonMark 按正文起始列嵌套、每层无序列表都是同一个圆点，颜色挂在类名上，后台 CSP 不允许 `style` 属性。
 
-Built-in Example 由 `builtin` 列标记，建库和「恢复默认示例」时写入，Example Denoise 永不挑它。Prompt Example 的 `source_log_id` 记它来自哪条 Conversion Log；加列以前的示例按内容和已加入的记录一字不差才认来源。Example Denoise 用整理模型（`response_format: json_object`、关思考，120 秒内放弃以免撞上 150 秒的网关超时）只给建议：结果连同每条示例的指纹交给页面，确认时指纹变了（期间改过或删了）就跳过，删掉的示例的来源记录改为未通过。
+Built-in Example 由 `builtin` 列标记，建库和「恢复默认示例」时写入，Example Denoise 永不挑它。Prompt Example 的 `source_log_id` 记它来自哪条 Conversion Log；加列以前的示例按内容和已加入的记录一字不差才认来源。Example Denoise 用整理模型（`response_format: json_object`、低档思考 `reasoning_effort: low`，思考过程不给页面，120 秒内放弃并单独提示思考超时以免撞上 150 秒的网关超时）只给建议：结果连同每条示例的指纹交给页面，确认时指纹变了（期间改过或删了）就跳过，删掉的示例的来源记录改为未通过。
 
 节假日豁免按 **Working Day** 判断：先查国务院放假安排（holiday-cn 数据），安排里没有的日子才按周末兜底；不能用 nager.at。日历拉取失败也要记下当天已试过，没拉到的年份保留已知日期。
 
@@ -265,6 +265,8 @@ IP Location 由 `server/ip_location.py` 查随服务端发布的 ip2region IPv4 
 后台能不刷新就不刷新。异步表单（`data-async-form`）的结果由服务端 JSON 决定页面怎么变：`redirect` 表示成功后跳到别的页面，提示经 flash 带过去，失败时停在原页不动；`fill` 把值写进 `[data-fill]` 输入框；`replace` 用服务端渲染的 HTML 换掉 `[data-replace]` 的内容，排序表、确认框和异步表单的事件都挂在外层，换进来的新行照常可用。`redirect` 同时带 `awaitVersion` 时，先轮询其中的地址，等它报出指定的版本和提交再跳转，Server Update 靠它等新 worker 起来。后台的 CSP 不允许内联脚本，页面交互只能写进 admin.js。编辑长内容用独立页面，不在排序表里插行内编辑表单。
 
 所有排序接口都接收 admin.js 提交的 `item_id` / `expected_item_id`，页面不得改写 `window.fetch` 去适配别的载荷格式。
+
+表格搜索（`data-table-search`，目前只有提示词示例页）在浏览器里按行上 `data-search-text` 的完整正文即时筛选，不按截断显示的单元格；有搜索词时停用拖拽和方向键排序，因为排序提交的是完整顺序，只看得到部分行时拖到哪里难以预料。行被删掉或被服务端换掉后照当前搜索词重新筛，条数显示「匹配数 / 总数」。
 
 admin.js 提交的表单里，控件不能取名 `action` 或 `method`：同名控件会遮住 `form.action`／`form.method`，请求就发到了 `[object RadioNodeList]`。一个表单有多个提交按钮时（如专属额度弹窗的「保存」和「恢复默认」），`submitAsync()` 带上按下的那个；它先取 `FormData` 再让按钮进入加载态，因为禁用的按钮不会被收进表单数据。
 

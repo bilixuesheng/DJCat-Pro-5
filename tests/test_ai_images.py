@@ -468,6 +468,8 @@ class ExampleDenoiseTest(TestCase):
         self.assertEqual(response.status_code, 200, response.json)
         sent = post.call_args.kwargs["json"]
         self.assertEqual(sent["response_format"], {"type": "json_object"})
+        self.assertEqual(sent["thinking"], {"type": "enabled"})
+        self.assertEqual(sent["reasoning_effort"], "low")
         listing = sent["messages"][1]["content"][0]["text"]
         self.assertIn("内置，只作参照", listing)
         results = response.json["replace"]["denoise-results"]
@@ -520,6 +522,19 @@ class ExampleDenoiseTest(TestCase):
                 response = self._post("/admin/ai/markdown/examples/denoise", csrf)
                 self.assertEqual(response.status_code, 502)
                 self.assertIn(message, response.json["message"])
+
+    def testATimeoutIsNotReportedAsDeepSeekOffline(self):
+        csrf = self._login()
+        self._addFromLog(csrf, "化学做98页")
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-only"}),
+            patch.object(
+                ai_markdown.requests, "post", side_effect=ai_markdown.requests.ReadTimeout()
+            ),
+        ):
+            response = self._post("/admin/ai/markdown/examples/denoise", csrf)
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("思考超时", response.json["message"])
 
     def testOnlyBuiltinExamplesNeedNoDenoise(self):
         csrf = self._login()

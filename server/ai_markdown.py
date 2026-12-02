@@ -2600,10 +2600,12 @@ def _denoiseSuggestions(examples):
             json={
                 "model": _deepseekModel(),
                 "messages": _denoiseMessages(examples),
-                "thinking": {"type": "disabled"},
+                # 挑示例要比较示例之间教的规律，开低档思考；思考的 token 也算进 max_tokens。
+                "thinking": {"type": "enabled"},
+                "reasoning_effort": "low",
                 "response_format": {"type": "json_object"},
                 "stream": False,
-                "max_tokens": 4096,
+                "max_tokens": 16384,
             },
             # Nginx 和 gunicorn 都等 150 秒，这里要先放弃。
             timeout=(10, 120),
@@ -2622,6 +2624,8 @@ def _denoiseSuggestions(examples):
         suggestions = json.loads(content)["remove"]
         if not isinstance(suggestions, list):
             raise TypeError
+    except requests.Timeout:
+        raise DenoiseError("整理模型思考超时，请稍后再试，或先删掉几条示例") from None
     except requests.RequestException:
         raise DenoiseError(DEEPSEEK_OFFLINE_MESSAGE) from None
     except (KeyError, IndexError, TypeError, ValueError):
