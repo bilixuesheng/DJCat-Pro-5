@@ -2587,7 +2587,7 @@ class DenoiseError(RuntimeError):
     pass
 
 
-def _denoiseSuggestions(examples):
+def _denoiseSuggestions(examples, thinking=True):
     """Ask the conversion model which examples add little: [(example, reason), …]."""
     apiKey = _deepseekApiKey()
     if not apiKey:
@@ -2600,12 +2600,16 @@ def _denoiseSuggestions(examples):
             json={
                 "model": _deepseekModel(),
                 "messages": _denoiseMessages(examples),
-                # 挑示例要比较示例之间教的规律，开低档思考；思考的 token 也算进 max_tokens。
-                "thinking": {"type": "enabled"},
-                "reasoning_effort": "low",
                 "response_format": {"type": "json_object"},
                 "stream": False,
+                # 思考的 token 也算进 max_tokens。
                 "max_tokens": 16384,
+                # 挑示例要比较示例之间教的规律，管理员可以在确认框里开低档思考。
+                **(
+                    {"thinking": {"type": "enabled"}, "reasoning_effort": "low"}
+                    if thinking
+                    else {"thinking": {"type": "disabled"}}
+                ),
             },
             # Nginx 和 gunicorn 都等 150 秒，这里要先放弃。
             timeout=(10, 120),
@@ -2625,7 +2629,11 @@ def _denoiseSuggestions(examples):
         if not isinstance(suggestions, list):
             raise TypeError
     except requests.Timeout:
-        raise DenoiseError("整理模型思考超时，请稍后再试，或先删掉几条示例") from None
+        raise DenoiseError(
+            "整理模型思考超时，请稍后再试，或关掉思考、先删掉几条示例"
+            if thinking
+            else "整理模型响应超时，请稍后再试，或先删掉几条示例"
+        ) from None
     except requests.RequestException:
         raise DenoiseError(DEEPSEEK_OFFLINE_MESSAGE) from None
     except (KeyError, IndexError, TypeError, ValueError):
@@ -2693,7 +2701,7 @@ def adminPromptExamplesDenoise():
             "除了内置示例没有别的示例，不用去噪", "info", "adminPromptExamples"
         )
     try:
-        suggestions = _denoiseSuggestions(examples)
+        suggestions = _denoiseSuggestions(examples, request.form.get("thinking") == "1")
     except (DenoiseError, RuntimeError) as error:
         return _adminResponse(str(error), "error", "adminPromptExamples", 502)
     order = {example["id"]: index for index, example in enumerate(examples, 1)}

@@ -463,7 +463,7 @@ class ExampleDenoiseTest(TestCase):
             patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-only"}),
             patch.object(ai_markdown.requests, "post", return_value=answer) as post,
         ):
-            response = self._post("/admin/ai/markdown/examples/denoise", csrf)
+            response = self._post("/admin/ai/markdown/examples/denoise", csrf, thinking="1")
 
         self.assertEqual(response.status_code, 200, response.json)
         sent = post.call_args.kwargs["json"]
@@ -523,6 +523,18 @@ class ExampleDenoiseTest(TestCase):
                 self.assertEqual(response.status_code, 502)
                 self.assertIn(message, response.json["message"])
 
+    def testThinkingCanBeTurnedOff(self):
+        csrf = self._login()
+        self._addFromLog(csrf, "化学做98页")
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-only"}),
+            patch.object(ai_markdown.requests, "post", return_value=self._modelAnswer([])) as post,
+        ):
+            self._post("/admin/ai/markdown/examples/denoise", csrf)
+        sent = post.call_args.kwargs["json"]
+        self.assertEqual(sent["thinking"], {"type": "disabled"})
+        self.assertNotIn("reasoning_effort", sent)
+
     def testATimeoutIsNotReportedAsDeepSeekOffline(self):
         csrf = self._login()
         self._addFromLog(csrf, "化学做98页")
@@ -532,7 +544,7 @@ class ExampleDenoiseTest(TestCase):
                 ai_markdown.requests, "post", side_effect=ai_markdown.requests.ReadTimeout()
             ),
         ):
-            response = self._post("/admin/ai/markdown/examples/denoise", csrf)
+            response = self._post("/admin/ai/markdown/examples/denoise", csrf, thinking="1")
         self.assertEqual(response.status_code, 502)
         self.assertIn("思考超时", response.json["message"])
 
