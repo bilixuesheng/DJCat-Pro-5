@@ -385,3 +385,31 @@ def testPreviewNestsListsLikeTheProjection(admin):
         "(node) => [...node.querySelectorAll('ul')].map((list) => getComputedStyle(list).listStyleType)"
     )
     assert set(styles) == {"disc"}
+
+
+def testDenoiseConfirmAsksWhetherToThink(admin, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        ai_markdown, "_denoiseSuggestions", lambda examples, thinking: sent.append(thinking) or []
+    )
+    examples = ai_markdown._allPromptExamples()
+    ai_markdown._addPromptExample("化学做98页", "**【化学】**\n- 做98页")
+    _open(admin, "/admin/ai/markdown/examples/")
+    switch = admin.locator(".confirm-dialog input[name=thinking]")
+
+    admin.locator("button", has_text="一键去噪").click()
+    assert switch.is_checked()
+    switch.uncheck()
+    admin.locator(".confirm-dialog .button-secondary", has_text="取消").click()
+    assert not admin.locator("[data-confirm-options]").is_visible()
+
+    admin.locator("button", has_text="一键去噪").click()
+    assert not switch.is_checked()
+    _confirm(admin)
+    _toast(admin, "没有")
+    admin.locator("button", has_text="一键去噪").click()
+    switch.check()
+    _confirm(admin)
+    admin.wait_for_function("() => document.querySelectorAll('.toast').length >= 2")
+    assert sent == [False, True]
+    assert len(ai_markdown._allPromptExamples()) == len(examples) + 1

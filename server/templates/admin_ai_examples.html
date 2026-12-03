@@ -14,6 +14,9 @@
         <a class="button button-primary" href="{{ url_for('adminPromptExampleNew') }}">新增示例</a>
         <form method="post" action="{{ url_for('adminPromptExamplesDenoise') }}" data-async-form data-confirm="一键去噪会把全部示例（连同图片）发给整理模型，让它在内置示例以外挑出意义不大或规律重复的示例。挑完先给你确认，不会直接删除。是否开始？">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="confirm-options" data-confirm-options hidden>
+                <label class="option-row"><span><strong>开启思考</strong><small>低档思考，挑得更准，但要多等一会儿。</small></span><input type="checkbox" name="thinking" value="1" checked></label>
+            </div>
             <button class="button button-secondary" type="submit">一键去噪</button>
         </form>
         <form method="post" action="{{ url_for('adminPromptExamplesReset') }}" data-async-form data-confirm="确定恢复为默认示例？当前所有自定义示例将被替换。">

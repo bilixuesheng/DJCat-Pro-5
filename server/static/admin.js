@@ -633,11 +633,24 @@
         confirmButton.textContent = submitter?.textContent?.trim() || "确认";
         actions.append(cancelButton, confirmButton);
         dialog.append(title, message, actions);
+        // 表单里的 [data-confirm-options]（如一键去噪的思考开关）搬进确认框显示，关框时搬回
+        // 表单原处，勾选的值才会随表单提交，下次打开也还是上次的选择。
+        const options = form.querySelector("[data-confirm-options]");
+        const optionsHome = options && document.createComment("confirm-options");
+        if (options) {
+            options.replaceWith(optionsHome);
+            dialog.insertBefore(options, actions);
+            options.hidden = false;
+        }
         backdrop.append(dialog);
         document.body.append(backdrop);
         activeConfirm = backdrop;
 
         const close = () => {
+            if (options) {
+                options.hidden = true;
+                optionsHome.replaceWith(options);
+            }
             backdrop.remove();
             activeConfirm = null;
             previousFocus?.focus();
