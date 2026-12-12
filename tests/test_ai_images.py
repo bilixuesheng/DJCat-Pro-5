@@ -158,6 +158,41 @@ class ImageConversionTest(TestCase):
         )
         self.assertEqual(messages[2], {"role": "assistant", "content": "【图1】"})
 
+    def testDescribedExampleImagesTravelAsText(self):
+        directory = ai_markdown._imageDirectory("examples")
+        described = ai_images.storeImage(directory, PNG, "png")
+        legacy = ai_images.storeImage(directory, JPEG, "jpg")
+        with closing(ai_markdown._connect()) as database:
+            database.execute("DELETE FROM prompt_examples")
+            ai_markdown._appendPromptExample(
+                database,
+                "作业见【图1】【图2】",
+                "【图1】",
+                ai_markdown._nowIso(),
+                ai_images.dumpImages(
+                    [
+                        {"n": 1, "file": described, "text": "练习册第 12 页"},
+                        {"n": 2, "file": legacy},
+                    ]
+                ),
+            )
+            database.commit()
+
+        messages = ai_markdown._conversionMessages("", "英语做97页")
+
+        # 写成文字的图只发文字；还没写成文字的旧示例照旧发图。
+        self.assertEqual(
+            messages[1]["content"],
+            [
+                {
+                    "type": "text",
+                    "text": "作业见【图1】【图2】\n\n【图1】（这张图片已转成文字）：\n练习册第 12 页",
+                },
+                {"type": "text", "text": "【图2】："},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{encoded(JPEG)}"}},
+            ],
+        )
+
 
 class ImageStorageTest(TestCase):
     setUp = test_ai_admin.AIAdminTest.setUp
@@ -236,10 +271,22 @@ class ImageStorageTest(TestCase):
         self.assertEqual(ai_markdown._getConversionLog(1)["images"], [])
 
 
+def _fakeDescription(apiKey, model, inputContent, marker, data, fileName):
+    return f"{marker}的描述"
+
+
 class ImageApprovalTest(TestCase):
-    setUp = test_ai_admin.AIAdminTest.setUp
     _csrf = test_ai_admin.AIAdminTest._csrf
     _login = _borrowedLogin
+
+    def setUp(self):
+        test_ai_admin.AIAdminTest.setUp(self)
+        patcher = patch.object(ai_markdown, "_describeImage", side_effect=_fakeDescription)
+        self.describe = patcher.start()
+        self.addCleanup(patcher.stop)
+        keyPatcher = patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-only"})
+        keyPatcher.start()
+        self.addCleanup(keyPatcher.stop)
 
     def _imageLog(self, content="作业见〔图1〕", output="- 〔图1〕", marker="〔图1〕", data=JPEG):
         fileName = ai_images.storeImage(ai_markdown._imageDirectory("logs"), data, "jpg")
@@ -291,7 +338,11 @@ class ImageApprovalTest(TestCase):
 
         self.assertEqual(response.status_code, 200, response.json)
         example = ai_markdown._allPromptExamples()[-1]
-        self.assertEqual(example["images"], [{"n": 1, "file": fileName}])
+        self.assertEqual(
+            example["images"], [{"n": 1, "file": fileName, "text": "【图1】的描述"}]
+        )
+        self.assertEqual(self.describe.call_args.args[2:4], ("作业见【图1】", "【图1】"))
+        self.assertEqual(self.describe.call_args.args[4], JPEG)
         self.assertEqual(example["source_log_id"], log["id"])
         self.assertTrue((ai_markdown._imageDirectory("examples") / fileName).exists())
         self.assertTrue(response.json["redirect"].endswith("/admin/ai/markdown/logs/review"))
@@ -327,31 +378,199 @@ class ImageApprovalTest(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("【图1】", response.json["message"])
 
-    def testExampleImagesAreCappedAtTen(self):
-        csrf = self._login()
-        tenImages = [f"{n}|data:image/png;base64,{encoded(PNG + bytes([n]))}" for n in range(1, 11)]
-        response = self._post(
-            "/admin/ai/markdown/examples/new",
-            csrf,
-            input_content="".join(f"【图{n}】" for n in range(1, 11)),
-            output_content="都是作业",
-            image=tenImages,
-        )
-        self.assertEqual(response.status_code, 200, response.json)
-        self.assertEqual(
-            sum(len(example["images"]) for example in ai_markdown._allPromptExamples()), 10
-        )
+    def _addFiveImageExamples(self, csrf, count):
+        images = [f"{n}|data:image/png;base64,{encoded(PNG + bytes([n]))}" for n in range(1, 6)]
+        for _ in range(count):
+            response = self._post(
+                "/admin/ai/markdown/examples/new",
+                csrf,
+                input_content="".join(f"【图{n}】" for n in range(1, 6)),
+                output_content="都是作业",
+                image=images,
+            )
+            self.assertEqual(response.status_code, 200, response.json)
 
+    def testDescribedImagesNoLongerCountAgainstAnyTotal(self):
+        csrf = self._login()
+        self._addFiveImageExamples(csrf, 3)
+
+        self.assertEqual(
+            sum(len(example["images"]) for example in ai_markdown._allPromptExamples()), 15
+        )
+        page = self.client.get("/admin/ai/markdown/examples/", base_url=BASE_URL)
+        self.assertNotIn("仍按图片发送", page.get_data(as_text=True))
+
+    def testOneExampleHoldsAtMostFiveImages(self):
+        csrf = self._login()
         response = self._post(
             "/admin/ai/markdown/examples/new",
             csrf,
-            input_content="见【图1】",
-            output_content="【图1】",
-            image=f"1|data:image/jpeg;base64,{encoded(JPEG)}",
+            input_content="".join(f"【图{n}】" for n in range(1, 7)),
+            output_content="都是作业",
+            image=[f"{n}|data:image/png;base64,{encoded(PNG + bytes([n]))}" for n in range(1, 7)],
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn("最多 10 张", response.json["message"])
+        self.assertIn("最多 5 张", response.json["message"])
+        self.describe.assert_not_called()
+
+    def testATypedDescriptionIsKeptAndOnlyBlankOnesAreWritten(self):
+        csrf = self._login()
+        response = self._post(
+            "/admin/ai/markdown/examples/new",
+            csrf,
+            input_content="见【图1】【图2】",
+            output_content="【图1】",
+            image=[
+                f"1|data:image/jpeg;base64,{encoded(JPEG)}",
+                f"2|data:image/png;base64,{encoded(PNG)}",
+            ],
+            image_text_1="  老师写的描述  ",
+            image_text_2="   ",
+        )
+
+        self.assertEqual(response.status_code, 200, response.json)
+        images = ai_markdown._allPromptExamples()[-1]["images"]
+        self.assertEqual([image["text"] for image in images], ["老师写的描述", "【图2】的描述"])
+        self.assertEqual(self.describe.call_count, 1)
+
+        # 编辑页把已有的描述带出来，原样保存不再问模型。
+        example = ai_markdown._allPromptExamples()[-1]
+        page = self.client.get(
+            f"/admin/ai/markdown/examples/{example['id']}/edit", base_url=BASE_URL
+        ).get_data(as_text=True)
+        self.assertIn(json.dumps("老师写的描述")[1:-1], page)
+        response = self._post(
+            f"/admin/ai/markdown/examples/{example['id']}/edit",
+            csrf,
+            input_content="见【图1】【图2】",
+            output_content="【图1】",
+            image=[f"{image['n']}|example:{image['file']}" for image in example["images"]],
+            image_text_1="老师写的描述",
+            image_text_2="【图2】的描述",
+        )
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(self.describe.call_count, 1)
+
+    def testAFailedDescriptionSavesNothing(self):
+        csrf = self._login()
+        log, fileName = self._imageLog()
+        self.describe.side_effect = ai_markdown.ExampleImageError("整理模型把【图1】写成文字超时")
+
+        response = self._post(
+            f"/admin/ai/markdown/logs/{log['id']}/approve",
+            csrf,
+            input_content="作业见【图1】",
+            output_content="【图1】",
+            image=f"1|log:{fileName}",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("超时", response.json["message"])
+        self.assertEqual(ai_markdown._getConversionLog(log["id"])["status"], "pending")
+        self.assertFalse(any(example["images"] for example in ai_markdown._allPromptExamples()))
+
+    def _oldExample(self, text, *images):
+        directory = ai_markdown._imageDirectory("examples")
+        stored = [
+            {"n": n, "file": ai_images.storeImage(directory, data, "png")}
+            for n, data in enumerate(images, 1)
+        ]
+        with closing(ai_markdown._connect()) as database:
+            ai_markdown._appendPromptExample(
+                database, text, "【图1】", ai_markdown._nowIso(), ai_images.dumpImages(stored)
+            )
+            database.commit()
+        return ai_markdown._allPromptExamples()[-1]
+
+    def testOldExampleImagesAreTurnedIntoTextInOneGo(self):
+        csrf = self._login()
+        first = self._oldExample("见【图1】【图2】", PNG, PNG + b"2")
+        second = self._oldExample("另见【图1】", PNG + b"3")
+        page = self.client.get("/admin/ai/markdown/examples/", base_url=BASE_URL)
+        self.assertIn("还有 3 张图片", page.get_data(as_text=True))
+        self.assertIn("图片转成文字", page.get_data(as_text=True))
+
+        response = self._post("/admin/ai/markdown/examples/describe-images", csrf)
+
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertIn("已把 3 张", response.json["message"])
+        self.assertEqual(
+            [image["text"] for image in ai_markdown._getPromptExample(first["id"])["images"]],
+            ["【图1】的描述", "【图2】的描述"],
+        )
+        self.assertEqual(
+            self.describe.call_args_list[-1].args[2:4], ("另见【图1】", "【图1】")
+        )
+        self.assertEqual(
+            ai_markdown._getPromptExample(second["id"])["images"][0]["text"], "【图1】的描述"
+        )
+        page = self.client.get("/admin/ai/markdown/examples/", base_url=BASE_URL)
+        self.assertNotIn("图片转成文字", page.get_data(as_text=True))
+
+    def testAnExampleEditedWhileItsImagesAreDescribedIsLeftAlone(self):
+        csrf = self._login()
+        example = self._oldExample("见【图1】", PNG)
+
+        def editMeanwhile(apiKey, model, inputContent, marker, data, fileName):
+            with closing(ai_markdown._connect()) as database:
+                database.execute(
+                    "UPDATE prompt_examples SET output_content = '改过了' WHERE id = ?",
+                    (example["id"],),
+                )
+                database.commit()
+            return "描述"
+
+        self.describe.side_effect = editMeanwhile
+        response = self._post("/admin/ai/markdown/examples/describe-images", csrf)
+
+        self.assertIn("已跳过", response.json["message"])
+        self.assertNotIn("text", ai_markdown._getPromptExample(example["id"])["images"][0])
+
+    def testDescribingOldImagesFailsWithoutChangingAnything(self):
+        csrf = self._login()
+        example = self._oldExample("见【图1】", PNG)
+        self.describe.side_effect = ai_markdown.ExampleImageError("整理模型把【图1】写成文字超时")
+
+        response = self._post("/admin/ai/markdown/examples/describe-images", csrf)
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("超时", response.json["message"])
+        self.assertNotIn("text", ai_markdown._getPromptExample(example["id"])["images"][0])
+
+    def testTheModelIsAskedToTranscribeThePicture(self):
+        answer = MagicMock()
+        answer.status_code = 200
+        answer.url = ai_markdown.DEEPSEEK_API
+        answer.history = []
+        answer.json.return_value = {"choices": [{"message": {"content": " 作业照片：做 12 页 "}}]}
+        self.describe.side_effect = None
+        patch.stopall()
+
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-only"}),
+            patch.object(ai_markdown.requests, "post", return_value=answer) as post,
+        ):
+            descriptions = ai_markdown._describeImages(
+                [("作业见【图1】", "【图1】", JPEG, "a" * 64 + ".jpg")]
+            )
+
+        self.assertEqual(descriptions, ["作业照片：做 12 页"])
+        sent = post.call_args.kwargs["json"]
+        self.assertEqual(sent["messages"][0]["content"], ai_markdown.IMAGE_DESCRIPTION_PROMPT)
+        self.assertEqual(
+            sent["messages"][1]["content"][2]["image_url"]["url"],
+            f"data:image/jpeg;base64,{encoded(JPEG)}",
+        )
+        self.assertIn("作业见【图1】", sent["messages"][1]["content"][0]["text"])
+
+        answer.status_code = 401
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-only"}),
+            patch.object(ai_markdown.requests, "post", return_value=answer),
+            self.assertRaisesRegex(ai_markdown.ExampleImageError, "HTTP 401"),
+        ):
+            ai_markdown._describeImages([("作业见【图1】", "【图1】", JPEG, "a" * 64 + ".jpg")])
 
     def testEditingCanDropAnImageAndAddAnother(self):
         csrf = self._login()

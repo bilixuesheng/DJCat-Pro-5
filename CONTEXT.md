@@ -313,7 +313,7 @@ _Avoid_: 快速审批（旧名）、训练、微调
 _Avoid_: 全局系统提示词（容易误解成整份系统提示词）、提示词上半部分
 
 **Prompt Example**:
-每次 AI Markdown Conversion 都发给模型的 few-shot 输入输出对，输入可以带图片（全部 Prompt Example 合计至多 10 张）。来源有两种：管理员从 Conversion Log 中选取并编辑后加入，或在后台直接编写；两者加入后没有区别。运行时按顺序跟在 Prompt Template 之后，Prompt Template 本身不应再写示例。
+每次 AI Markdown Conversion 都发给模型的 few-shot 输入输出对，输入可以带图片（一条至多 5 张）；图片保存时由整理模型写成文字描述，整理时只发描述、不发图。来源有两种：管理员从 Conversion Log 中选取并编辑后加入，或在后台直接编写；两者加入后没有区别。运行时按顺序跟在 Prompt Template 之后，Prompt Template 本身不应再写示例。
 _Avoid_: sample、template、system prompt（Prompt Example 是提示词的一部分，不是提示词本身）
 
 **Built-in Example（内置示例）**:
@@ -321,7 +321,7 @@ _Avoid_: sample、template、system prompt（Prompt Example 是提示词的一�
 _Avoid_: 默认示例（容易理解成"没改过的示例"）
 
 **Example Denoise（示例去噪）**:
-管理员一键让整理模型从 Built-in Example 以外的 Prompt Example 里，挑出意义不大的（如只有一行"化学做98页"）或者规律已被别的示例教过的。示例里的图片一并交给模型看。模型只给建议并说明理由，管理员勾选确认后才清出：示例删除，来源 Conversion Log 改为未通过。
+管理员一键让整理模型从 Built-in Example 以外的 Prompt Example 里，挑出意义不大的（如只有一行"化学做98页"）或者规律已被别的示例教过的。示例里的图片按保存时写好的文字描述交给模型。模型只给建议并说明理由，管理员勾选确认后才清出：示例删除，来源 Conversion Log 改为未通过。
 _Avoid_: 清理、去重（不只是删重复的）、自动删除（不经确认什么都不删）
 
 ### 更新

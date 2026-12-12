@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
     not Path(CHROMIUM).exists(), reason="no Chromium build for Playwright"
 )
 
-from server import ai_markdown  # noqa: E402
+from server import ai_images, ai_markdown  # noqa: E402
 from tests import test_ai_admin  # noqa: E402
 
 BASE = "https://dash.djcatpro.top"
@@ -413,3 +413,65 @@ def testDenoiseConfirmAsksWhetherToThink(admin, monkeypatch):
     admin.wait_for_function("() => document.querySelectorAll('.toast').length >= 2")
     assert sent == [False, True]
     assert len(ai_markdown._allPromptExamples()) == len(examples) + 1
+
+
+def testImageDescriptionsFollowTheirPictureAndAreSavedAsTyped(admin, monkeypatch):
+    def unexpected(*args):
+        raise AssertionError("descriptions were typed; the model should not be asked")
+
+    monkeypatch.setattr(ai_markdown, "_describeImage", unexpected)
+    directory = ai_markdown._imageDirectory("examples")
+    first = ai_images.storeImage(directory, b"\x89PNG\r\n\x1a\n" + b"1" * 40, "png")
+    second = ai_images.storeImage(directory, b"\x89PNG\r\n\x1a\n" + b"2" * 40, "png")
+    with closing(ai_markdown._connect()) as database:
+        ai_markdown._appendPromptExample(
+            database,
+            "见【图1】\n【图2】",
+            "【图2】",
+            ai_markdown._nowIso(),
+            ai_images.dumpImages(
+                [
+                    {"n": 1, "file": first, "text": "第一张的描述"},
+                    {"n": 2, "file": second, "text": "第二张的描述"},
+                ]
+            ),
+        )
+        database.commit()
+    exampleId = ai_markdown._allPromptExamples()[-1]["id"]
+    _open(admin, f"/admin/ai/markdown/examples/{exampleId}/edit")
+    assert admin.locator("textarea[name=image_text_2]").input_value() == "第二张的描述"
+
+    admin.locator(".image-card").first.locator("button", has_text="删除").click()
+    description = admin.locator("textarea[name=image_text_1]")
+    assert description.input_value() == "第二张的描述"
+    assert admin.locator("textarea[name=image_text_2]").count() == 0
+    description.fill("改过的描述")
+    admin.locator("button[type=submit]", has_text="保存").click()
+
+    admin.wait_for_url("**/admin/ai/markdown/examples/")
+    _toast(admin, "示例已更新")
+    images = ai_markdown._getPromptExample(exampleId)["images"]
+    assert images == [{"n": 1, "file": second, "text": "改过的描述"}]
+
+
+def testOldExampleImagesAreTurnedIntoTextFromTheList(admin, monkeypatch):
+    monkeypatch.setattr(
+        ai_markdown, "_describeImage", lambda apiKey, model, text, marker, data, name: "描述"
+    )
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-only")
+    directory = ai_markdown._imageDirectory("examples")
+    picture = ai_images.storeImage(directory, b"\x89PNG\r\n\x1a\n" + b"old" * 20, "png")
+    with closing(ai_markdown._connect()) as database:
+        ai_markdown._appendPromptExample(
+            database, "见【图1】", "【图1】", ai_markdown._nowIso(),
+            ai_images.dumpImages([{"n": 1, "file": picture}]),
+        )
+        database.commit()
+    _open(admin, "/admin/ai/markdown/examples/")
+
+    admin.locator("button", has_text="图片转成文字").click()
+    _confirm(admin)
+
+    _toast(admin, "已把 1 张示例图片写成文字")
+    assert admin.locator("button", has_text="图片转成文字").count() == 0
+    assert ai_markdown._allPromptExamples()[-1]["images"][0]["text"] == "描述"
