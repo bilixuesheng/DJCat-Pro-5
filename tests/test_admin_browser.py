@@ -452,3 +452,26 @@ def testImageDescriptionsFollowTheirPictureAndAreSavedAsTyped(admin, monkeypatch
     _toast(admin, "示例已更新")
     images = ai_markdown._getPromptExample(exampleId)["images"]
     assert images == [{"n": 1, "file": second, "text": "改过的描述"}]
+
+
+def testOldExampleImagesAreTurnedIntoTextFromTheList(admin, monkeypatch):
+    monkeypatch.setattr(
+        ai_markdown, "_describeImage", lambda apiKey, model, text, marker, data, name: "描述"
+    )
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-only")
+    directory = ai_markdown._imageDirectory("examples")
+    picture = ai_images.storeImage(directory, b"\x89PNG\r\n\x1a\n" + b"old" * 20, "png")
+    with closing(ai_markdown._connect()) as database:
+        ai_markdown._appendPromptExample(
+            database, "见【图1】", "【图1】", ai_markdown._nowIso(),
+            ai_images.dumpImages([{"n": 1, "file": picture}]),
+        )
+        database.commit()
+    _open(admin, "/admin/ai/markdown/examples/")
+
+    admin.locator("button", has_text="图片转成文字").click()
+    _confirm(admin)
+
+    _toast(admin, "已把 1 张示例图片写成文字")
+    assert admin.locator("button", has_text="图片转成文字").count() == 0
+    assert ai_markdown._allPromptExamples()[-1]["images"][0]["text"] == "描述"

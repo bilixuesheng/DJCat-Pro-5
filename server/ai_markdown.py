@@ -1919,8 +1919,8 @@ def _describeImage(apiKey, model, inputContent, marker, data, fileName):
     return text[:MAX_IMAGE_TEXT_LENGTH]
 
 
-def _describeImages(inputContent, pictures):
-    """Descriptions for ``[(marker, data, fileName), …]``, asked all at once."""
+def _describeImages(pictures):
+    """Descriptions for ``[(inputContent, marker, data, fileName), …]``, asked all at once."""
     if not pictures:
         return []
     try:
@@ -1931,7 +1931,7 @@ def _describeImages(inputContent, pictures):
         raise ExampleImageError("还没有配置 DeepSeek API 密钥，图片没法写成文字，请先到「AI 配置」填写")
     with ThreadPoolExecutor(max_workers=len(pictures)) as pool:
         futures = [
-            pool.submit(_describeImage, apiKey, model, inputContent, *picture)
+            pool.submit(_describeImage, apiKey, model, *picture)
             for picture in pictures
         ]
         return [future.result() for future in futures]
@@ -1966,8 +1966,8 @@ def _storeExampleImages(inputContent, images):
         data = ai_images.readImage(target, entry["file"])
         if data is None:
             raise ExampleImageError("图片已不存在，请刷新页面后重试")
-        pictures.append((_imageMarker(entry), data, entry["file"]))
-    for entry, text in zip(missing, _describeImages(inputContent, pictures)):
+        pictures.append((inputContent, _imageMarker(entry), data, entry["file"]))
+    for entry, text in zip(missing, _describeImages(pictures)):
         entry["text"] = text
     return ai_images.dumpImages(stored)
 
@@ -2458,11 +2458,62 @@ def adminConversionLogSetStatus(logId):
     return _adminResponse("状态已更新", "success", "adminConversionLogs")
 
 
-def _examplePictureTotal(examples):
-    """Pictures still sent as pictures: examples saved before they were described."""
-    return sum(
-        not image.get("text") for example in examples for image in example["images"]
+def _undescribedPictures(examples):
+    """[(example, image, data), …]: pictures added before they were described.
+
+    A picture whose file is gone is not sent at all, so it is not listed.
+    """
+    directory = _imageDirectory("examples")
+    pictures = []
+    for example in examples:
+        for image in sorted(example["images"], key=lambda item: item["n"]):
+            if not image.get("text"):
+                data = ai_images.readImage(directory, image["file"])
+                if data is not None:
+                    pictures.append((example, image, data))
+    return pictures
+
+
+def _describeOldExampleImages():
+    """Turn every picture added before 0017 into words; returns (described, skipped).
+
+    The model is asked outside the transaction; an example edited meanwhile is
+    left as it is (its save already described its pictures).
+    """
+    pictures = _undescribedPictures(_allPromptExamples())
+    texts = _describeImages(
+        [
+            (example["input_content"], _imageMarker(image), data, image["file"])
+            for example, image, data in pictures
+        ]
     )
+    byExample = {}
+    for (example, image, _), text in zip(pictures, texts):
+        byExample.setdefault(example["id"], (example, {}))[1][image["n"]] = text
+    described = skipped = 0
+    with closing(_connect()) as database:
+        database.execute("BEGIN IMMEDIATE")
+        for exampleId, (example, numbered) in byExample.items():
+            row = database.execute(
+                "SELECT id, input_content, output_content, images, builtin, source_log_id "
+                "FROM prompt_examples WHERE id = ?",
+                (exampleId,),
+            ).fetchone()
+            current = _promptExample(row) if row else None
+            if current is None or _exampleFingerprint(current) != _exampleFingerprint(example):
+                skipped += len(numbered)
+                continue
+            images = [
+                {**image, "text": numbered[image["n"]]} if image["n"] in numbered else image
+                for image in current["images"]
+            ]
+            database.execute(
+                "UPDATE prompt_examples SET images = ? WHERE id = ?",
+                (ai_images.dumpImages(images), exampleId),
+            )
+            described += len(numbered)
+        database.commit()
+    return described, skipped
 
 
 @app.get("/admin/ai/markdown/examples/")
@@ -2474,7 +2525,7 @@ def adminPromptExamples():
         csrf_token=_csrfToken(),
         current_page="ai_examples",
         examples=examples,
-        picture_total=_examplePictureTotal(examples),
+        picture_total=len(_undescribedPictures(examples)),
     )
 
 
@@ -2629,6 +2680,22 @@ def adminPromptExamplesReset():
         "adminPromptExamples",
         data={"replace": {"prompt-examples": rows}},
     )
+
+
+@app.post("/admin/ai/markdown/examples/describe-images")
+@_loginRequired
+def adminPromptExamplesDescribeImages():
+    _checkCsrf()
+    try:
+        described, skipped = _describeOldExampleImages()
+    except ExampleImageError as error:
+        return _adminResponse(str(error), "error", "adminPromptExamples", 502)
+    if not described and not skipped:
+        return _adminResponse("没有还按图片发送的示例图片", "info", "adminPromptExamples", navigate=True)
+    message = f"已把 {described} 张示例图片写成文字"
+    if skipped:
+        message += f"，{skipped} 张所在的示例期间被改过，已跳过"
+    return _adminResponse(message, "success", "adminPromptExamples", navigate=True)
 
 
 DENOISE_PROMPT = (

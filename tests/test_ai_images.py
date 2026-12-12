@@ -470,6 +470,74 @@ class ImageApprovalTest(TestCase):
         self.assertEqual(ai_markdown._getConversionLog(log["id"])["status"], "pending")
         self.assertFalse(any(example["images"] for example in ai_markdown._allPromptExamples()))
 
+    def _oldExample(self, text, *images):
+        directory = ai_markdown._imageDirectory("examples")
+        stored = [
+            {"n": n, "file": ai_images.storeImage(directory, data, "png")}
+            for n, data in enumerate(images, 1)
+        ]
+        with closing(ai_markdown._connect()) as database:
+            ai_markdown._appendPromptExample(
+                database, text, "【图1】", ai_markdown._nowIso(), ai_images.dumpImages(stored)
+            )
+            database.commit()
+        return ai_markdown._allPromptExamples()[-1]
+
+    def testOldExampleImagesAreTurnedIntoTextInOneGo(self):
+        csrf = self._login()
+        first = self._oldExample("见【图1】【图2】", PNG, PNG + b"2")
+        second = self._oldExample("另见【图1】", PNG + b"3")
+        page = self.client.get("/admin/ai/markdown/examples/", base_url=BASE_URL)
+        self.assertIn("还有 3 张图片", page.get_data(as_text=True))
+        self.assertIn("图片转成文字", page.get_data(as_text=True))
+
+        response = self._post("/admin/ai/markdown/examples/describe-images", csrf)
+
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertIn("已把 3 张", response.json["message"])
+        self.assertEqual(
+            [image["text"] for image in ai_markdown._getPromptExample(first["id"])["images"]],
+            ["【图1】的描述", "【图2】的描述"],
+        )
+        self.assertEqual(
+            self.describe.call_args_list[-1].args[2:4], ("另见【图1】", "【图1】")
+        )
+        self.assertEqual(
+            ai_markdown._getPromptExample(second["id"])["images"][0]["text"], "【图1】的描述"
+        )
+        page = self.client.get("/admin/ai/markdown/examples/", base_url=BASE_URL)
+        self.assertNotIn("图片转成文字", page.get_data(as_text=True))
+
+    def testAnExampleEditedWhileItsImagesAreDescribedIsLeftAlone(self):
+        csrf = self._login()
+        example = self._oldExample("见【图1】", PNG)
+
+        def editMeanwhile(apiKey, model, inputContent, marker, data, fileName):
+            with closing(ai_markdown._connect()) as database:
+                database.execute(
+                    "UPDATE prompt_examples SET output_content = '改过了' WHERE id = ?",
+                    (example["id"],),
+                )
+                database.commit()
+            return "描述"
+
+        self.describe.side_effect = editMeanwhile
+        response = self._post("/admin/ai/markdown/examples/describe-images", csrf)
+
+        self.assertIn("已跳过", response.json["message"])
+        self.assertNotIn("text", ai_markdown._getPromptExample(example["id"])["images"][0])
+
+    def testDescribingOldImagesFailsWithoutChangingAnything(self):
+        csrf = self._login()
+        example = self._oldExample("见【图1】", PNG)
+        self.describe.side_effect = ai_markdown.ExampleImageError("整理模型把【图1】写成文字超时")
+
+        response = self._post("/admin/ai/markdown/examples/describe-images", csrf)
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("超时", response.json["message"])
+        self.assertNotIn("text", ai_markdown._getPromptExample(example["id"])["images"][0])
+
     def testTheModelIsAskedToTranscribeThePicture(self):
         answer = MagicMock()
         answer.status_code = 200
@@ -484,7 +552,7 @@ class ImageApprovalTest(TestCase):
             patch.object(ai_markdown.requests, "post", return_value=answer) as post,
         ):
             descriptions = ai_markdown._describeImages(
-                "作业见【图1】", [("【图1】", JPEG, "a" * 64 + ".jpg")]
+                [("作业见【图1】", "【图1】", JPEG, "a" * 64 + ".jpg")]
             )
 
         self.assertEqual(descriptions, ["作业照片：做 12 页"])
@@ -502,7 +570,7 @@ class ImageApprovalTest(TestCase):
             patch.object(ai_markdown.requests, "post", return_value=answer),
             self.assertRaisesRegex(ai_markdown.ExampleImageError, "HTTP 401"),
         ):
-            ai_markdown._describeImages("作业见【图1】", [("【图1】", JPEG, "a" * 64 + ".jpg")])
+            ai_markdown._describeImages([("作业见【图1】", "【图1】", JPEG, "a" * 64 + ".jpg")])
 
     def testEditingCanDropAnImageAndAddAnother(self):
         csrf = self._login()
