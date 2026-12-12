@@ -1108,7 +1108,16 @@
                 remove.textContent = "删除";
                 remove.addEventListener("click", () => removeImage(image.n));
                 caption.append(remove);
-                card.append(picture, caption);
+                // 示例发给模型时只带这段描述；留空的由服务端保存时让整理模型写。
+                const description = document.createElement("textarea");
+                description.name = `image_text_${image.n}`;
+                description.rows = 5;
+                description.value = image.text || "";
+                description.placeholder = "文字描述：留空时保存会让整理模型看图写好";
+                description.setAttribute("aria-label", `${template.replace("{}", image.n)} 的文字描述`);
+                if (formId) description.setAttribute("form", formId);
+                description.addEventListener("input", () => { image.text = description.value; });
+                card.append(picture, caption, description);
                 strip.append(card);
             });
             refresh();

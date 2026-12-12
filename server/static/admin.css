@@ -2113,7 +2113,7 @@ td small { color: var(--muted); }
 .image-strip-empty { margin: 0; color: var(--muted); font-size: 13px; }
 .image-strip-empty[hidden] { display: none; }
 .image-card {
-    width: 148px;
+    width: 260px;
     margin: 0;
     overflow: hidden;
     border: 1px solid var(--line);
@@ -2133,6 +2133,16 @@ td small { color: var(--muted); }
     justify-content: space-between;
     color: var(--ink-secondary);
     font-size: 12px;
+}
+.image-card textarea {
+    width: 100%;
+    min-height: 0;
+    display: block;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    font-size: 12px;
+    resize: vertical;
 }
 .image-strip-actions { margin-top: 14px; }
 .image-upload { display: inline-flex; cursor: pointer; }
@@ -2213,7 +2223,7 @@ td small { color: var(--muted); }
 
 @media (max-width: 650px) {
     .marker-warning { flex-direction: column; align-items: flex-start; }
-    .image-card { width: calc(50% - 6px); }
+    .image-card { width: 100%; }
 }
 
 .denoise-results { margin-bottom: 16px; }

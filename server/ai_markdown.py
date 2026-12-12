@@ -6,6 +6,7 @@ import re
 import secrets
 import sqlite3
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -45,8 +46,9 @@ MAX_SYSTEM_PROMPT_LENGTH = 20_000
 MAX_REQUEST_IMAGES = 5
 MAX_IMAGE_BYTES = 1_500_000
 MAX_REQUEST_BYTES = 12 * 1024 * 1024
-# 每次整理都带上全部示例图：示例合计 10 张，加上老师的 5 张，不超过 15 张。
-MAX_EXAMPLE_IMAGES = 10
+# Prompt Example 的图保存时由整理模型写成文字，整理时只发文字（docs/adr/0017）。
+# 一条示例的图和老师一次整理的一样至多 5 张；描述是一起问的，再多就撞上网关的 150 秒。
+MAX_IMAGE_TEXT_LENGTH = 6_000
 PROCESSING_TIMEOUT = timedelta(minutes=15)
 REQUEST_LOG_RETENTION_DAYS = 180
 CONVERSION_LOG_RETENTION_DAYS = 30
@@ -283,6 +285,10 @@ def _imageDirectory(kind):
     return ai_images.imageDirectory(DATABASE_PATH, kind)
 
 
+def _imageMarker(image):
+    return image.get("marker") or ai_images.CANONICAL_TEMPLATE.format(image["n"])
+
+
 def _storedImageParts(kind, images):
     """[(marker, data, fileName), …] for images still on disk."""
     directory = _imageDirectory(kind)
@@ -290,18 +296,28 @@ def _storedImageParts(kind, images):
     for image in sorted(images, key=lambda item: item["n"]):
         data = ai_images.readImage(directory, image["file"])
         if data is not None:
-            marker = image.get("marker") or ai_images.CANONICAL_TEMPLATE.format(image["n"])
-            parts.append((marker, data, image["file"]))
+            parts.append((_imageMarker(image), data, image["file"]))
     return parts
 
 
+def _exampleUserContent(text, images):
+    """A Prompt Example's input: described pictures as words after the text.
+
+    Examples saved before pictures were described still send the picture itself.
+    """
+    images = sorted(images, key=lambda item: item["n"])
+    described = [(_imageMarker(image), image["text"]) for image in images if image.get("text")]
+    pictures = _storedImageParts("examples", [image for image in images if not image.get("text")])
+    return ai_images.userContent(ai_images.describedText(text, described), pictures)
+
+
 def _exampleMessages(rows):
-    """Each Prompt Example as a user/assistant turn; images ride on the user turn."""
+    """Each Prompt Example as a user/assistant turn."""
     messages = []
     for row in rows:
-        images = _storedImageParts("examples", ai_images.parseImages(row["images"]))
+        images = ai_images.parseImages(row["images"])
         messages.append(
-            {"role": "user", "content": ai_images.userContent(row["input_content"], images)}
+            {"role": "user", "content": _exampleUserContent(row["input_content"], images)}
         )
         messages.append({"role": "assistant", "content": row["output_content"]})
     return messages
@@ -1790,8 +1806,11 @@ def _submittedImages(inputContent, logImages=(), exampleImages=()):
         "log": {image["file"] for image in logImages},
         "example": {image["file"] for image in exampleImages},
     }
+    values = request.form.getlist("image")
+    if len(values) > MAX_REQUEST_IMAGES:
+        raise ExampleImageError(f"一条示例最多 {MAX_REQUEST_IMAGES} 张图片")
     images, numbers = [], set()
-    for value in request.form.getlist("image"):
+    for value in values:
         numberText, _, source = value.partition("|")
         try:
             number = int(numberText)
@@ -1813,26 +1832,117 @@ def _submittedImages(inputContent, logImages=(), exampleImages=()):
                 f"第 {number} 张图片在输入内容里没有对应的"
                 f"{ai_images.CANONICAL_TEMPLATE.format(number)}"
             )
+        text = request.form.get(f"image_text_{number}", "").strip()
+        if len(text) > MAX_IMAGE_TEXT_LENGTH:
+            raise ExampleImageError(
+                f"第 {number} 张图片的文字描述不能超过 {MAX_IMAGE_TEXT_LENGTH} 个字符"
+            )
         kind, _, payload = source.partition(":")
         if kind in allowed:
             if payload not in allowed[kind]:
                 raise ExampleImageError("图片已不存在，请刷新页面后重试")
-            images.append({"n": number, "marker": marker, "source": kind, "file": payload})
+            image = {"source": kind, "file": payload}
         elif kind == "data":
             try:
                 data, extension = ai_images.decodeImage(source, MAX_IMAGE_BYTES)
             except ai_images.ImageError as error:
                 raise ExampleImageError(str(error)) from None
-            images.append(
-                {"n": number, "marker": marker, "source": "data", "data": data, "extension": extension}
-            )
+            image = {"source": "data", "data": data, "extension": extension}
         else:
             raise ExampleImageError("图片数据无效")
+        images.append({"n": number, "marker": marker, "text": text, **image})
     return sorted(images, key=lambda image: image["n"])
 
 
-def _storeExampleImages(images):
-    """Put the submitted pictures in the examples folder; returns what the row stores."""
+IMAGE_DESCRIPTION_PROMPT = (
+    "你在帮电教猫把提示词示例里的一张图片写成文字。这条示例以后发给 AI 整理模型时不带图片，"
+    "只带你写的描述，模型只能靠它知道图里有什么。\n"
+    "先用一句话说明这是什么图（作业照片、课本或练习册的页面、屏幕截图、黑板照片……），"
+    "再把图里的文字按原来的顺序和分行原样抄下来，题号、页码、公式和表格都写出来；"
+    "看不清的字写〔看不清〕，不要猜。没有文字的部分简要描述画面。\n"
+    "只输出描述本身，不要开场白，不要用 Markdown 标题。"
+)
+
+
+def _describeImage(apiKey, model, inputContent, marker, data, fileName):
+    """The conversion model's description of one Prompt Example picture."""
+    response = None
+    try:
+        response = requests.post(
+            DEEPSEEK_API,
+            headers={"Authorization": f"Bearer {apiKey}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": IMAGE_DESCRIPTION_PROMPT},
+                    {
+                        "role": "user",
+                        "content": ai_images.userContent(
+                            f"示例的输入内容（这张图在里面写作{marker}）：\n{inputContent}",
+                            [(marker, data, fileName)],
+                        ),
+                    },
+                ],
+                "thinking": {"type": "disabled"},
+                "stream": False,
+                "max_tokens": 2048,
+            },
+            # 几张图一起问；Nginx 和 gunicorn 都等 150 秒，这里要先放弃。
+            timeout=(10, 120),
+        )
+        if not _httpsResponseChain(response, DEEPSEEK_API):
+            raise requests.RequestException
+        status = response.status_code
+        if status >= 500:
+            raise ExampleImageError(DEEPSEEK_OFFLINE_MESSAGE)
+        if status >= 400:
+            raise ExampleImageError(
+                f"DeepSeek 拒绝了把{marker}写成文字的请求（HTTP {status}），"
+                "请检查「AI 配置」里的密钥、余额，以及模型是否支持图片。"
+            )
+        text = response.json()["choices"][0]["message"]["content"].strip()
+    except ExampleImageError:
+        raise
+    except requests.Timeout:
+        raise ExampleImageError(
+            f"整理模型把{marker}写成文字超时，请稍后再试，或在图片下面自己写好描述"
+        ) from None
+    except requests.RequestException:
+        raise ExampleImageError(DEEPSEEK_OFFLINE_MESSAGE) from None
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        raise ExampleImageError(f"整理模型对{marker}的描述无法解析，请再试一次") from None
+    finally:
+        if response is not None:
+            response.close()
+    if not text:
+        raise ExampleImageError(f"整理模型没能把{marker}写成文字，请再试一次，或自己写好描述")
+    return text[:MAX_IMAGE_TEXT_LENGTH]
+
+
+def _describeImages(inputContent, pictures):
+    """Descriptions for ``[(marker, data, fileName), …]``, asked all at once."""
+    if not pictures:
+        return []
+    try:
+        apiKey, model = _deepseekApiKey(), _deepseekModel()
+    except RuntimeError as error:
+        raise ExampleImageError(str(error)) from None
+    if not apiKey:
+        raise ExampleImageError("还没有配置 DeepSeek API 密钥，图片没法写成文字，请先到「AI 配置」填写")
+    with ThreadPoolExecutor(max_workers=len(pictures)) as pool:
+        futures = [
+            pool.submit(_describeImage, apiKey, model, inputContent, *picture)
+            for picture in pictures
+        ]
+        return [future.result() for future in futures]
+
+
+def _storeExampleImages(inputContent, images):
+    """Put the submitted pictures in the examples folder; returns what the row stores.
+
+    A picture without a description gets one from the conversion model here, so
+    the example travels as text from now on.
+    """
     target = _imageDirectory("examples")
     stored = []
     for image in images:
@@ -1847,20 +1957,19 @@ def _storeExampleImages(images):
         entry = {"n": image["n"], "file": fileName}
         if image["marker"] != ai_images.CANONICAL_TEMPLATE.format(image["n"]):
             entry["marker"] = image["marker"]
+        if image["text"]:
+            entry["text"] = image["text"]
         stored.append(entry)
+    missing = [entry for entry in stored if "text" not in entry]
+    pictures = []
+    for entry in missing:
+        data = ai_images.readImage(target, entry["file"])
+        if data is None:
+            raise ExampleImageError("图片已不存在，请刷新页面后重试")
+        pictures.append((_imageMarker(entry), data, entry["file"]))
+    for entry, text in zip(missing, _describeImages(inputContent, pictures)):
+        entry["text"] = text
     return ai_images.dumpImages(stored)
-
-
-def _checkExampleImageLimit(database, count, exceptId=None):
-    rows = database.execute(
-        "SELECT images FROM prompt_examples WHERE id != ?", (exceptId or 0,)
-    ).fetchall()
-    others = sum(len(ai_images.parseImages(row["images"])) for row in rows)
-    if others + count > MAX_EXAMPLE_IMAGES:
-        raise ExampleImageError(
-            f"提示词示例里的图片合计最多 {MAX_EXAMPLE_IMAGES} 张，"
-            f"其他示例已有 {others} 张，请先删掉一些示例图片"
-        )
 
 
 def _approveConversionLog(logId, inputContent, outputContent, images=()):
@@ -1871,7 +1980,7 @@ def _approveConversionLog(logId, inputContent, outputContent, images=()):
     a second tab cannot add the same example twice.
     """
     now = _nowIso()
-    storedImages = _storeExampleImages(images)
+    storedImages = _storeExampleImages(inputContent, images)
     with closing(_connect()) as database:
         database.execute("BEGIN IMMEDIATE")
         cursor = database.execute(
@@ -1882,11 +1991,6 @@ def _approveConversionLog(logId, inputContent, outputContent, images=()):
         if cursor.rowcount != 1:
             database.rollback()
             return False
-        try:
-            _checkExampleImageLimit(database, len(images))
-        except ExampleImageError:
-            database.rollback()
-            raise
         _appendPromptExample(
             database, inputContent, outputContent, now, storedImages, logId
         )
@@ -1912,14 +2016,9 @@ def _appendPromptExample(
 
 
 def _addPromptExample(inputContent, outputContent, images=()):
-    storedImages = _storeExampleImages(images)
+    storedImages = _storeExampleImages(inputContent, images)
     with closing(_connect()) as database:
         database.execute("BEGIN IMMEDIATE")
-        try:
-            _checkExampleImageLimit(database, len(images))
-        except ExampleImageError:
-            database.rollback()
-            raise
         _appendPromptExample(database, inputContent, outputContent, _nowIso(), storedImages)
         database.commit()
 
@@ -1942,14 +2041,8 @@ def _getPromptExample(exampleId):
 
 
 def _updatePromptExample(exampleId, inputContent, outputContent, images=()):
-    storedImages = _storeExampleImages(images)
+    storedImages = _storeExampleImages(inputContent, images)
     with closing(_connect()) as database:
-        database.execute("BEGIN IMMEDIATE")
-        try:
-            _checkExampleImageLimit(database, len(images), exceptId=exampleId)
-        except ExampleImageError:
-            database.rollback()
-            raise
         cursor = database.execute(
             "UPDATE prompt_examples SET input_content = ?, output_content = ?, images = ? "
             "WHERE id = ?",
@@ -2135,6 +2228,7 @@ def _editorImages(kind, images):
             "n": image["n"],
             "value": f"{image['n']}|{source}:{image['file']}",
             "url": url_for("adminAIImage", kind=kind, fileName=image["file"]),
+            "text": image.get("text", ""),
         }
         for image in sorted(images, key=lambda item: item["n"])
         if (directory / image["file"]).is_file()
@@ -2174,7 +2268,7 @@ def _renderConversionLogAdd(log, inputContent=None, outputContent=None):
         current_page="ai_logs",
         log=log,
         editor=_logEditor(log, inputContent, outputContent),
-        max_example_images=MAX_EXAMPLE_IMAGES,
+        max_example_images=MAX_REQUEST_IMAGES,
     )
 
 
@@ -2266,7 +2360,7 @@ def _renderConversionLogReview(log, pendingCount, inputContent=None, outputConte
         pending_count=pendingCount,
         images_only=_imagesOnlyArgument(),
         editor=_logEditor(log, inputContent, outputContent),
-        max_example_images=MAX_EXAMPLE_IMAGES,
+        max_example_images=MAX_REQUEST_IMAGES,
     )
 
 
@@ -2364,8 +2458,11 @@ def adminConversionLogSetStatus(logId):
     return _adminResponse("状态已更新", "success", "adminConversionLogs")
 
 
-def _exampleImageTotal(examples):
-    return sum(len(example["images"]) for example in examples)
+def _examplePictureTotal(examples):
+    """Pictures still sent as pictures: examples saved before they were described."""
+    return sum(
+        not image.get("text") for example in examples for image in example["images"]
+    )
 
 
 @app.get("/admin/ai/markdown/examples/")
@@ -2377,8 +2474,7 @@ def adminPromptExamples():
         csrf_token=_csrfToken(),
         current_page="ai_examples",
         examples=examples,
-        image_total=_exampleImageTotal(examples),
-        max_example_images=MAX_EXAMPLE_IMAGES,
+        picture_total=_examplePictureTotal(examples),
     )
 
 
@@ -2396,7 +2492,7 @@ def _renderPromptExampleForm(
             "images": _editorImages("examples", images),
             "marker_template": _imageTemplate(images) or ai_images.CANONICAL_TEMPLATE,
         },
-        max_example_images=MAX_EXAMPLE_IMAGES,
+        max_example_images=MAX_REQUEST_IMAGES,
     )
 
 
@@ -2537,7 +2633,8 @@ def adminPromptExamplesReset():
 
 DENOISE_PROMPT = (
     "你在帮管理员整理「AI 写 Markdown」的 few-shot 示例。每个示例是老师的原始输入和期望的 "
-    "Markdown 输出，输入里的【图1】【图2】代表随后附上的第 1、2 张图片。\n"
+    "Markdown 输出，输入里的【图1】【图2】代表第 1、2 张图片："
+    "图片已转成文字的，描述写在输入末尾，其余的随后附上。\n"
     "请只从标着「可清理」的示例里挑出两种：\n"
     "1. 意义不大的。比如只有一行作业，输出只是给这一行套上学科标题和一个列表项"
     "（输入「化学做98页」，输出「**【化学】**\\n- 做98页」）。\n"
@@ -2558,6 +2655,15 @@ def _exampleFingerprint(example):
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
+def _exampleInputText(example):
+    described = [
+        (_imageMarker(image), image["text"])
+        for image in sorted(example["images"], key=lambda item: item["n"])
+        if image.get("text")
+    ]
+    return ai_images.describedText(example["input_content"], described)
+
+
 def _denoiseMessages(examples):
     parts = []
     for example in examples:
@@ -2567,12 +2673,13 @@ def _denoiseMessages(examples):
                 "type": "text",
                 "text": (
                     f"示例 #{example['id']}（{label}）\n"
-                    f"输入：\n{example['input_content']}\n"
+                    f"输入：\n{_exampleInputText(example)}\n"
                     f"输出：\n{example['output_content']}"
                 ),
             }
         )
-        for marker, data, fileName in _storedImageParts("examples", example["images"]):
+        pictures = [image for image in example["images"] if not image.get("text")]
+        for marker, data, fileName in _storedImageParts("examples", pictures):
             parts.append({"type": "text", "text": f"示例 #{example['id']} 的{marker}："})
             parts.append(
                 {"type": "image_url", "image_url": {"url": ai_images.dataUrl(data, fileName)}}

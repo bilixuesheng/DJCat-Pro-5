@@ -149,7 +149,10 @@ def readImage(directory, fileName):
 
 
 def parseImages(value):
-    """The stored image list: [{"n": 1, "file": "…", "marker": "【图1】"}, …]."""
+    """The stored image list: [{"n": 1, "file": "…", "marker": "【图1】", "text": "…"}, …].
+
+    ``text`` is a Prompt Example picture's description; conversion logs never have one.
+    """
     try:
         images = json.loads(value or "[]")
     except (TypeError, ValueError):
@@ -162,12 +165,16 @@ def parseImages(value):
         if isinstance(image, dict)
         and isinstance(image.get("n"), int)
         and validFileName(image.get("file"))
+        and isinstance(image.get("text", ""), str)
     ]
 
 
 def dumpImages(images):
     return json.dumps(
-        [{key: image[key] for key in ("n", "file", "marker") if key in image} for image in images],
+        [
+            {key: image[key] for key in ("n", "file", "marker", "text") if key in image}
+            for image in images
+        ],
         ensure_ascii=False,
     )
 
@@ -211,6 +218,17 @@ def userContent(text, images):
         parts.append({"type": "text", "text": f"{marker}："})
         parts.append({"type": "image_url", "image_url": {"url": dataUrl(data, fileName)}})
     return parts
+
+
+def describedText(text, descriptions):
+    """The text, then each picture that was turned into words behind its marker.
+
+    ``descriptions`` is ``[(marker, description), …]``.
+    """
+    return text + "".join(
+        f"\n\n{marker}（这张图片已转成文字）：\n{description}"
+        for marker, description in descriptions
+    )
 
 
 def imageDirectory(databasePath, kind):

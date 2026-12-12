@@ -8,7 +8,7 @@
     <div>
         <div class="eyebrow">AI 写 Markdown</div>
         <h1>提示词示例</h1>
-        <p>管理发送给模型的 few-shot 示例，运行时按顺序跟在提示词之后。拖拽调整顺序。示例图片 <span data-example-image-total>{{ image_total }}</span> / {{ max_example_images }} 张。</p>
+        <p>管理发送给模型的 few-shot 示例，运行时按顺序跟在提示词之后。拖拽调整顺序。示例里的图片保存时会让整理模型写成文字，整理时只发文字。{% if picture_total %}还有 {{ picture_total }} 张图片是之前加入的、仍按图片发送，打开所在示例保存一次就会写成文字。{% endif %}</p>
     </div>
     <div class="page-header-actions page-header-buttons">
         <a class="button button-primary" href="{{ url_for('adminPromptExampleNew') }}">新增示例</a>
