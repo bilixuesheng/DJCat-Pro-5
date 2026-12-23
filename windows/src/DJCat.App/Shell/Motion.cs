@@ -37,8 +37,6 @@ internal static class Motion
         to.UpdateLayout(); // 第一次露面的先排好版，动画从第一帧就是完整的画面
         from.IsHitTestVisible = false; // 正在离开的不再接手指；途中又换回来时上面会还原
         var compositor = ElementCompositionPreview.GetElementVisual(to).Compositor;
-        ElementCompositionPreview.SetIsTranslationEnabled(from, true);
-        ElementCompositionPreview.SetIsTranslationEnabled(to, true);
         var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
         animate(compositor, from, false);
         animate(compositor, to, true);

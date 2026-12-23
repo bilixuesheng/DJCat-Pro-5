@@ -46,7 +46,7 @@ internal static class DisplayProbe
 
         // 按下到变样的时间：手指和鼠标各量几次。
         Latency("手指", Touch.Down, (x, y) => { Touch.Move(x, y - 200); Touch.Up(); });
-        Latency("鼠标", (x, y) => { Input.Move(x, y); Input.Nudge(); Thread.Sleep(300); Input.Down(); }, (x, y) => { Input.Move(x, y - 200); Input.Nudge(); Thread.Sleep(50); Input.Up(); });
+        Latency("鼠标", (x, y) => { Input.Move(x, y); Input.Nudge(); Thread.Sleep(300); Input.Down(); }, SlideOff);
 
         // 全屏时手指拖动滚动正文。
         var before = Screen.Capture();
@@ -104,6 +104,19 @@ internal static class DisplayProbe
         var log = target.Log();
         Check("日志里没有错误", !log.Contains("| ERROR"), log);
         Console.WriteLine(string.Join("\n", log.Split('\n').Where(l => l.Contains("窗口过渡"))));
+
+        // 像手推着鼠标那样一路滑出按钮再松开。
+        static void SlideOff(int x, int y)
+        {
+            for (var i = 1; i <= 20; i++)
+            {
+                Input.Move(x, y - 10 * i);
+                Input.Nudge();
+                Thread.Sleep(10);
+            }
+            Thread.Sleep(200);
+            Input.Up();
+        }
 
         Rect Rest(string name)
         {

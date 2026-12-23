@@ -34,7 +34,12 @@ internal sealed class Recording
         }) { Priority = ThreadPriority.AboveNormal };
         camera.Start();
         Thread.Sleep(60);
-        act();
+        try { act(); }
+        catch
+        {
+            Volatile.Write(ref acted, double.MinValue); // 不停下来会一直录到内存用完
+            throw;
+        }
         Volatile.Write(ref acted, clock.Elapsed.TotalMilliseconds);
         camera.Join();
         var frames = recording.Frames.Select(f => f with { Time = f.Time - acted }).ToList();
