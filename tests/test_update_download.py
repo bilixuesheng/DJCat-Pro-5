@@ -36,6 +36,8 @@ from app.config.cfg import cfg
 from app.config.paths import APP_DIR
 from app.config.constants import (
     DOWNLOAD_URL,
+    PREVIEW_UPDATE_API,
+    UPDATE_API,
     normalizeReleaseVersion,
 )
 from app.view.components.update_toast import UpdateToast
@@ -1351,6 +1353,82 @@ class UpdateWindowLifecycleTest(TestCase):
         self.assertEqual(results[0][0], {})
         self.assertIn("必须保持 HTTPS", results[0][1])
         response.close.assert_called_once_with()
+
+    PREVIEW = {
+        "latest_version": "6.0.0-pre.3",
+        "update_note": "预览",
+        "url": "https://updata.cn-nb1.rains3.com/preview/DJCat-Pro-6.0.0-pre.3.zip",
+        "size": 1,
+        "sha256": "a" * 64,
+    }
+
+    def _checkBothChannels(self, release, preview):
+        """两个更新接口各自的回应；异常代表连不上。"""
+
+        def get(url, **_):
+            answer = preview if url == PREVIEW_UPDATE_API else release
+            if isinstance(answer, Exception):
+                raise answer
+            response = Mock()
+            response.json.return_value = answer
+            return response
+
+        results = []
+        worker = UpdateWorker(includePreview=True)
+        worker.finished.connect(lambda *args: results.append(args))
+        with (
+            patch.object(worker, "RETRY_COUNT", 0),
+            patch.object(requests, "get", side_effect=get),
+        ):
+            worker.run()
+        return results[0]
+
+    def testPreviewIsOfferedWhenItIsTheNewest(self):
+        release = {"latest_version": "5.3.0"}
+        offline = requests.ConnectionError("offline")
+        self.assertEqual(self._checkBothChannels(release, self.PREVIEW), (self.PREVIEW, ""))
+        self.assertEqual(self._checkBothChannels(offline, self.PREVIEW), (self.PREVIEW, ""))
+        # 转正以后正式版更新。
+        promoted = {"latest_version": "6.0.0"}
+        self.assertEqual(self._checkBothChannels(promoted, self.PREVIEW), (promoted, ""))
+
+    def testReleaseCheckSurvivesABrokenPreviewChannel(self):
+        release = {"latest_version": "5.3.0"}
+        for preview in (
+            requests.ConnectionError("offline"),
+            {"latest_version": None},
+            [],
+            {**self.PREVIEW, "latest_version": "6/evil"},
+            {**self.PREVIEW, "url": "http://updata.cn-nb1.rains3.com/a.zip"},
+            {**self.PREVIEW, "sha256": ""},
+        ):
+            with self.subTest(preview):
+                self.assertEqual(self._checkBothChannels(release, preview), (release, ""))
+
+    def testReleaseCheckNeverAsksForPreviewsByDefault(self):
+        response = Mock()
+        response.json.return_value = {"latest_version": "5.3.0"}
+        with patch.object(requests, "get", return_value=response) as get:
+            UpdateWorker().run()
+        self.assertEqual([call.args[0] for call in get.call_args_list], [UPDATE_API])
+
+    def testPreviewIsDownloadedFromItsOwnAddressAndVerified(self):
+        with patch.object(self.window, "_showUpdateInfoBar") as showUpdate:
+            self.window._onUpdateChecked(self.PREVIEW, "", True)
+        self.assertEqual(showUpdate.call_args.args[0], "6.0.0-pre.3")
+        with (
+            patch(
+                "app.view.windows.main_window.UpdateDownloadWorker",
+                return_value=DownloadWorkerStub("", Path()),
+            ) as workerFactory,
+            patch(
+                "app.view.windows.main_window.threading.Thread",
+                return_value=ThreadStub(lambda: None, True),
+            ),
+        ):
+            self.window._startUpdateDownload("6.0.0-pre.3")
+        self.assertEqual(workerFactory.call_args.args[0], self.PREVIEW["url"])
+        self.assertEqual(workerFactory.call_args.kwargs["expectedSha256"], "a" * 64)
 
     def testMalformedRemoteVersionIsRejectedBeforeShowingUpdate(self):
         with (

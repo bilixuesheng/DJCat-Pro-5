@@ -706,8 +706,27 @@ class SettingSectionTest(TestCase):
         )
         self.assertEqual(
             page.sectionStack.view("about").settingCards(),
-            (page.authorCard, page.aboutCard),
+            (page.authorCard, page.winUIPreviewCard, page.aboutCard),
         )
+
+    def testWinUIPreviewIsOnlyTurnedOnAfterConfirming(self):
+        page = self.buildPage()
+        self.assertFalse(cfg.receiveWinUIPreview.value)
+        self.assertIn(
+            page.winUIPreviewCard.titleLabel.text(),
+            [suggestion.text for suggestion in page.searchSuggestions("WinUI")],
+        )
+        for accepted in (False, True):
+            with patch("app.view.pages.setting_page.MessageBox") as box:
+                box.return_value.exec.return_value = accepted
+                page.winUIPreviewCard.switchButton.setChecked(True)
+            self.assertIn("除非重新安装，否则不能退回", box.call_args.args[1])
+            self.assertEqual(cfg.receiveWinUIPreview.value, accepted)
+            self.assertEqual(page.winUIPreviewCard.isChecked(), accepted)
+        with patch("app.view.pages.setting_page.MessageBox") as box:
+            page.winUIPreviewCard.switchButton.setChecked(False)
+        box.assert_not_called()
+        self.assertFalse(cfg.receiveWinUIPreview.value)
 
     def testInstallLocationLivesInTheApplicationStoreSection(self):
         page = self.buildPage()

@@ -2,6 +2,8 @@
 
 DJCat Pro 5 的实现规则和架构约束。领域术语见 `CONTEXT.md`。
 
+`windows/` 是用 C# 和 WinUI 3 重写的 Pro 6，规则见 `windows/CLAUDE.md`；下面写的都是 Pro 5（`app/`、`djcat.py`）和服务端（`server/`）。Pro 5 只修 bug，直到 Promotion。
+
 ## Relationships
 
 - 一个 **Home Card** 只能属于 Default、Custom 或 Application 三种来源之一；排序列表可以混排，但执行规则不合并。
@@ -216,6 +218,8 @@ Client Update 与 Application Store 的 Package 下载共用 `app/common/update_
 
 **`app/view/components/update_toast.py` 独占 Update Toast。** Relocation Toast 是同一个组件去掉按钮的子类 `RelocationToast`：进行中没有 ×，成功 5 秒后自动收起，失败留着等用户关。Client Update 下载从开始到完成或失败都由同一张卡片表达，MainWindow 只给标题和正文、接 `installClicked`／`retryClicked`；不用 `StateToolTip`，也不另弹「下载完成」或「下载失败」的 InfoBar。下载中没有 ×；宽度在开始时按最长的进度文字预留一次，进度刷新只换文字不重新量尺寸。没有有效百分比（连接中、服务器不给总大小、重试中）时显示不确定线，确定进度沿用应用市场按钮的 150 ms 属性动画。换状态时先藏起按钮容器再换按钮，并在 `_adjustText()` 之后再 `adjustSize()` 一次，少了任何一步卡片都会停在被撑宽的尺寸；随后照 InfoBarManager 的规则重摆位置，滑入或下落动画还在跑时只改它的终点，不直接 `move()`，否则卡片会被动画拉回按旧宽度算的位置（下载一开始就失败时必然发生）。卡片在场时检查到同一版本不再弹「检测到新版本」。结构借鉴 Ghost Downloader 3 的 `progress_toast.py`，来源见文件头。
 
+**WinUI Preview 与正式版的更新各走各的。** 正式版问 `UPDATE_API`（宝塔脚本维护，版本和包地址都固定）；打开「关于」里的「接收 WinUI 预览体验版的更新」（`cfg.receiveWinUIPreview`，默认关，打开前确认一次）后，`UpdateWorker` 再问一次 `PREVIEW_UPDATE_API`，哪个新报哪个。预览接口出任何错都只记日志、照正式版的结果来；预览包用接口给的地址下载并核对 SHA-256。
+
 **从 DJCat 打开的程序不得继承 `APP_DIR` 作为工作目录。** 有进程的工作目录或可执行文件在里面时，Windows 不许给 `APP_DIR` 改名，更新器的整目录换名就整次退回（5.2.2 升 5.2.3 时，主页卡片打开的程序继承了 DJCat 的工作目录，就这样失败过）。所以 `djcat.py` 启动时把工作目录换到用户文件夹，资源和配置一律按绝对路径取；「启动程序」的 Home Action 和 Process Guard 没填工作目录时经 `programWorkingDirectory()` 用程序所在的文件夹，只写程序名的和 Shell 命令跟着 DJCat。点「立即更新」时，可执行文件在 `APP_DIR` 下的进程（Portable Mode 的 Installed Application 就装在 `APP_DIR\DJCatPro\Program`）先列出来确认一次，`UpdateApplyWorker` 在启动更新器前强制关闭；`_applyUpdate()` 先让 Process Guard `holdLaunches()`，刚关掉的被守护程序不会在更新器动手前被拉回来。这些应用自己再拉起的、可执行文件在 `APP_DIR` 外面的程序会继承应用的工作目录，不在关闭之列，挡住时由更新器报告被占用。
 
 Client Update 下载完成后，MainWindow 使用后台 `UpdateApplyWorker` 解压更新 ZIP 到暂存目录并启动 `updater.exe`，期间显示不可取消且只含不确定进度环的蒙层弹窗。确认更新器进程创建成功后才关闭 DJCat；启动失败时关闭蒙层并保留当前进程显示错误，不能在 GUI 线程等待更新器启动。更新包在更新器进程创建成功之后才删除，任何一步失败都还能重来；残留的包由下次启动的 `clearUpdateDirectory()` 清掉。
@@ -281,6 +285,10 @@ Catalog Order 由 `server/app_store.py` 按稳定 ID 写入数据库。拖拽和
 一次更新的顺序是下载并只取 `server/` → 依赖有变化时 pip 安装 → 用数据库副本试导入（导入 `ai_markdown` 就会迁移表结构，不能连正在用的数据库）→ 备份数据库（数据库旁的 `server-update/`，留 3 份）→ 当前代码连同记录存进一个快照目录 → 逐个原子替换，中途出错全部复原 → 快照目录一次改名成为上一版本 → 回应发完后才 `SIGHUP`。任何一步失败，旧代码都原样保留；复原不了的时候保留快照并在报错里给出路径，不删唯一的旧副本。pip 不设超时，被杀到一半会留下装了一半的 `.venv`。只写包里的文件，`.venv`、`data/`、宝塔的配置文件和 `__pycache__` 永远不碰；新版删掉的文件只按上一次更新记下的清单删除，第一次更新一个都不删。回滚就是当前版本和上一版本对调，不还原数据库、不降级依赖。同一时间只能有一个更新或回滚，后来的直接失败而不是排队。
 
 页面等新 worker 报出新版本才刷新：`admin.js` 收到 `awaitVersion` 时轮询 `/admin/server-update/running`，不能一回应就跳转，否则刷新出来的还是旧 worker。gunicorn 不能开 `preload_app`，`graceful_timeout` 要放到 150 秒，否则 `SIGHUP` 换下的旧 worker 会打断进行中的 AI 整理；新版若升级了 gunicorn 本身，`SIGHUP` 换不了主进程，页面提示到宝塔面板重启。
+
+### WinUI Preview 的发布
+
+**`server/preview_channel.py` 独占 WinUI Preview 的同步和公布。** 只认 GitHub 上标记为预发布、标签是 `vX.Y.Z-pre.N`（X 从 6 起）、附件 `DJCat-Pro-6.zip` 传完且带 digest 的 Release。顺序固定：下载并核对 digest → 签名上传到雨云对象存储（名字带内容哈希，不覆盖旧包）→ 不带密钥重新取一次再核对 → 改写公布的版本；任何一步失败，正在提供的版本不变。每个 gunicorn worker 收到第一个请求后起一个后台线程，满一小时才做，靠数据库旁的 `preview-sync.lock` 保证同一时间只有一个；Server Update 的试导入不会触发联网。对象存储的地址和密钥整份用 `DJCATAI_SETTINGS_KEY` 加密存放，后台不再显示；换了地域节点必须重填密钥。客户端接口放在 `/app-store/client-preview`，因为 Nginx 只转发固定的几个路径。
 
 ### 配置和文件
 
@@ -422,6 +430,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `server/ip_location.py` | IP Location：用随服务端发布的 ip2region IPv4 离线库把来源 IP 换成「省 市」 |
 | `server/app_store.py` | Application Catalog、下载重定向/计数和应用市场管理页面 |
 | `server/error_reports.py` | Error Report：公开的上报接口、Error Signature 归并、过期清理和「客户端报错」页面 |
+| `server/preview_channel.py` | WinUI Preview：每小时同步 GitHub 上的预发布到对象存储，公布给客户端，以及「WinUI 预览版」页面 |
 | `server/server_update.py` | Server Update：检查 main 上的 Server Version、下载替换、回滚，以及「服务端更新」页面 |
 | `server/version.py` | Server Version 的唯一来源 |
 | `server/templates/admin_base.html` | Admin Console 的共享页面结构、侧边栏和导航入口 |

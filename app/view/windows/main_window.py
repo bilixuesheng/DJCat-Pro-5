@@ -92,6 +92,7 @@ from app.config.cfg import TIME_OFFSET_KINDS, cfg, currentThemeColor
 from app.config.constants import (
     APP_NAME,
     DOWNLOAD_URL,
+    PREVIEW_UPDATE_API,
     UPDATE_API,
     VERSION,
     normalizeReleaseVersion,
@@ -140,29 +141,63 @@ class CustomSplashScreen(SplashScreen):
 
 
 class UpdateWorker(QObject):
+    """查正式版；打开了 WinUI Preview 时也查预览版，哪个新就报哪个。
+
+    预览版那边出什么错都只当没有预览版，不影响正式版的检查。
+    """
+
     finished = Signal(dict, str)
 
     RETRY_COUNT = 3
 
+    def __init__(self, includePreview=False):
+        super().__init__()
+        self.includePreview = includePreview
+
     def run(self):
+        data, error = self._fetch(UPDATE_API, self.RETRY_COUNT)
+        if self.includePreview:
+            preview, previewError = self._fetch(PREVIEW_UPDATE_API, 0)
+            if previewError:
+                logger.warning("检查 WinUI 预览体验版失败：{}", previewError)
+            elif self._isNewerPreview(preview, data):
+                data, error = preview, ""
+        self.finished.emit(data, error)
+
+    @staticmethod
+    def _isNewerPreview(preview, release):
+        if preview.get("latest_version") is None:
+            return False
+        try:
+            version = normalizeReleaseVersion(preview["latest_version"])
+            if not str(preview.get("url", "")).startswith("https://"):
+                raise ValueError("更新包地址无效")
+            if not re.fullmatch(r"[0-9a-f]{64}", str(preview.get("sha256", ""))):
+                raise ValueError("更新包校验值无效")
+        except ValueError as error:
+            logger.warning("WinUI 预览体验版的信息无效：{}", error)
+            return False
+        # 正式版没查到或格式无效时，预览版只要比现在的新就提示。
+        return not isUpdateAvailable(version, str(release.get("latest_version") or "0"))
+
+    @staticmethod
+    def _fetch(url, retryCount):
         import requests
 
-        for retry in range(self.RETRY_COUNT + 1):
+        for retry in range(retryCount + 1):
             response = None
             try:
-                response = requests.get(UPDATE_API, timeout=5)
+                response = requests.get(url, timeout=5)
                 response.raise_for_status()
-                if not isHttpsResponseChain(response, UPDATE_API):
+                if not isHttpsResponseChain(response, url):
                     raise ValueError("更新接口必须保持 HTTPS")
                 data = response.json()
                 if not isinstance(data, dict):
                     raise ValueError("更新接口返回格式无效")
-                self.finished.emit(data, "")
-                return
+                return data, ""
             except (requests.RequestException, ValueError) as error:
-                if retry == self.RETRY_COUNT:
-                    self.finished.emit({}, str(error))
-                    return
+                if retry == retryCount:
+                    return {}, str(error)
                 time.sleep(1)
             finally:
                 if response is not None:
@@ -518,6 +553,8 @@ class MainWindow(MSFluentWindow):
         self._downloadWorker = None
         self._pendingDownloadProgress = None
         self._downloadVersion = ""
+        # 查到的 WinUI Preview：(版本, 更新包地址, SHA-256)；正式版的地址固定，不用记。
+        self._previewPackage = None
         self._quitAfterDownload = False
         self._updateApplyWorker = None
         self._updateApplyDialog = None
@@ -1834,7 +1871,7 @@ class MainWindow(MSFluentWindow):
             worker, wasManual = self._updateJob
             self._updateJob = (worker, wasManual or manual)
             return
-        worker = UpdateWorker()
+        worker = UpdateWorker(bool(cfg.receiveWinUIPreview.value))
         self._updateJob = (worker, manual)
         worker.finished.connect(self._onUpdateCheckFinished)
         threading.Thread(target=worker.run, daemon=True).start()
@@ -1904,6 +1941,9 @@ class MainWindow(MSFluentWindow):
                     parent=self,
                 )
             return
+        if "sha256" in data:
+            self._previewPackage = (str(latestVersion), data["url"], data["sha256"])
+
         # Update Toast 已经在讲这个版本，再叠一张「检测到新版本」只会多一个点了没反应的按钮。
         if self._updateToast is not None and str(latestVersion) == self._downloadVersion:
             return
@@ -1930,7 +1970,11 @@ class MainWindow(MSFluentWindow):
         infoBar = InfoBar(
             icon=FIF.UPDATE,
             title=f"检测到新版本: v{latestVersion}",
-            content="请及时下载更新以体验最新功能",
+            content=(
+                "WinUI 预览体验版，更新后除非重新安装，否则不能退回"
+                if self._isPreviewVersion(latestVersion)
+                else "请及时下载更新以体验最新功能"
+            ),
             orient=Qt.Orientation.Horizontal,
             isClosable=True,
             duration=-1,
@@ -1951,6 +1995,9 @@ class MainWindow(MSFluentWindow):
             lambda _=None, current=infoBar: self._clearUpdateInfoBar(current)
         )
         infoBar.show()
+
+    def _isPreviewVersion(self, version):
+        return self._previewPackage is not None and self._previewPackage[0] == str(version)
 
     def _clearUpdateInfoBar(self, infoBar=None):
         if infoBar is None or self._updateInfoBar is infoBar:
@@ -1992,11 +2039,15 @@ class MainWindow(MSFluentWindow):
             ),
         )
 
+        url, sha256 = DOWNLOAD_URL, None
+        if self._isPreviewVersion(version):
+            _, url, sha256 = self._previewPackage
         self._downloadWorker = UpdateDownloadWorker(
-            DOWNLOAD_URL,
+            url,
             UPDATE_ZIP_PATH,
             validator=validateClientUpdateZip,
             maxBytes=MAX_UPDATE_BYTES,
+            expectedSha256=sha256,
         )
         self._downloadWorker.progressChanged.connect(
             self._queueUpdateDownloadProgress
