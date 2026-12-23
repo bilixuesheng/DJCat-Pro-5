@@ -24,7 +24,7 @@ public sealed partial class HomePage : UserControl
         EditIcon.Glyph = IconLibrary.Glyph("EDIT");
         BannerHost.Children.Add(new Banner(banner, _bindings));
         _bindings.Follow(banner.ShowBanner, on => (BannerHost.Visibility, PlainTitle.Visibility) = on ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible));
-        Cards.Sorted += () => _board.Arrange([.. Cards.Items.Cast<HomeCardView>().Select(v => v.Card.Key)]);
+        Cards.Sorted += () => _board.Arrange(Cards.Items.Cast<HomeCardView>().Select(v => v.Card.Key).ToArray());
         board.Changed += Refresh;
         Refresh();
     }

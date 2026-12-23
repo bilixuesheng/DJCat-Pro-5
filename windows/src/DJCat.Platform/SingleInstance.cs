@@ -4,7 +4,7 @@ using Windows.Win32.Foundation;
 namespace DJCat.Platform;
 
 /// <summary>同一个用户同时只运行一个电教猫 Pro 6；再次打开只唤起正在运行的那个。</summary>
-public sealed class SingleInstance : IDisposable
+public sealed partial class SingleInstance : IDisposable
 {
     private const string Name = @"Local\DJCatPro6";
     private const uint AnyProcess = uint.MaxValue; // ASFW_ANY

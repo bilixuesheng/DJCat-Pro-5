@@ -7,7 +7,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace DJCat.Platform;
 
 /// <summary>一个从不显示的窗口，用来收只发给窗口的消息（托盘、任务栏重建、关机）。属于创建它的线程。</summary>
-internal sealed unsafe class MessageWindow : IDisposable
+internal sealed unsafe partial class MessageWindow : IDisposable
 {
     internal delegate LRESULT? Handler(uint message, WPARAM wParam, LPARAM lParam);
 

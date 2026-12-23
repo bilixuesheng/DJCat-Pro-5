@@ -9,7 +9,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace DJCat.Platform;
 
 /// <summary>Tray Icon。只管图标、提示和点击，菜单由调用方弹。属于创建它的线程，那个线程要有消息循环。</summary>
-public sealed unsafe class TrayIcon : IDisposable
+public sealed unsafe partial class TrayIcon : IDisposable
 {
     private const uint Callback = PInvoke.WM_APP + 1, Id = 1;
 

@@ -18,7 +18,7 @@ public enum StageShape { Rectangle, Ellipse }
 /// 把一个窗口变成占满屏幕的透明舞台，卡片在上面怎么动都不用改窗口尺寸。平时按卡片的形状裁掉其余部分，别的程序照常能点；
 /// 动画和拖动期间不裁。所有坐标都是逻辑像素，原点是屏幕左上角。
 /// </summary>
-public sealed unsafe class StageWindow : IDisposable
+public sealed unsafe partial class StageWindow : IDisposable
 {
     private readonly HWND _window;
     private readonly SUBCLASSPROC _proc; // 交给系统的只是指针，要自己留着

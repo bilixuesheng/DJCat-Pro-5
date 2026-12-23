@@ -9,6 +9,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 不写的话跟着各台机器的 .NET SDK 走：本地能过的代码，CI 上的新版会多查出错来。 -->
+    <WindowsSdkPackageVersion>10.0.19041.87</WindowsSdkPackageVersion>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
 

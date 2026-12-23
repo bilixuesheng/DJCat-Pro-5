@@ -53,7 +53,7 @@ public sealed partial class SortPanel : Panel
     public event Action? Sorted;
 
     /// <summary>换成这些，按这个顺序；还在的留着不重建。</summary>
-    public void SetItems(IReadOnlyList<UIElement> items)
+    public void SetItems(params UIElement[] items)
     {
         if (_items.SequenceEqual(items)) return;
         Release();
