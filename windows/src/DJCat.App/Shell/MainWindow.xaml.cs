@@ -4,6 +4,7 @@ using DJCat.App.Preferences;
 using DJCat.App.Projection;
 using DJCat.App.Store;
 using DJCat.App.Timers;
+using DJCat.Core.AppStore;
 using DJCat.Core.Home;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
@@ -63,6 +64,7 @@ public sealed partial class MainWindow : Window
             CreditsItem.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             if (!on && CreditsItem.IsChecked == true) GoHome();
         });
+        services.Relocation.Noticed += OnRelocation;
         Root.ActualThemeChanged += (_, _) => TintCaptionButtons();
         TintCaptionButtons();
         AppWindow.Closing += OnClosing;
@@ -235,10 +237,26 @@ public sealed partial class MainWindow : Window
         var bar = new InfoBar { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true };
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
-        var timer = DispatcherQueue.CreateTimer();
-        (timer.Interval, timer.IsRepeating) = (TimeSpan.FromSeconds(seconds), false);
-        timer.Tick += (_, _) => bar.IsOpen = false;
-        timer.Start();
+        Later.Do(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
+    }
+
+    private RelocationToast? _relocation;
+
+    /// <summary>搬应用的进度从开始到完成或失败都在同一张卡片上。</summary>
+    private void OnRelocation(RelocationNotice notice)
+    {
+        if (_relocation is null)
+        {
+            _relocation = new();
+            _relocation.Closed += (bar, _) =>
+            {
+                Notices.Children.Remove(bar);
+                if (_relocation == bar) _relocation = null;
+            };
+            Notices.Children.Add(_relocation);
+        }
+        _relocation.Show(notice);
+        if (notice.Step == RelocationStep.Succeeded) _relocation = null; // 它自己收起；马上又搬一次的话另起一张
     }
 
     /// <summary>问一句；已经有对话框开着时不问，当作没答应。</summary>
@@ -261,8 +279,8 @@ public sealed partial class MainWindow : Window
         NotifyShown();
     }
 
-    /// <summary>藏着的时候可以整个关掉，下次打开再建：没有开着的对话框，页面也都说不会丢东西。</summary>
-    internal bool CanRelease => !AppWindow.IsVisible && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count == 0 && _pages.Values.All(p => p is IReleasable { CanRelease: true });
+    /// <summary>藏着的时候可以整个关掉，下次打开再建：没有开着的对话框，没在搬应用，页面也都说不会丢东西。</summary>
+    internal bool CanRelease => !AppWindow.IsVisible && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count == 0 && _services.Relocation.Location.State == LocationState.Idle && _pages.Values.All(p => p is IReleasable { CanRelease: true });
 
     public void CloseForGood()
     {
@@ -270,6 +288,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Closing -= OnClosing; // 不断开的话它一直拿着这个窗口，关了也放不掉
         Close();
         _bindings.Dispose();
+        _services.Relocation.Noticed -= OnRelocation;
         foreach (var page in _pages.Values) (page as IDisposable)?.Dispose();
     }
 }

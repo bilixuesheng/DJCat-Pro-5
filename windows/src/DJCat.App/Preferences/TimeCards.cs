@@ -39,23 +39,24 @@ internal static class TimeCards
         timer.IsRepeating = false;
         timer.Tick += (_, _) => { if (Bindings.IsVisible(row)) Refresh(); };
         bindings.OnDispose(timer.Stop);
-        bindings.Follow(s.SyncEnabled, on => Show(calibrated, on));
-        bindings.Follow(s.OffsetEnabled, on => Show(bell, on));
+        bindings.Follow(s.SyncEnabled, on => Show(calibrated.Column, on));
+        bindings.Follow(s.OffsetEnabled, on => Show(bell.Column, on));
         bindings.Watch(s.Offset, _ => Refresh());
         bindings.Shown += Refresh;
         Refresh();
         return row;
 
-        TimeText Add(string name)
+        (StackPanel Column, TimeText Time) Add(string name)
         {
             var time = new TimeText { HorizontalAlignment = HorizontalAlignment.Right };
-            row.Children.Add(new StackPanel { Children = { new TextBlock { Text = name, Style = (Style)Application.Current.Resources["CardCaptionStyle"], HorizontalAlignment = HorizontalAlignment.Right }, time } });
-            return time;
+            var column = new StackPanel { Children = { new TextBlock { Text = name, Style = (Style)Application.Current.Resources["CardCaptionStyle"], HorizontalAlignment = HorizontalAlignment.Right }, time } };
+            row.Children.Add(column);
+            return (column, time);
         }
 
-        void Show(TimeText time, bool on)
+        void Show(StackPanel column, bool on)
         {
-            ((StackPanel)time.Parent).Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            column.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             Refresh();
         }
 
@@ -63,7 +64,7 @@ internal static class TimeCards
         {
             var now = clock.Now;
             DateTime[] times = [clock.SystemNow, now, clock.BellTime(now)];
-            foreach (var (text, time) in new[] { system, calibrated, bell }.Zip(times)) text.Text = time.ToString("HH:mm:ss");
+            foreach (var (text, time) in new[] { system.Time, calibrated.Time, bell.Time }.Zip(times)) text.Text = time.ToString("HH:mm:ss");
             timer.Interval = Clock.UntilNextSecond(times);
             timer.Start();
         }

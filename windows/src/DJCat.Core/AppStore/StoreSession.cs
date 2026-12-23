@@ -74,8 +74,8 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         catch (Exception e)
         {
             if (_stop.IsCancellationRequested) return;
-            Error = e.Message;
-            messages.Show(NoticeLevel.Error, "应用目录加载失败", e.Message, 5);
+            Error = e.Reason();
+            messages.Show(NoticeLevel.Error, "应用目录加载失败", e.Reason(), 5);
         }
         IsLoading = false;
         await Reload();
@@ -101,6 +101,9 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         SyncPins();
         Changed?.Invoke();
     }
+
+    /// <summary>本机没变，只是按钮要重新看一眼：开始迁移了。</summary>
+    public void Refresh() => Changed?.Invoke();
 
     public MainButton ButtonFor(StoreApp app, bool showUpdate)
     {
@@ -183,7 +186,7 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         catch (Exception e)
         {
             Log.Warn($"安装应用失败：{app.Name}", e);
-            error = e.Message;
+            error = e.Reason();
         }
         var title = job.Work == AppWork.Installing ? "安装失败" : app.Installed is null ? "下载失败" : "更新失败";
         await Task.Run(() => { try { File.Delete(package); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } });
@@ -205,7 +208,7 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
             else if (installed is null) throw new StoreException("请先安装应用后再打开预设。");
             else store.Run(installed, installed.ActionFor(preset) ?? throw new StoreException("请先更新应用，再打开这个预设。"));
         });
-        if (error is not null) messages.Show(NoticeLevel.Error, preset is null ? "无法打开应用" : "无法打开预设", error.Message, 4);
+        if (error is not null) messages.Show(NoticeLevel.Error, preset is null ? "无法打开应用" : "无法打开预设", error.Reason(), 4);
     }
 
     public async Task Uninstall(StoreApp app)
@@ -217,7 +220,7 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         var error = await Do(app.Id, AppWork.Uninstalling, () => store.Uninstall(app.Id));
         if (error is not null)
         {
-            messages.Show(NoticeLevel.Error, "卸载失败", error.Message, 4);
+            messages.Show(NoticeLevel.Error, "卸载失败", error.Reason(), 4);
             return;
         }
         await Reload();
@@ -297,7 +300,7 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
             else notice = ("主页卡片已失效", "请在应用详情中重新固定这张预设卡片。");
         });
         if (notice is var (title, text)) messages.Show(NoticeLevel.Warning, title, text, 3);
-        else if (error is not null) messages.Show(NoticeLevel.Error, "执行预设失败", error.Message, 4);
+        else if (error is not null) messages.Show(NoticeLevel.Error, "执行预设失败", error.Reason(), 4);
         return notice is null && error is null;
     }
 

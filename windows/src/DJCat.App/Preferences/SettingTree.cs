@@ -22,7 +22,7 @@ internal static class SettingTree
         var personalization = root.Add(new("个性化", "BRUSH", "外观和主页横幅"));
         AddAppearance(personalization, settings.Personalization);
         AddBanner(personalization, settings.Banner);
-        SoftwareCards.AddTo(root, settings.Software, services.Keeper, notify);
+        SoftwareCards.AddTo(root, settings, services.Keeper, services.Relocation, notify);
         root.Add(new("关于", "INFO", "版本、支持和项目相关信息")).Cards(
             Items.Button("PROJECTOR", "了解作者", "发现更多 XUESHENG 的作品", "打开作者的个人空间", _ => ActionRunner.Open("https://space.bilibili.com/1956850051")),
             Items.Button("CERTIFICATE", "开源许可证", "电教猫和它用到的开源组件的许可证", "打开", _ => ActionRunner.Open(Path.Combine(AppContext.BaseDirectory, "Assets", "licenses.txt"))),

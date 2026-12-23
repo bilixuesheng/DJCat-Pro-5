@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 
 namespace DJCat.Platform;
@@ -37,7 +38,7 @@ public static class ActionRunner
         }
         catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or ArgumentException)
         {
-            return e.Message;
+            return e.Reason();
         }
     }
 

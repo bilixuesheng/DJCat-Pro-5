@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using DJCat.Core.Diagnostics;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 using Windows.Win32;
@@ -24,7 +25,7 @@ public sealed record IconImage(int Width, int Height, byte[] Pixels)
         }
         catch (Exception e) when (e is COMException or ArgumentException or UnauthorizedAccessException)
         {
-            throw new IOException($"无法读取图标文件: {e.Message}", e);
+            throw new IOException($"无法读取图标文件: {e.Reason()}", e);
         }
         return images.Count > 0 ? images : throw new IOException("文件中没有可用图标");
     }

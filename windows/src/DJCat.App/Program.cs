@@ -62,7 +62,7 @@ public static class Program
         catch (Exception e)
         {
             Errors.Report(e);
-            NativeDialog.Error(Name, $"没能切换配置存储模式，数据仍在原来的位置：\n\n{e.Message}");
+            NativeDialog.Error(Name, $"没能切换配置存储模式，数据仍在原来的位置：\n\n{e.Reason()}");
         }
     }
 

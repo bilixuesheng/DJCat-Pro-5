@@ -1,4 +1,5 @@
 using DJCat.App.Shell;
+using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 using DJCat.Platform;
 using Microsoft.UI.Xaml;
@@ -37,7 +38,7 @@ public sealed partial class CardForm : UserControl
         if (_picture is null) return null;
         var file = HomeAction.NewId() + ".png";
         try { await _picture.SavePng(Path.Combine(_icons, file)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"无法保存图标图片: {e.Message}"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"无法保存图标图片: {e.Reason()}"; }
         (_icon, _picture) = (new(IconLibrary.Fallback, file), null);
         return null;
     }

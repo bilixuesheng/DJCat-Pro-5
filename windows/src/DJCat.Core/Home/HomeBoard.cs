@@ -37,7 +37,11 @@ public sealed class HomeBoard
         Cards = Read();
         settings.CardOrder.Changed += _ => Refresh();
         settings.VisibleDefaultCards.Changed += _ => Refresh();
-        settings.CustomCards.Changed += _ => Refresh();
+        settings.CustomCards.Changed += cards =>
+        {
+            CustomCards = CustomCard.ReadAll(cards.Node());
+            Refresh();
+        };
         settings.PinnedApplicationCards.Changed += _ =>
         {
             Refresh();

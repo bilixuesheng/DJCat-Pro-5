@@ -188,8 +188,8 @@ internal static class DisplayProbe
                 }
             }
             Check($"{name} 途中没有闪", problems.Count == 0, $"{problems.Count} 处：{string.Join("；", problems.Take(5))}");
-            Check($"{name} 途中有动画", moving.Select(b => b.Box).Distinct().Count() >= 3);
-            Check($"{name} 用时合理", ends - starts is > 100 and < 900, $"{ends - starts:F0} ms");
+            Check($"{name} 途中有动画", moving.Select(b => b.Box).Distinct().Count() >= 2); // CI 的机器一帧要抓三十多毫秒
+            Check($"{name} 用时合理", ends - starts is > 60 and < 900, $"{ends - starts:F0} ms");
             return to;
         }
 

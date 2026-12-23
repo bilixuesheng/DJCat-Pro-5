@@ -38,9 +38,23 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public void Tap(string name, ControlType? type = null)
     {
-        Thread.Sleep(350); // 等推移停下
+        Settle();
         var (x, y) = Center(Find(name, type));
         Touch.Tap(x, y);
+    }
+
+    /// <summary>等画面停下来：页面还在推移时，控件不在它报告的位置上。一直在动的（转圈、走秒）至多等一秒。</summary>
+    private static void Settle()
+    {
+        Thread.Sleep(200);
+        var (deadline, last) = (Environment.TickCount64 + 1000, Screen.Capture());
+        while (Environment.TickCount64 < deadline)
+        {
+            Thread.Sleep(80);
+            var now = Screen.Capture();
+            if (now.Pixels.AsSpan().SequenceEqual(last.Pixels)) return;
+            last = now;
+        }
     }
 
     /// <summary>点一下标题栏，让它回到最前面。</summary>

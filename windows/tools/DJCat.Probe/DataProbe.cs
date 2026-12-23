@@ -78,7 +78,7 @@ internal static class DataProbe
 
         Switch("切换到安装版");
         Check("数据搬进用户目录", File.Exists(Path.Combine(user, "UserConfig.json")) && File.Exists(Path.Combine(user, "粘贴图片", "a.png")) && !Directory.Exists(target.Data) && Directory.Exists(target.Data + ".bak"));
-        Check("设置里的路径跟着换", File.ReadAllText(Path.Combine(user, "UserConfig.json")).Contains(System.Text.Json.JsonSerializer.Serialize(Path.Combine(user, "粘贴图片", "a.png"))));
+        Check("设置里的路径跟着换", (string?)System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(user, "UserConfig.json")))!["Banner"]!["BannerImagePath"] == Path.Combine(user, "粘贴图片", "a.png"));
         ui.Start();
         ui.Tap("设置");
         ui.Tap("应用", ControlType.Button);

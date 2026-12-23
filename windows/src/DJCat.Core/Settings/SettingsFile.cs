@@ -92,6 +92,22 @@ public sealed class SettingsFile : IDisposable
         _wake.Set();
     }
 
+    /// <summary>每一项的内容都经 <paramref name="change"/> 改一遍，连这个版本还不认识的也改；<paramref name="except"/> 里的不动。</summary>
+    public void Rewrite(Func<JsonNode?, JsonNode?> change, params Setting[] except)
+    {
+        foreach (var setting in _settings.Except(except)) setting.Rewrite(change);
+        lock (_lock)
+        {
+            foreach (var (group, section) in _root)
+            {
+                if (section is not JsonObject items) continue;
+                foreach (var name in items.Select(i => i.Key).Where(n => !_settings.Exists(s => s.Group == group && s.Name == n)).ToList()) items[name] = change(items[name]);
+            }
+            _dirty = true;
+        }
+        _wake.Set();
+    }
+
     /// <summary>等改动落到盘上才返回；不能丢的内容（正在投送的正文）和退出时用。</summary>
     public void Flush()
     {

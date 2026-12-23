@@ -53,7 +53,7 @@ internal static class HomeProbe
         ui.Tap("调整卡片顺序", ControlType.Button);
         ui.Save("editing");
         var a = Box("全屏投送");
-        var b = Box("写一个文件");
+        var b = Box("考试倒计时");
         var step = (int)(b.Left - a.Left);
         Touch.Down((int)a.Left + 60, (int)a.Bottom - 30);
         for (var i = 1; i <= 20; i++)
@@ -64,10 +64,10 @@ internal static class HomeProbe
         Thread.Sleep(400);
         ui.Save("dragging");
         Touch.Up();
-        Target.Wait("手指拖完的顺序存盘", () => Order() == "custom:write,考试倒计时,全屏投送,app:somewhere,custom:fail");
+        Target.Wait("手指拖完的顺序存盘", () => Order() == "考试倒计时,全屏投送,custom:write,app:somewhere,custom:fail,全屏时钟");
         Thread.Sleep(400);
         Check("卡片落在第二格", Math.Abs(Box("全屏投送").Left - b.Left) <= 1, $"{Box("全屏投送").Left} / {b.Left}");
-        var c = Box("写一个文件");
+        var c = Box("考试倒计时");
         Input.Move((int)c.Left + 60, (int)c.Bottom - 30);
         Input.Nudge();
         Input.Down();
@@ -79,7 +79,7 @@ internal static class HomeProbe
         Input.Nudge();
         Thread.Sleep(200);
         Input.Up();
-        Target.Wait("鼠标拖完的顺序存盘", () => Order() == "全屏投送,考试倒计时,custom:write,app:somewhere,custom:fail");
+        Target.Wait("鼠标拖完的顺序存盘", () => Order() == "全屏投送,考试倒计时,custom:write,app:somewhere,custom:fail,全屏时钟");
 
         // 新建一张：Shell 动作，图标从系统的 DLL 里选。
         ui.Tap("新建主页卡片", ControlType.Button);

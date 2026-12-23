@@ -5,7 +5,7 @@ using static DJCat.Probe.ShellProbe;
 
 namespace DJCat.Probe;
 
-/// <summary>应用市场：目录和图片、更新、下载和取消、详情、打开、固定到主页、搜索、翻页、卸载正在运行的应用。</summary>
+/// <summary>应用市场：目录和图片、更新、下载和取消、详情、打开、固定到主页、搜索、翻页、卸载正在运行的应用，最后把安装位置重置回默认的。</summary>
 internal static class StoreProbe
 {
     public static void Run(Target target, string shots)
@@ -13,12 +13,12 @@ internal static class StoreProbe
         using var server = new StoreServer(Directory.CreateTempSubdirectory().FullName);
         target.Server = StoreServer.Address;
 
-        // 本机装着旧版的画板。
-        string programs = Path.Combine(target.Data, "Program"), board = Path.Combine(programs, "app1"), clock = Path.Combine(programs, "app2");
+        // 本机装着旧版的画板，在自己选的安装位置里。
+        string programs = Directory.CreateTempSubdirectory("应用").FullName, board = Path.Combine(programs, "app1"), clock = Path.Combine(programs, "app2");
         Directory.CreateDirectory(board);
         File.WriteAllBytes(Path.Combine(board, StoreServer.Program), StoreServer.Compile(Directory.CreateTempSubdirectory().FullName));
         File.WriteAllText(Path.Combine(board, ".djcat-app.json"), new JsonObject { ["id"] = 1, ["name"] = "画板", ["version"] = "1.0", ["install_dir"] = "app1", ["manifest_revision"] = 1, ["open_action"] = StoreServer.Launch(), ["presets"] = new JsonArray() }.ToJsonString());
-        File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "BackgroundEffect": "None"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}}""");
+        File.WriteAllText(target.SettingsFile, $$$"""{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "BackgroundEffect": "None"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}, "AppStore": {"InstallLocation": {{{System.Text.Json.JsonSerializer.Serialize(programs)}}}}}""");
 
         var ui = new Ui(target, shots, "store");
         ui.Start();
@@ -39,7 +39,7 @@ internal static class StoreProbe
         Thread.Sleep(1200);
         ui.Save("updating");
         Check("下载时旧版还开着", Desk.Find("画板 old") != 0);
-        ui.Find("安装完成");
+        ui.Find($"画板 已安装到 {board}。");
         ui.Save("updated");
         Check("旧版关了，装的是新版", Desk.Find("画板 old") == 0 && File.ReadAllText(Path.Combine(board, ".djcat-app.json")).Contains("\"2.0\""));
 
@@ -87,7 +87,8 @@ internal static class StoreProbe
         Thread.Sleep(500);
         Check("取消以后什么都没装", !Directory.Exists(clock) && !Directory.EnumerateFiles(Path.Combine(target.Data, "AppStoreCache", "downloads")).Any());
         ui.Tap("下载", ControlType.Button);
-        ui.Find("安装完成");
+        ui.Find($"计时器 已安装到 {clock}。");
+        Check("安装画板的提示早就收起来了", !ui.Exists($"画板 已安装到 {board}。"));
         Check("装好了", File.Exists(Path.Combine(clock, StoreServer.Program)));
         ui.Tap("打开", ControlType.Button);
         var window = Target.Wait("打开的窗口", () => Desk.Find("画板"));
@@ -123,6 +124,27 @@ internal static class StoreProbe
         ui.Save("home");
         ui.Tap("空白画板", ControlType.Button);
         Target.Wait("预设打开的窗口", () => Desk.Find("画板 blank") != 0);
+
+        // 画板还开着就把安装位置重置回默认的：说明会关掉它，应用整个搬过去，还打得开。
+        ui.Bring();
+        ui.Tap("设置");
+        ui.Tap("应用", ControlType.Button);
+        ui.Tap("应用市场", ControlType.Button);
+        Thread.Sleep(400);
+        ui.Save("location");
+        ui.Tap("重置", ControlType.Button);
+        ui.Find("迁移已安装的应用");
+        ui.Save("relocate");
+        ui.Tap("开始迁移", ControlType.Button);
+        ui.Find("应用迁移完成");
+        ui.Save("relocated");
+        var moved = Path.Combine(target.Data, "Program", "app1", StoreServer.Program);
+        Check("应用搬到了默认位置，旧的没了", File.Exists(moved) && !Directory.Exists(board));
+        Check("运行着的先关掉了", Desk.Find("画板 blank") == 0);
+        Target.Wait("设置改成默认位置", () => $"{ui.Saved("AppStore", "InstallLocation")}" == "" && ui.Exists("重置"));
+        ui.Tap("主页");
+        ui.Tap("空白画板", ControlType.Button);
+        Target.Wait("搬过去以后还打得开", () => Desk.Find("画板 blank") != 0);
         foreach (var process in System.Diagnostics.Process.GetProcessesByName("board")) process.Kill();
 
         var log = target.Log();
