@@ -11,7 +11,7 @@ internal static partial class InlineReader
     private static readonly Lazy<Dictionary<string, string>> Emoji = new(() =>
     {
         using var reader = new StreamReader(typeof(InlineReader).Assembly.GetManifestResourceStream("emoji.txt")!, Encoding.UTF8);
-        return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t')).ToDictionary(p => p[0], p => p[1]);
+        return reader.ReadToEnd().ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t')).ToDictionary(p => p[0], p => p[1]);
     });
 
     public static bool IsPicture(Inline inline) => inline is LinkInline { IsImage: true };

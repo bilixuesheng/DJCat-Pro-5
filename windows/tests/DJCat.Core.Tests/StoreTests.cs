@@ -215,8 +215,8 @@ public sealed class StoreTests : IDisposable
     {
         Directory.Move(Install().Folder, Path.Combine(Directory.CreateDirectory(_folder.File("Elsewhere")).FullName, "demo"));
         _settings.InstallLocation.Value = _folder.File("Elsewhere");
-        Assert.Equal(_folder.File("Elsewhere/demo"), _store.Installed()[7].Folder);
-        Assert.Equal(_folder.File("Elsewhere/demo"), Install("3.0.0").Folder);
+        Assert.Equal(_folder.File(Path.Combine("Elsewhere", "demo")), _store.Installed()[7].Folder);
+        Assert.Equal(_folder.File(Path.Combine("Elsewhere", "demo")), Install("3.0.0").Folder);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Windows.Win32;
 
 namespace DJCat.Probe;
 
@@ -34,6 +35,11 @@ internal sealed class Desk : IDisposable
 
     /// <summary>洋红色或者压了一层阴影的洋红色。</summary>
     public static bool IsDesk((byte R, byte G, byte B) p) => p.G < 20 && Math.Abs(p.R - p.B) < 12 && p.R > 100;
+
+    /// <summary>标题恰好是这个的窗口，没有是 0。</summary>
+    public static unsafe nint Find(string title) => (nint)PInvoke.FindWindow(null, title).Value;
+
+    public static unsafe nint Foreground() => (nint)PInvoke.GetForegroundWindow().Value;
 
     public void Dispose() => _window.Dispatcher.InvokeShutdown();
 }

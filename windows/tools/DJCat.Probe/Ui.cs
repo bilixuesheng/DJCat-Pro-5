@@ -43,6 +43,15 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Touch.Tap(x, y);
     }
 
+    /// <summary>点一下标题栏，让它回到最前面。</summary>
+    public void Bring()
+    {
+        var at = target.Windows().First(w => w.Handle == Window).Rect;
+        Touch.Tap(at.left + 60, at.top + 20);
+        Target.Wait("主窗口回到前面", () => Desk.Foreground() == Window);
+        Thread.Sleep(300);
+    }
+
     public ToggleState Toggle(string name) => ((TogglePattern)Find(name, ControlType.Button).GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState;
 
     public void Type(string box, string text) => ((ValuePattern)Find(box, ControlType.Edit).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);

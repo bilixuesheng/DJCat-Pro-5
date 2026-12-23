@@ -1,0 +1,136 @@
+using System.IO;
+using System.Text.Json.Nodes;
+using System.Windows.Automation;
+using static DJCat.Probe.ShellProbe;
+
+namespace DJCat.Probe;
+
+/// <summary>应用市场：目录和图片、更新、下载和取消、详情、打开、固定到主页、搜索、翻页、卸载正在运行的应用。</summary>
+internal static class StoreProbe
+{
+    public static void Run(Target target, string shots)
+    {
+        using var server = new StoreServer(Directory.CreateTempSubdirectory().FullName);
+        target.Server = StoreServer.Address;
+
+        // 本机装着旧版的画板。
+        string programs = Path.Combine(target.Data, "Program"), board = Path.Combine(programs, "app1"), clock = Path.Combine(programs, "app2");
+        Directory.CreateDirectory(board);
+        File.WriteAllBytes(Path.Combine(board, StoreServer.Program), StoreServer.Compile(Directory.CreateTempSubdirectory().FullName));
+        File.WriteAllText(Path.Combine(board, ".djcat-app.json"), new JsonObject { ["id"] = 1, ["name"] = "画板", ["version"] = "1.0", ["install_dir"] = "app1", ["manifest_revision"] = 1, ["open_action"] = StoreServer.Launch(), ["presets"] = new JsonArray() }.ToJsonString());
+        File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "BackgroundEffect": "None"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}}""");
+
+        var ui = new Ui(target, shots, "store");
+        ui.Start();
+        ui.Tap("应用下载");
+        ui.Find("更新", ControlType.Button);
+        Thread.Sleep(1500); // 图片
+        ui.Save("installed");
+        Check("装着一个，写着能更新", ui.Exists("已安装的软件（1）") && ui.Exists("检查更新"));
+
+        // 开着旧版点更新：先问，下好才关掉它。
+        System.Diagnostics.Process.Start(Path.Combine(board, StoreServer.Program), "old");
+        Target.Wait("旧版开着", () => Desk.Find("画板 old") != 0);
+        ui.Tap("更新", ControlType.Button);
+        ui.Find("更新 画板");
+        ui.Save("ask");
+        ui.Tap("PrimaryButton", ControlType.Button);
+        ui.Find("取消更新", ControlType.Button);
+        Thread.Sleep(1200);
+        ui.Save("updating");
+        Check("下载时旧版还开着", Desk.Find("画板 old") != 0);
+        ui.Find("安装完成");
+        ui.Save("updated");
+        Check("旧版关了，装的是新版", Desk.Find("画板 old") == 0 && File.ReadAllText(Path.Combine(board, ".djcat-app.json")).Contains("\"2.0\""));
+
+        ui.Tap("固定到主页", ControlType.Button);
+        Target.Wait("固定存盘", () => ui.Saved("HomePage", "PinnedApplicationCards") is JsonArray { Count: 1 });
+        Check("按钮变成取消固定", ui.Exists("取消固定"));
+
+        // 全部应用：推荐按推荐的顺序，全部分页。
+        ui.Tap("全部应用");
+        Thread.Sleep(600);
+        ui.Save("recommended");
+        Check("推荐四个", Cards(ui) == 4, $"{Cards(ui)}");
+        ui.Tap("全部");
+        Thread.Sleep(600);
+        ui.Save("all");
+        Check("全部的第一页六个", Cards(ui) == 6, $"{Cards(ui)}");
+        ui.Scroll(100);
+        ui.Tap("NextPageButton");
+        Thread.Sleep(700);
+        ui.Save("page2");
+        Check("第二页三个", Cards(ui) == 3 && ui.Exists("课堂工具 9"), $"{Cards(ui)}");
+        Check("这台电脑用不了的写着不支持", ui.Exists("不支持"));
+
+        // 搜索框在标题栏里，点它要能输入，不能变成拖窗口。
+        var before = target.Windows().First(w => w.Handle == ui.Window).Rect;
+        var (x, y) = Ui.Center(ui.Find("TextBox", ControlType.Edit));
+        Touch.Tap(x, y);
+        Thread.Sleep(400);
+        Check("点搜索框就能输入", AutomationElement.FocusedElement is { } focused && focused.Current.ControlType == ControlType.Edit, AutomationElement.FocusedElement?.Current.ClassName ?? "没有焦点");
+        ui.Type("TextBox", "计时");
+        Target.Wait("只剩计时器", () => Cards(ui) == 1);
+        ui.Save("search");
+        Check("窗口没被拖动", target.Windows().First(w => w.Handle == ui.Window).Rect.Equals(before));
+
+        // 详情：下载途中取消，再下载。
+        ui.Tap("计时器", ControlType.Button);
+        Thread.Sleep(900);
+        ui.Save("detail");
+        ui.Tap("下载", ControlType.Button);
+        ui.Find("取消下载", ControlType.Button);
+        Thread.Sleep(900);
+        ui.Save("downloading");
+        ui.Tap("取消下载", ControlType.Button);
+        ui.Find("下载", ControlType.Button);
+        Thread.Sleep(500);
+        Check("取消以后什么都没装", !Directory.Exists(clock) && !Directory.EnumerateFiles(Path.Combine(target.Data, "AppStoreCache", "downloads")).Any());
+        ui.Tap("下载", ControlType.Button);
+        ui.Find("安装完成");
+        Check("装好了", File.Exists(Path.Combine(clock, StoreServer.Program)));
+        ui.Tap("打开", ControlType.Button);
+        var window = Target.Wait("打开的窗口", () => Desk.Find("画板"));
+        Check("运行的是装好的那一份", System.Diagnostics.Process.GetProcessesByName("board").Single().MainModule!.FileName.Equals(Path.Combine(clock, StoreServer.Program), StringComparison.OrdinalIgnoreCase));
+        ui.Bring();
+        ui.Tap("打开", ControlType.Button);
+        Target.Wait("再点只叫到前面", () => Desk.Foreground() == window);
+        Check("没有再开一份", System.Diagnostics.Process.GetProcessesByName("board").Length == 1);
+        ui.Bring();
+        ui.Save("opened");
+        ui.Tap("返回应用列表", ControlType.Button);
+        Thread.Sleep(900);
+
+        // 开着卸载：说明会关掉它，然后真的关掉。
+        ui.Tap("已安装");
+        ui.Type("TextBox", "计时");
+        Target.Wait("只剩计时器", () => ui.Exists("已安装的软件（1 / 2）"));
+        ui.Tap("卸载计时器", ControlType.Button);
+        ui.Find("确认卸载");
+        ui.Save("uninstall");
+        ui.Tap("确定", ControlType.Button);
+        ui.Find("已卸载");
+        Check("程序关了，文件夹没了", System.Diagnostics.Process.GetProcessesByName("board").Length == 0 && !Directory.Exists(clock));
+        ui.Tap("清除搜索", ControlType.Button);
+        Target.Wait("搜索清掉", () => ui.Exists("已安装的软件（1）"));
+
+        // 主页上固定的卡片，详情里的预设。
+        ui.Tap("画板", ControlType.Button);
+        Thread.Sleep(900);
+        ui.Save("presets");
+        ui.Tap("固定到主页空白画板", ControlType.Button);
+        ui.Tap("主页");
+        ui.Save("home");
+        ui.Tap("空白画板", ControlType.Button);
+        Target.Wait("预设打开的窗口", () => Desk.Find("画板 blank") != 0);
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("board")) process.Kill();
+
+        var log = target.Log();
+        Check("日志里没有错误", !log.Contains("| ERROR"), log);
+        Check("图片坏了只记日志", log.Contains("broken.png"));
+    }
+
+    /// <summary>列表里现在有几张卡片。</summary>
+    private static int Cards(Ui ui) => AutomationElement.FromHandle(ui.Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "Face")).Cast<AutomationElement>()
+        .Count(e => e.Current.Name is "画板" or "计时器" or "直尺" || e.Current.Name.StartsWith("课堂工具"));
+}

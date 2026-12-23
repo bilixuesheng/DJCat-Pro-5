@@ -35,7 +35,7 @@ public class MarkdownTests
             var (source, kind, value) = ((string)s!["source"]!, (string)s["kind"]!, (string)s["value"]!);
             var address = ImageAddress.Parse(source, "ROOT");
             // Pro 5 的 :/ 是 Qt 资源，Pro 6 没有。
-            Assert.Equal((source, kind == "resource" ? "unsupported" : kind, value), (source, address.Place.ToString().ToLowerInvariant(), address.Value));
+            Assert.Equal((source, kind == "resource" ? "unsupported" : kind, value), (source, address.Place.ToString().ToLowerInvariant(), address.Value.Replace(@"ROOT\", "ROOT/")));
         }
     }
 

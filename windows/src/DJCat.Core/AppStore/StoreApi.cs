@@ -14,11 +14,7 @@ public sealed class StoreApi(HttpClient http, string address)
 
     public async Task<JsonObject> Catalog(CancellationToken cancel)
     {
-        var catalog = new Uri(_root, "app-store/catalog");
-        // 探测时在本机起的假目录服务没有证书。安装包和图片没有这个例外。
-        using var response = catalog is { Scheme: "http", IsLoopback: true }
-            ? await Http.GetAsync(catalog, cancel).ConfigureAwait(false)
-            : await Http.Get(catalog.AbsoluteUri, null, cancel).ConfigureAwait(false);
+        using var response = await Http.Get(new Uri(_root, "app-store/catalog").AbsoluteUri, null, cancel).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw Web.Refused(response.StatusCode);
         try
         {

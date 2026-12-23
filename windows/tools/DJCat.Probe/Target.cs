@@ -15,13 +15,15 @@ internal sealed class Target(string exe) : IDisposable
     public string Data => Path.Combine(Folder, "DJCatPro");
     public string SettingsFile => Path.Combine(Data, "UserConfig.json");
     public Process Process { get; private set; } = null!;
+    /// <summary>电教猫连哪个服务端；平时哪里都连不上，不碰线上的。</summary>
+    public string Server { get; set; } = "http://127.0.0.1:9";
 
     public void Start(params string[] arguments) => Process = Launch(arguments);
 
     public Process Launch(params string[] arguments) => Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments)
     {
         UseShellExecute = false,
-        Environment = { ["DJCATAI_API_BASE_URL"] = "http://127.0.0.1:9" }, // 不碰线上的服务端
+        Environment = { ["DJCATAI_API_BASE_URL"] = Server },
     })!;
 
     /// <summary>这个进程现在看得见的顶层窗口。</summary>
