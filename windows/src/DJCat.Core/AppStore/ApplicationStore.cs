@@ -101,8 +101,9 @@ public sealed partial class ApplicationStore(InstallLocation location, IAppHost 
     /// <summary>
     /// 安装或更新：解到旁边的临时文件夹，旧的改名让开，新的改名进来；中途失败把旧的改回去，断电由下次 <see cref="Recover"/> 收拾。
     /// </summary>
+    /// <param name="progress">安装包解到百分之几。</param>
     /// <exception cref="StoreException">说明直接给人看。</exception>
-    public InstalledApp Install(StoreApp app, string package, CancellationToken cancel)
+    public InstalledApp Install(StoreApp app, string package, CancellationToken cancel, Action<int>? progress = null)
     {
         EnsureNotRelocating();
         if (!location.IsAvailable) throw new StoreException("应用安装位置不可用，请在设置里更改");
@@ -114,7 +115,7 @@ public sealed partial class ApplicationStore(InstallLocation location, IAppHost 
         Directory.CreateDirectory(staging);
         try
         {
-            PackageZip.Extract(package, staging, cancel);
+            PackageZip.Extract(package, staging, progress, cancel);
             cancel.ThrowIfCancellationRequested();
             var manifest = new JsonObject { ["id"] = app.Id, ["version"] = app.Version, ["install_dir"] = name, ["installed_architecture"] = architecture };
             Describe(manifest, app.Source);

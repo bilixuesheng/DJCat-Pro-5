@@ -16,7 +16,7 @@ public sealed class AppCache(StoreSession store, ImageCache images, LogFiles log
     {
         if (Problem is { } problem) return problem;
         try { await store.ClearImages(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Reason(); }
         await Task.Run(logs.Clear);
         return null;
     }

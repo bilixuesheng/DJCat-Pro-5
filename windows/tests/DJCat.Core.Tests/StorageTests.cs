@@ -68,35 +68,53 @@ public sealed class StorageTests : IDisposable
         var target = folder.Other(Local);
         Directory.CreateDirectory(target + ".migrating"); // 上次断电留下的
         File.WriteAllText(Path.Combine(target + ".migrating", "stale"), "");
-        StorageMigration.Run(folder, target);
+        var copied = 0L;
+        Assert.Equal(folder.Root, StorageMigration.Run(folder, target, done => copied = done, default));
         AssertMoved(folder, target);
+        Assert.Equal(FolderCopy.SizeOf(folder.Root), copied);
         Assert.False(File.Exists(Path.Combine(target, "stale")));
         Assert.False(Directory.Exists(target + ".migrating"));
         Assert.True(File.Exists(folder.Settings));
     }
 
     [Fact]
-    public void SwitchingToInstalledMergesAndRenamesTheOldFolder()
+    public void SwitchingToInstalledPutsAsideWhatWasThereAndTheOldFolder()
     {
         var folder = Filled(portable: true);
         var target = folder.Other(Local);
-        Directory.CreateDirectory(target); // 以前当安装版用过
+        Directory.CreateDirectory(Path.Combine(target, "Program", "removed")); // 以前当安装版用过，那时装的应用后来卸掉了
         File.WriteAllText(Path.Combine(target, "UserConfig.json"), "{}");
-        File.WriteAllText(Path.Combine(target, "旧的"), "");
         Directory.CreateDirectory(folder.Root + ".bak");
-        StorageMigration.Run(folder, target);
+        Assert.Equal(folder.Root + ".bak-2", Run(folder, target));
         AssertMoved(folder, target);
-        Assert.True(File.Exists(Path.Combine(target, "旧的")));
+        Assert.False(Directory.Exists(Path.Combine(target, "Program", "removed")));
+        Assert.True(Directory.Exists(Path.Combine(target + ".bak", "Program", "removed")));
         Assert.False(Directory.Exists(folder.Root));
         Assert.True(File.Exists(Path.Combine(folder.Root + ".bak-2", "UserConfig.json")));
     }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void ACanceledSwitchLeavesEverythingAsItWas(bool portable)
+    {
+        var folder = Filled(portable);
+        var target = folder.Other(Local);
+        if (portable) File.WriteAllText(Path.Combine(Directory.CreateDirectory(target).FullName, "旧的"), "");
+        using var cancel = new CancellationTokenSource();
+        Assert.Throws<OperationCanceledException>(() => StorageMigration.Run(folder, target, _ => cancel.Cancel(), cancel.Token));
+        Assert.Equal(folder.Root, DataFolder.Locate(App, Local).Root);
+        Assert.Equal("demo", File.ReadAllText(Path.Combine(folder.Programs, "demo", "demo.exe")));
+        Assert.Equal(portable, File.Exists(Path.Combine(target, "旧的")));
+        Assert.Equal(portable ? ["DJCatPro"] : [], Directory.GetFileSystemEntries(Path.GetDirectoryName(target)!).Select(Path.GetFileName));
+    }
+
+    private static string Run(DataFolder folder, string target) => StorageMigration.Run(folder, target, _ => { }, default);
 
     [Theory, InlineData(false), InlineData(true)]
     public void AFailedSwitchLeavesTheModeAsItWas(bool portable)
     {
         var folder = Filled(portable);
         File.WriteAllText(folder.Settings, "坏了");
-        Assert.ThrowsAny<Exception>(() => StorageMigration.Run(folder, folder.Other(Local)));
+        Assert.ThrowsAny<Exception>(() => Run(folder, folder.Other(Local)));
         Assert.Equal(folder.Root, DataFolder.Locate(App, Local).Root);
         Assert.Equal("坏了", File.ReadAllText(folder.Settings));
         Assert.False(Directory.Exists(folder.Other(Local) + ".migrating"));
@@ -110,7 +128,7 @@ public sealed class StorageTests : IDisposable
         Directory.CreateSymbolicLink(link, Local);
         Save(folder, folder.Root); // 存的是真实位置，运行时经链接找到
         var linked = folder with { Root = Path.Combine(link, "DJCatPro") };
-        StorageMigration.Run(linked, folder.Other(Local));
+        Run(linked, folder.Other(Local));
         AssertMoved(folder, folder.Other(Local));
     }
 

@@ -32,6 +32,7 @@ public partial class App : Application
     private readonly DataFolder _folder;
     private readonly SingleInstance _instance;
     private readonly bool _silent;
+    private readonly string? _movedFrom;
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private SettingsFile _file = null!;
     private TrayIcon _tray = null!;
@@ -41,9 +42,10 @@ public partial class App : Application
     private bool _started;
     private Action? _missed; // 主窗口还没建时要说的一句话，建好了再说
 
-    public App(DataFolder folder, SingleInstance instance, bool silent)
+    /// <param name="movedFrom">刚换了存储模式，原来的数据留在这里。</param>
+    public App(DataFolder folder, SingleInstance instance, bool silent, string? movedFrom)
     {
-        (_folder, _instance, _silent) = (folder, instance, silent);
+        (_folder, _instance, _silent, _movedFrom) = (folder, instance, silent, movedFrom);
         UnhandledException += (_, e) =>
         {
             if (!_started) return; // 还没起来就出错，交给 Program 说明后结束
@@ -86,7 +88,7 @@ public partial class App : Application
         var store = new StoreSession(apps, location, new StoreApi(web, ServerApi.Root), images, Settings.HomePage.PinnedApplicationCards, _folder.AppStoreDownloads, messages);
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
-        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), Quit));
+        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
         Services.Sync.Start();
         TidyStore(apps);
         Services.Runner.Failed += failures =>
@@ -118,7 +120,15 @@ public partial class App : Application
         if (_silent) _memory.StartedSilently();
         var (last, before) = (new ProjectionRecord(Settings.Projection).Last?.Content ?? "", DateTime.UtcNow);
         Task.Run(() => Services.Pasted.Tidy(last, before)); // 出错只记日志
+        if (_movedFrom is not null) TellMoved(_movedFrom);
         if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
+    }
+
+    private void TellMoved(string old)
+    {
+        var open = new Button { Content = "打开所在文件夹" };
+        open.Click += (_, _) => ActionRunner.Open(Path.GetDirectoryName(old)!);
+        _window?.Notify(InfoBarSeverity.Success, $"已切换到{(_folder.IsPortable ? "便携版" : "安装版")}", $"原来的数据还留在「{old}」，确认没问题后可以删掉。", 15, open);
     }
 
     /// <summary>收拾上次没搬完、没装完的应用，把主页卡片缺的图标补回来。</summary>

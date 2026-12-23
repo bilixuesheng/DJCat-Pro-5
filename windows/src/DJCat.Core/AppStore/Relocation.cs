@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 using DJCat.Core.Settings;
+using DJCat.Core.Storage;
 
 namespace DJCat.Core.AppStore;
 
@@ -35,7 +36,6 @@ public sealed record RelocationJournal(string Source, string Target, EquatableLi
 /// </summary>
 public static class Relocation
 {
-    private const int Chunk = 1 << 20;
     private static readonly StringComparison s_paths = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     // ---- 新位置能不能用 ----
@@ -72,8 +72,8 @@ public static class Relocation
         catch (Exception e) when (IsFileError(e)) { return false; }
         finally
         {
-            Remove(probe);
-            Remove(renamed);
+            FolderCopy.Remove(probe);
+            FolderCopy.Remove(renamed);
         }
     }
 
@@ -126,12 +126,10 @@ public static class Relocation
         catch (Exception e) when (IsFileError(e)) { return false; }
         finally
         {
-            Remove(from);
-            Remove(to);
+            FolderCopy.Remove(from);
+            FolderCopy.Remove(to);
         }
     }
-
-    public static long SizeOf(string folder) => new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true }).Sum(f => f.Length);
 
     // ---- 搬 ----
 
@@ -142,7 +140,7 @@ public static class Relocation
     public static void Move(RelocationJournal journal, long total, IAppHost host, Action<long> progress, CancellationToken cancel)
     {
         if (host.CloseUnder(journal.Source) is { Count: > 0 } left)
-            throw new RelocationException($"有程序无法关闭：{Path.GetFileName(left[0].Program)}。{(left[0].IsElevated ? "它以管理员身份运行，" : "")}请手动退出后重试。");
+            throw new RelocationException(left[0].Advice);
         List<(string From, string To)> undo = []; // 失败时：从哪里改回哪里；要删掉的没有“哪里”
         try
         {
@@ -161,7 +159,10 @@ public static class Relocation
             foreach (var name in journal.Folders)
             {
                 undo.Add((Staging(journal, name), ""));
-                Copy(new(Path.Combine(journal.Source, name)), Staging(journal, name), count => progress(done += count), cancel);
+                FolderCopy.Run(new(Path.Combine(journal.Source, name)), Staging(journal, name), count => progress(done += count), cancel, item =>
+                {
+                    if (IsLink(item)) throw new RelocationException($"应用文件夹里有链接，无法迁移：{item.FullName}。");
+                });
             }
             foreach (var name in journal.Folders)
             {
@@ -173,14 +174,14 @@ public static class Relocation
         catch (Exception e) when (IsFileError(e) || e is RelocationException or OperationCanceledException)
         {
             var clean = true;
-            foreach (var (from, to) in Enumerable.Reverse(undo)) clean &= to.Length == 0 ? Remove(from) : TryMove(from, to);
+            foreach (var (from, to) in Enumerable.Reverse(undo)) clean &= to.Length == 0 ? FolderCopy.Remove(from) : TryMove(from, to);
             throw new RelocationException(Describe(e), clean, e);
         }
     }
 
     /// <summary>删掉旧位置里已经搬走的，返回删不掉的。新位置里没有的不删，宁可留着也不能把唯一的一份删掉。</summary>
     public static string[] RemoveOld(RelocationJournal journal) =>
-        [.. journal.Folders.Where(f => Directory.Exists(Path.Combine(journal.Target, f))).Select(f => Path.Combine(journal.Source, f)).Where(old => !Remove(old))];
+        [.. journal.Folders.Where(f => Directory.Exists(Path.Combine(journal.Target, f))).Select(f => Path.Combine(journal.Source, f)).Where(old => !FolderCopy.Remove(old))];
 
     /// <summary>
     /// 把上次搬到一半的收尾到其中一边：设置已经改成新位置的，删掉旧位置剩下的；否则退回旧位置。返回能不能扔掉记录；
@@ -195,45 +196,15 @@ public static class Relocation
         foreach (var name in journal.Folders)
         {
             string old = Path.Combine(journal.Source, name), moved = Path.Combine(journal.Target, name);
-            done &= Remove(Staging(journal, name));
+            done &= FolderCopy.Remove(Staging(journal, name));
             // 开始前查过新位置没有同名文件夹，这时在那里的只可能是搬过去的。
-            if (Directory.Exists(old)) done &= Remove(moved);
+            if (Directory.Exists(old)) done &= FolderCopy.Remove(moved);
             else if (Directory.Exists(moved)) done &= TryMove(moved, old);
         }
         return done;
     }
 
     private static string Staging(RelocationJournal journal, string name) => Path.Combine(journal.Target, $".{name}.relocating-{journal.Token}");
-
-    private static void Copy(DirectoryInfo source, string target, Action<int> copied, CancellationToken cancel)
-    {
-        Directory.CreateDirectory(target);
-        foreach (var item in source.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }))
-        {
-            cancel.ThrowIfCancellationRequested();
-            if (IsLink(item)) throw new RelocationException($"应用文件夹里有链接，无法迁移：{item.FullName}。");
-            var to = Path.Combine(target, item.Name);
-            if (item is DirectoryInfo folder)
-            {
-                Copy(folder, to, copied, cancel);
-                continue;
-            }
-            using (FileStream reader = new(item.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 1), writer = new(to, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1))
-            {
-                var buffer = new byte[Chunk];
-                while (reader.Read(buffer) is > 0 and var count)
-                {
-                    cancel.ThrowIfCancellationRequested();
-                    writer.Write(buffer, 0, count);
-                    copied(count);
-                }
-            }
-            File.SetLastWriteTimeUtc(to, item.LastWriteTimeUtc);
-            File.SetAttributes(to, item.Attributes);
-        }
-        Directory.SetLastWriteTimeUtc(target, source.LastWriteTimeUtc);
-        new DirectoryInfo(target).Attributes = source.Attributes;
-    }
 
     private static bool IsLink(FileSystemInfo item) => item.Attributes.HasFlag(FileAttributes.ReparsePoint) && item.LinkTarget is not null;
 
@@ -249,20 +220,6 @@ public static class Relocation
             Log.Warn($"没能把 {from} 移回 {to}", e);
             return false;
         }
-    }
-
-    /// <summary>删掉整个文件夹，返回它是不是已经不在了。Windows 不让删只读的文件，先去掉只读。</summary>
-    private static bool Remove(string folder)
-    {
-        if (!Directory.Exists(folder)) return true;
-        try
-        {
-            foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
-                if (item.Attributes.HasFlag(FileAttributes.ReadOnly)) item.Attributes &= ~FileAttributes.ReadOnly;
-            Directory.Delete(folder, true);
-        }
-        catch (Exception e) when (IsFileError(e)) { Log.Warn($"没能删掉 {folder}", e); }
-        return !Directory.Exists(folder);
     }
 
     private static string Describe(Exception e) => e switch

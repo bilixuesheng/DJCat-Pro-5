@@ -69,6 +69,7 @@ internal static class DataProbe
             target.Process.Refresh();
             memory.Add(target.Process.PrivateMemorySize64 >> 20);
             Console.WriteLine($"第 {i + 1} 次藏起来：工作集 {target.Process.WorkingSet64 >> 20} MB，专用 {memory[^1]} MB");
+            if (i == 8 && target.Log().Contains("没放掉")) Heap.Explain(target.Process, "DJCat.App.Shell.MainWindow", "DJCat.App.Home.HomePage", "DJCat.App.Credits.CreditsPage");
             ui.Reopen();
             ui.Tap("设置");
             ui.Tap("应用", ControlType.Button);
@@ -77,16 +78,31 @@ internal static class DataProbe
         Check("反复开关不涨内存", memory[^1] < memory[3] + 6, string.Join(" ", memory));
         Check("关掉的窗口和页面都放掉了", !target.Log().Contains("没放掉"), string.Join("\n", target.Log().Split('\n').Where(line => line.Contains("没放掉"))));
 
+        Directory.CreateDirectory(user); // 以前当安装版用过
+        File.WriteAllText(Path.Combine(user, "旧的"), "");
         Switch("切换到安装版");
         Check("数据搬进用户目录", File.Exists(Path.Combine(user, "UserConfig.json")) && File.Exists(Path.Combine(user, "粘贴图片", "a.png")) && !Directory.Exists(target.Data) && Directory.Exists(target.Data + ".bak"));
+        Check("以前的数据让到旁边，不混在一起", !File.Exists(Path.Combine(user, "旧的")) && File.Exists(Path.Combine(user + ".bak", "旧的")));
         Check("设置里的路径跟着换", (string?)System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(user, "UserConfig.json")))!["Banner"]!["BannerImagePath"] == Path.Combine(user, "粘贴图片", "a.png"));
-        ui.Start();
         ui.Tap("设置");
         ui.Tap("应用", ControlType.Button);
         ui.Save("installed");
+
+        // 数据多到要抄一会儿：出系统的进度窗口，能取消，取消了还是原来那样。
+        var large = Path.Combine(user, "大文件");
+        using (var file = File.Create(large)) file.SetLength(6L << 30);
+        Ask("切换到便携版");
+        var progress = Target.Wait("进度窗口", () => target.Windows().FirstOrDefault(w => w.Title == "电教猫 Pro 6" && w.Handle != ui.Window).Handle, 30);
+        ui.Save("switching");
+        ((InvokePattern)Target.Find(progress, "取消", ControlType.Button).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        ui.Follow();
+        Check("取消了就还在用户目录", !Directory.Exists(target.Data) && !Directory.Exists(target.Data + ".migrating") && File.Exists(large));
+        File.Delete(large);
+
+        ui.Tap("设置");
+        ui.Tap("应用", ControlType.Button);
         Switch("切换到便携版");
         Check("数据搬回程序旁边", File.Exists(target.SettingsFile));
-        ui.Start();
         Check("再打开还是好的", ui.Exists("主页"));
         var log = target.Log();
         Check("日志里没有错误", !log.Contains("| ERROR"), log);
@@ -97,12 +113,20 @@ internal static class DataProbe
             Thread.Sleep(500);
         }
 
-        void Switch(string button)
+        void Ask(string button)
         {
             ui.Tap(button, ControlType.Button);
-            Thread.Sleep(600);
-            ui.Tap("确定", ControlType.Button);
-            if (!target.Process.WaitForExit(20_000)) throw new ProbeFailed($"{button}以后没有退出");
+            ui.Find("切换", ControlType.Button);
+            ui.Save("switch-ask");
+            ui.Tap("切换", ControlType.Button);
+        }
+
+        void Switch(string button)
+        {
+            Ask(button);
+            ui.Follow();
+            ui.Find($"已{button}");
+            ui.Save("switched");
         }
 
         int Trims() => target.Log().Split("交还内存").Length - 1;

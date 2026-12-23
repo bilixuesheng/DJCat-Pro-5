@@ -26,6 +26,14 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(1200);
     }
 
+    /// <summary>等程序自己退出又打开。</summary>
+    public void Follow()
+    {
+        target.Follow();
+        Window = Target.Wait("主窗口", target.MainWindow, 30);
+        Thread.Sleep(1200);
+    }
+
     public void Save(string name)
     {
         Thread.Sleep(500);

@@ -24,7 +24,7 @@ public sealed class RelocationSession(InstallLocation location, AppStoreSettings
 
     /// <summary>试两边是不是同一个盘。</summary>
     internal Func<string, string, bool> IsSameVolume { get; init; } = Relocation.IsSameVolume;
-    internal Func<string, long> FreeSpace { get; init; } = folder => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace;
+    internal Func<string, long> FreeSpace { get; init; } = FolderCopy.FreeSpace;
 
     /// <summary>搬到哪里了；最后一次通知以后不再变。</summary>
     public event Action<RelocationNotice>? Noticed;
@@ -100,7 +100,7 @@ public sealed class RelocationSession(InstallLocation location, AppStoreSettings
             string[] conflicts = [.. apps.Select(a => a.InstallFolder).Where(f => Path.Exists(Path.Combine(target, f)))];
             // 跨盘才占额外的空间，确认之前就量好，免得关掉程序、复制到一半才发现装不下。
             var isCopied = apps.Length > 0 && conflicts.Length == 0 && !IsSameVolume(source, target);
-            var total = isCopied ? Math.Max(1, apps.Sum(a => Relocation.SizeOf(a.Folder))) : 0;
+            var total = isCopied ? Math.Max(1, apps.Sum(a => FolderCopy.SizeOf(a.Folder))) : 0;
             return (apps, conflicts, total, isCopied ? FreeSpace(target) : 0, apps.Where(a => host.IsRunningUnder(a.Folder)).Select(a => a.Name).ToArray());
         });
         if (conflicts.Length > 0)
@@ -116,9 +116,12 @@ public sealed class RelocationSession(InstallLocation location, AppStoreSettings
         var plan = new Plan([.. apps.Select(a => a.InstallFolder)], total);
         if (apps.Length == 0) return plan;
         var text = $"即将把 {apps.Length} 个应用{(total > 0 ? $"（共 {AppCache.Describe(total)}）" : "")}迁移到「{target}」。";
-        if (running.Length > 0) text += "\n\n以下应用正在运行，开始后会被强制关闭，未保存的内容会丢失：\n" + string.Join("\n", running.Select(name => $"· {name}"));
-        return await messages.Ask("迁移已安装的应用", text, "开始迁移") && !IsStoreBusy() ? plan : null;
+        return await messages.Ask("迁移已安装的应用", text + Closing(running), "开始迁移") && !IsStoreBusy() ? plan : null;
     }
+
+    /// <summary>确认框里接着说的：哪些应用开着，开始后会被关掉。没有就是空的。</summary>
+    internal static string Closing(string[] running) =>
+        running.Length == 0 ? "" : "\n\n以下应用正在运行，开始后会被强制关闭，未保存的内容会丢失：\n" + string.Join("\n", running.Select(name => $"· {name}"));
 
     private async Task Move(string source, string target, bool isReset, Plan plan)
     {

@@ -57,10 +57,12 @@ internal static class SoftwareCards
 
     private static SettingItem StorageMode(Housekeeping keeper)
     {
-        var (now, other) = keeper.Folder.IsPortable ? ("便携版", "安装版") : ("安装版", "便携版");
-        return Items.Button("SYNC", "配置存储模式", $"安装版将配置和应用数据保存在用户目录；便携版保存在程序旁，适用于系统盘有还原的情况。当前：{now}（{keeper.Folder.Root}）", $"切换到{other}", async button =>
+        var (now, other) = keeper.Storage.Modes;
+        return Items.Button("SYNC", "配置存储模式", $"安装版将配置和应用数据保存在用户目录；便携版保存在程序旁，适用于系统盘有还原的情况。当前：{now}（{keeper.Storage.Folder.Root}）", $"切换到{other}", async button =>
         {
-            if (await Dialogs.Ask(button, "切换配置存储模式", $"确定切换到{other}吗？\n\n数据会复制到新位置，程序随后退出；重新打开后生效。", "确定")) keeper.SwitchStorage();
+            (button.IsEnabled, button.Content) = (false, "正在检查…"); // 应用装得多时，量大小要好几秒
+            await keeper.SwitchStorage();
+            (button.IsEnabled, button.Content) = (true, $"切换到{other}");
         });
     }
 
@@ -83,6 +85,7 @@ internal static class SoftwareCards
             if (problem is null)
             {
                 if (!await Dialogs.Ask(clear, "清除缓存", "将删除应用图片、临时安装包和运行日志，日志删除后无法找回。\n\n设置和已安装的应用不受影响。", "清除")) return;
+                (size.Text, clear.IsEnabled) = ("正在清理…", false);
                 problem = await cache.Clear();
                 Measure();
             }

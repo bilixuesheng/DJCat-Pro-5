@@ -73,7 +73,7 @@ internal sealed partial class PagedDialog : ContentDialog
         catch (Exception error)
         {
             Log.Error($"对话框“{Title}”出错", error);
-            (_problem.Message, _problem.IsOpen) = (error.Message, true);
+            (_problem.Message, _problem.IsOpen) = (error.Reason(), true);
         }
         deferral.Complete();
     }

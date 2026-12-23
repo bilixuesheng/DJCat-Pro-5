@@ -135,6 +135,15 @@ public sealed class StoreTests : IDisposable
     // ---- 安装和更新 ----
 
     [Fact]
+    public void UnpackingReportsHowFarItGot()
+    {
+        List<int> percents = [];
+        PackageZip.Extract(_folder.Zip(content: Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3_000_000))), _folder.File("unpacked"), percents.Add, default);
+        Assert.Equal(percents.Order(), percents);
+        Assert.True(percents.Count > 3 && percents[0] < 50 && percents[^1] == 100);
+    }
+
+    [Fact]
     public void InstallingDropsTheTopFolderAndUpdatingReplacesEverything()
     {
         var installed = Install();

@@ -8,7 +8,7 @@ namespace DJCat.Core.AppStore;
 public enum AppWork { None, Downloading, Installing, Launching, Uninstalling }
 
 /// <summary>一个应用的主按钮，卡片和详情页用同一份。</summary>
-/// <param name="Percent">下载到百分之几；刚开始或不知道总大小时是 0。</param>
+/// <param name="Percent">下载或安装到百分之几；说不出来时是 0 或 100。</param>
 public sealed record MainButton(string Text, bool IsEnabled, AppWork Work = AppWork.None, int Percent = 0);
 
 /// <summary>
@@ -112,7 +112,7 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
             return job.Work switch
             {
                 AppWork.Downloading => new("下载中", true, job.Work, job.Percent),
-                AppWork.Installing => new("安装中", true, job.Work),
+                AppWork.Installing => new("安装中", true, job.Work, job.Percent),
                 AppWork.Launching => new("打开中", false, job.Work),
                 _ => new("卸载中", false, job.Work),
             };
@@ -161,11 +161,10 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         var job = Begin(app.Id, AppWork.Downloading);
         var package = Path.Combine(downloads, $"{app.Id}-{store.Architecture}.zip");
         // Progress<T> 把通知送回界面线程。
-        IProgress<DownloadProgress> progress = new Progress<DownloadProgress>(p =>
+        IProgress<(AppWork Work, int Percent)> progress = new Progress<(AppWork Work, int Percent)>(p =>
         {
-            var percent = p.Total > 0 ? (int)(p.Received * 100 / p.Total) : 0;
-            if (job.Work != AppWork.Downloading || job.Percent == percent) return;
-            job.Percent = percent;
+            if (job.Work != p.Work || job.Percent == p.Percent) return;
+            job.Percent = p.Percent;
             WorkChanged?.Invoke(app.Id);
         });
         IProgress<string> retries = new Progress<string>(reason => messages.Show(NoticeLevel.Warning, $"{app.Name} 下载重试", reason, 2));
@@ -174,13 +173,19 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         try
         {
             var download = new Download(api.Http, api.Package(app.Id, store.Architecture), package, PackageZip.Check, PackageZip.LargestPackage, app.Sha256);
-            download.Progress += progress.Report;
+            download.Progress += p => progress.Report((AppWork.Downloading, p.Total > 0 ? (int)(p.Received * 100 / p.Total) : 0));
             download.Retrying += (_, _, reason) => retries.Report(reason);
             await download.Run(job.Cancel.Token);
             job.Cancel.Token.ThrowIfCancellationRequested();
-            job.Work = AppWork.Installing;
+            (job.Work, job.Percent) = (AppWork.Installing, 0);
             WorkChanged?.Invoke(app.Id);
-            installed = await Task.Run(() => store.Install(app, package, _stop.Token));
+            var shown = 0;
+            installed = await Task.Run(() => store.Install(app, package, _stop.Token, percent =>
+            {
+                if (percent == shown) return;
+                shown = percent;
+                progress.Report((AppWork.Installing, percent));
+            }));
         }
         catch (OperationCanceledException) { }
         catch (Exception e)

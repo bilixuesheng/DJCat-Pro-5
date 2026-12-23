@@ -32,6 +32,14 @@ internal sealed class Target(string exe) : IDisposable
         Environment = { ["DJCATAI_API_BASE_URL"] = Server },
     })!;
 
+    /// <summary>它退出以后自己又打开了一个，以后看那一个。</summary>
+    public void Follow()
+    {
+        var old = Process;
+        if (!old.WaitForExit(20_000)) throw new ProbeFailed("没有退出");
+        Process = Wait("自己重新打开", () => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).FirstOrDefault(p => p.Id != old.Id), 30);
+    }
+
     /// <summary>这个进程现在看得见的顶层窗口。</summary>
     public unsafe IReadOnlyList<(nint Handle, string Title, RECT Rect)> Windows()
     {

@@ -25,26 +25,27 @@ public static class PackageZip
     }
 
     /// <summary>解到 <paramref name="folder"/>；只有一个顶层文件夹时去掉这一层。</summary>
+    /// <param name="progress">解到百分之几。</param>
     /// <exception cref="StoreException">不安全，或者内容对不上校验值。</exception>
-    public static void Extract(string path, string folder, CancellationToken cancel)
+    public static void Extract(string path, string folder, Action<int>? progress, CancellationToken cancel)
     {
         using var archive = Open(path);
         var entries = Entries(archive);
         var files = entries.Where(e => !IsFolder(e.Entry)).ToArray();
         var skip = files.Length > 0 && files.All(f => f.Parts.Length > 1 && f.Parts[0] == files[0].Parts[0]) ? 1 : 0;
-        var buffer = new byte[1 << 20];
+        var (buffer, done, total) = (new byte[1 << 20], 0L, Math.Max(1, files.Sum(f => f.Entry.Length)));
         foreach (var (entry, parts) in entries)
         {
             cancel.ThrowIfCancellationRequested();
             if (parts.Length == skip) continue;
             var target = Path.Combine([folder, .. parts[skip..]]);
             Directory.CreateDirectory(IsFolder(entry) ? target : Path.GetDirectoryName(target)!);
-            if (!IsFolder(entry)) Write(entry, target, buffer, cancel);
+            if (!IsFolder(entry)) Write(entry, target, buffer, count => progress?.Invoke((int)((done += count) * 100 / total)), cancel);
         }
     }
 
     /// <summary>.NET 解压时不核对 CRC，坏掉的安装包要自己拦下。</summary>
-    private static void Write(ZipArchiveEntry entry, string target, byte[] buffer, CancellationToken cancel)
+    private static void Write(ZipArchiveEntry entry, string target, byte[] buffer, Action<int> wrote, CancellationToken cancel)
     {
         var (crc, written) = (uint.MaxValue, 0L);
         try
@@ -57,6 +58,7 @@ public static class PackageZip
                 if ((written += count) > entry.Length) break;
                 foreach (var b in buffer.AsSpan(0, count)) crc = CrcTable[(byte)(crc ^ b)] ^ (crc >> 8);
                 file.Write(buffer, 0, count);
+                wrote(count);
             }
         }
         catch (InvalidDataException e) { throw Broken(e); }

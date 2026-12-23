@@ -91,7 +91,7 @@ public sealed class TimeSync(TimeSettings settings, Clock clock, TimeProvider sy
             catch (Exception e)
             {
                 Log.Error("网络校时出错", e);
-                error = $"同步出错：{e.Message}";
+                error = $"同步出错：{e.Reason()}";
             }
             if (!IsOn) break; // 问的时候关掉了，状态已经清空
             if (answer is null)

@@ -337,4 +337,47 @@ public sealed class RelocationTests : IDisposable, IMessages
         await Session().Recover();
         AssertStillAtHome();
     }
+
+    // ---- 切换存储模式之前的检查 ----
+
+    private StorageSwitch Switch() => new(_data, Path.Combine(_temporary.File("app"), "DJCatPro"), _session, _location, _host, this) { FreeSpace = _ => _free };
+
+    [Fact]
+    public async Task SwitchingStorageSaysHowMuchAndWhatGetsClosed()
+    {
+        Directory.CreateDirectory(_data.App);
+        _host.Running.Add(Path.Combine(_data.Programs, "beta"));
+        var storage = Switch();
+        Assert.True(await storage.Prepare());
+        Assert.True(storage.Size > 0);
+        var question = Assert.Single(_questions);
+        Assert.StartsWith("切换到便携版：全部数据（", question);
+        Assert.EndsWith("未保存的内容会丢失：\n· Demo", question);
+        Assert.Equal(["close data"], _host.Calls);
+    }
+
+    [Fact]
+    public async Task SwitchingStorageStopsWhenItCannotWork()
+    {
+        File.WriteAllText(_data.App, ""); // 一个文件里面写不进东西
+        Assert.False(await Switch().Prepare());
+        Assert.Contains("没有写入", Assert.Single(_notices));
+        File.Delete(_data.App);
+        Directory.CreateDirectory(_data.App);
+        _free = 1;
+        Assert.False(await Switch().Prepare());
+        Assert.Contains("磁盘空间不足", _notices[^1]);
+        Assert.Empty(_questions);
+        _free = long.MaxValue;
+        _answer = _ => false;
+        Assert.False(await Switch().Prepare());
+        Assert.Empty(_host.Calls);
+        _answer = _ => true;
+        _host.Survivors = [new("C:/a/app.exe", true)];
+        Assert.False(await Switch().Prepare());
+        Assert.Contains("有程序无法关闭：app.exe。它以管理员身份运行，请手动退出后重试。", _notices[^1]);
+        _location.State = LocationState.Checking;
+        Assert.False(await Switch().Prepare());
+        Assert.StartsWith("Warning 暂时不能切换", _notices[^1]);
+    }
 }

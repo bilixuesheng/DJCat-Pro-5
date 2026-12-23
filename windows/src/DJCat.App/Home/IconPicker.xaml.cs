@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using DJCat.App.Shell;
+using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 using DJCat.Platform;
 using Microsoft.UI.Xaml;
@@ -88,7 +89,7 @@ public sealed partial class IconPicker : UserControl
         {
             Core.Diagnostics.Log.Warn("读不了选的图标", error);
             Choices.ItemsSource = null;
-            PreviewName.Text = error.Message;
+            PreviewName.Text = error.Reason();
         }
         finally
         {

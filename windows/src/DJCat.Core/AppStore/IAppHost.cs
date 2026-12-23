@@ -31,4 +31,7 @@ public interface IRunningApp
 
 /// <summary>关不掉的进程。</summary>
 /// <param name="IsElevated">以管理员身份运行，电教猫没有权限关。</param>
-public sealed record Survivor(string Program, bool IsElevated);
+public sealed record Survivor(string Program, bool IsElevated)
+{
+    public string Advice => $"有程序无法关闭：{Path.GetFileName(Program)}。{(IsElevated ? "它以管理员身份运行，" : "")}请手动退出后重试。";
+}

@@ -38,16 +38,18 @@ public sealed partial class SettingsPage : Page, IReleasable
     private ScrollViewer Show(NavigationTransitionInfo? transition = null)
     {
         var view = Build(_current);
-        if (_offsets.TryGetValue(_current, out var offset))
-            view.Loaded += (_, _) =>
-            {
-                view.UpdateLayout(); // 排过一遍才知道有多长，才滚得过去
-                view.ChangeView(null, offset, null, disableAnimation: true);
-            };
+        if (_offsets.TryGetValue(_current, out var offset)) view.Loaded += Restore;
         Crumbs.ItemsSource = _current.Route.Select(s => s.Title).ToList();
         Stage.Show(view, transition);
         NotifyShown();
         return view;
+
+        void Restore(object sender, RoutedEventArgs e)
+        {
+            view.Loaded -= Restore; // 从别的页面切回来也会再来一次，那时位置还在
+            view.UpdateLayout(); // 排过一遍才知道有多长，才滚得过去
+            view.ChangeView(null, offset, null, disableAnimation: true);
+        }
     }
 
     internal void NotifyShown() => _bindings.NotifyShown();

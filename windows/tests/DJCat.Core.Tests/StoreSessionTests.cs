@@ -100,12 +100,19 @@ public sealed class StoreSessionTests : IDisposable, IMessages
     [Fact]
     public async Task DownloadingInstallsAndTheButtonFollows()
     {
-        var works = new List<AppWork>();
+        List<AppWork> works = [];
+        List<int> unpacked = [];
         await _session.Load();
         Assert.Equal(new("下载", true), _session.ButtonFor(App, true));
-        _session.WorkChanged += id => works.Add(_session.ButtonFor(App, true).Work);
+        _session.WorkChanged += _ =>
+        {
+            var button = _session.ButtonFor(App, true);
+            works.Add(button.Work);
+            if (button.Work == AppWork.Installing) unpacked.Add(button.Percent);
+        };
         await _session.Act(App, true);
         Assert.Equal([AppWork.Downloading, AppWork.Installing, AppWork.None], works.Distinct());
+        Assert.Equal(0, unpacked[0]); // 下载到头的 100 不带进安装里
         Assert.Equal(new("打开", true), _session.ButtonFor(App, true));
         Assert.Equal(["Success 安装完成"], _notices);
         Assert.Empty(Directory.GetFiles(_data.AppStoreDownloads));
