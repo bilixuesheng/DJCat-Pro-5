@@ -335,14 +335,20 @@ public abstract partial class DisplayWindow : Window
 
     private void ConfirmClose(FrameworkElement button)
     {
-        if (!_display.ConfirmBeforeClose.Value)
-        {
-            Dismiss();
-            return;
-        }
+        if (_display.ConfirmBeforeClose.Value) Confirm(button, "确认关闭？", CloseWarning, "关闭", Dismiss);
+        else Dismiss();
+    }
+
+    /// <summary>在按钮旁边再问一句，点了 <paramref name="yes"/> 才做；点别处等于取消。</summary>
+    protected void Confirm(FrameworkElement button, string title, string text, string yes, Action act)
+    {
         if (_confirm is { IsOpen: true }) return;
-        var yes = new Button { Content = "关闭", Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 96 };
-        yes.Click += (_, _) => Dismiss();
+        var ok = new Button { Content = yes, Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 96 };
+        ok.Click += (_, _) =>
+        {
+            _confirm!.Hide();
+            act();
+        };
         _confirm = new Flyout
         {
             // 弹在窗口外面也要能看见：窗口按卡片裁过。
@@ -352,9 +358,9 @@ public abstract partial class DisplayWindow : Window
                 Spacing = 12, MaxWidth = 320,
                 Children =
                 {
-                    new TextBlock { Text = "确认关闭？", Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
-                    new TextBlock { Text = CloseWarning, TextWrapping = TextWrapping.Wrap },
-                    yes,
+                    new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
+                    new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                    ok,
                 },
             },
         };
@@ -363,7 +369,6 @@ public abstract partial class DisplayWindow : Window
 
     private void Dismiss()
     {
-        _confirm?.Hide();
         Dismissed?.Invoke();
         Close();
     }

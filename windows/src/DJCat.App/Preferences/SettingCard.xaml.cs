@@ -33,6 +33,7 @@ public sealed partial class SettingCard : UserControl
     internal static FrameworkElement For(SettingItem item, Bindings bindings)
     {
         var card = new SettingCard(item.Icon, item.Title, item.Description, item.Control(bindings));
+        item.Describe?.Invoke(bindings, text => card.DescriptionText.Text = text);
         if (item.Details is null) return card;
         card.Margin = new(-16, 0, 0, 0); // 展开卡片的表头自带 16 的左边距，抵掉才和别的卡片对齐
         var expander = new Expander { Header = card, Content = item.Details(bindings), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };

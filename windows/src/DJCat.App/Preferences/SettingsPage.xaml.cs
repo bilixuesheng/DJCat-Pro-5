@@ -33,7 +33,10 @@ public sealed partial class SettingsPage : UserControl, IDisposable
         _current = section;
         Crumbs.ItemsSource = section.Route.Select(s => s.Title).ToList();
         if (from != view) Motion.Slide(from, view, travel);
+        NotifyShown();
     }
+
+    internal void NotifyShown() => _bindings.NotifyShown();
 
     private void OnCrumb(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args) => Open(_current.Route.ElementAt(args.Index));
 

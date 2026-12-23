@@ -23,7 +23,7 @@ public sealed partial class DisplayFace : UserControl
         InitializeComponent();
         _windowed = windowed;
         Body.Content = body;
-        if (alwaysBlack) Base.Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
+        if (alwaysBlack) (RequestedTheme, Base.Background) = (ElementTheme.Dark, new SolidColorBrush(Microsoft.UI.Colors.Black)); // 黑底上的按钮也用深色的样子
         Backdrop.Background = Chosen(settings);
         Edge.Visibility = windowed ? Visibility.Visible : Visibility.Collapsed;
         Edge.CornerRadius = Base.CornerRadius = Backdrop.CornerRadius = new(windowed ? CardLayout.CornerRadius : 0);

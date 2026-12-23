@@ -71,3 +71,6 @@ GetDC
 ReleaseDC
 GetObject
 BITMAP
+
+// 提示音
+PlaySound

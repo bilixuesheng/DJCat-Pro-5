@@ -1,0 +1,173 @@
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows.Automation;
+using static DJCat.Probe.ShellProbe;
+
+namespace DJCat.Probe;
+
+/// <summary>设置 › 时间、全屏时钟和考试倒计时。</summary>
+internal static partial class TimersProbe
+{
+    [GeneratedRegex(@"^\d\d:\d\d:\d\d$")]
+    private static partial Regex Clockwise();
+
+    public static void Run(Target target, string shots)
+    {
+        Directory.CreateDirectory(target.Data);
+        File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}}""");
+        var ui = new Ui(target, shots, "timers");
+        ui.Start();
+        Settings(ui);
+
+        ui.Tap("主页");
+        ui.Tap("全屏时钟", ControlType.Button);
+        var window = Open("全屏时钟");
+        ui.Save("clock-full");
+        var (full, before) = (Rect(window), Text(window));
+        Check("时钟走着", Math.Abs((Moment(before) - DateTime.Now.TimeOfDay).TotalSeconds) < 5, $"{before}，系统时间 {DateTime.Now:HH:mm:ss}");
+        Thread.Sleep(3000);
+        Check("走秒时时间不挪位置", Rect(window) == full && Text(window) != before, $"{before} {full} → {Text(window)} {Rect(window)}");
+        Check("时间在屏幕正中", Math.Abs(full.Left + full.Width / 2 - Screen.Width / 2.0) < 2 && full.Height > 150, $"{full}");
+        Press("窗口化");
+        ui.Save("clock-windowed");
+        Check("窗口化是一小条", Rect(window) is { Height: < 130, Width: < 570 }, $"{Rect(window)}");
+        Press("最小化");
+        ui.Save("clock-button");
+        var work = System.Windows.SystemParameters.WorkArea;
+        Input.Click((int)work.Right - 120, (int)work.Bottom - 120);
+        Thread.Sleep(900);
+        Press("关闭");
+        ui.Save("clock-close");
+        Confirm(target, "关闭");
+        Target.Wait("时钟关掉", () => target.Windows().All(w => w.Title != "全屏时钟"));
+        Target.Wait("回到主窗口", target.MainWindow);
+
+        ui.Tap("考试倒计时", ControlType.Button);
+        Thread.Sleep(500);
+        ui.Save("editor");
+        ui.Pick("时", "0 时");
+        ui.Tap("开始倒计时");
+        ui.Find("倒计时时长不能为 0，请先设置时长。");
+        ui.Save("editor-zero");
+        ui.Tap("确定");
+        ui.Type("倒计时标题", "数学考试还剩");
+        ui.Type("结束时标题", "请停止答题");
+        ui.Pick("秒", "40 秒");
+        ui.Save("editor-filled");
+        ui.Tap("开始倒计时");
+        window = Open("考试倒计时");
+        ui.Save("countdown-full");
+        Check("和时钟在同一处", Rect(window) is var at && Math.Abs(at.Top - full.Top) < 2 && Math.Abs(at.Left - full.Left) < 2, $"时钟 {full}，倒计时 {at}");
+        Check("标题是填的那个", Has(window, "数学考试还剩"));
+        Touch.Tap(Screen.Width / 2, 200);
+        ui.Save("countdown-controls");
+        Click(window, "暂停或继续");
+        Thread.Sleep(300);
+        var paused = Text(window);
+        ui.Save("countdown-paused");
+        Thread.Sleep(2500);
+        Check("暂停就不走", Text(window) == paused, $"{paused} → {Text(window)}");
+        Click(window, "倒回10秒");
+        Thread.Sleep(300);
+        Check("倒回加十秒", Moment(Text(window)) - Moment(paused) == TimeSpan.FromSeconds(10), $"{paused} → {Text(window)}");
+        Click(window, "暂停或继续");
+        Thread.Sleep(1500);
+        Check("继续走", Moment(Text(window)) < Moment(paused) + TimeSpan.FromSeconds(10));
+        Click(window, "快进30秒");
+        Click(window, "快进30秒");
+        Thread.Sleep(500);
+        ui.Save("countdown-end");
+        Check("到时间换标题", Text(window) == "00:00:00" && Has(window, "请停止答题"), Text(window));
+        Press("重置");
+        ui.Save("countdown-reset");
+        Confirm(target, "重置");
+        Thread.Sleep(500);
+        Check("重置后从头走", Moment(Text(window)).TotalSeconds is > 35 and <= 40 && Has(window, "数学考试还剩"), Text(window));
+        Press("窗口化");
+        ui.Save("countdown-windowed");
+        Press("全屏");
+        Press("关闭");
+        Confirm(target, "关闭");
+        Target.Wait("倒计时关掉", () => target.Windows().All(w => w.Title != "考试倒计时"));
+        Target.Wait("回到主窗口", target.MainWindow);
+        ui.Tap("考试倒计时", ControlType.Button);
+        Thread.Sleep(500);
+        Check("填的内容还在", ((ValuePattern)ui.Find("倒计时标题", ControlType.Edit).GetCurrentPattern(ValuePattern.Pattern)).Current.Value == "数学考试还剩");
+        var log = target.Log();
+        Check("日志里没有错误", !log.Contains("| ERROR"), log);
+        Console.WriteLine(string.Join("\n", log.Split('\n').Where(l => l.Contains("网络校时"))));
+
+        nint Open(string title)
+        {
+            var found = Target.Wait(title, () => target.Windows().FirstOrDefault(w => w.Title == title).Handle);
+            Thread.Sleep(1200);
+            Check($"{title}开着时主窗口让开", target.MainWindow() == 0);
+            return found;
+        }
+
+        void Press(string name)
+        {
+            Click(window, name);
+            Thread.Sleep(900);
+        }
+    }
+
+    private static void Settings(Ui ui)
+    {
+        ui.Tap("设置");
+        ui.Tap("时间", ControlType.Button);
+        Thread.Sleep(3000); // 等第一次校时有结果
+        ui.Save("settings");
+        Check("只开着校时：两种时间", Times(ui.Window).Count == 2, string.Join(" ", Times(ui.Window)));
+        var first = Times(ui.Window);
+        Thread.Sleep(2100);
+        Check("当前时间在走", Times(ui.Window)[0] != first[0], string.Join(" ", Times(ui.Window)));
+        Flip("时间偏移");
+        Target.Wait("时间偏移存盘", () => (bool?)ui.Saved("Time", "OffsetEnabled") is true);
+        // 数字框里的输入框叫“偏移 最小值… 最大值…”。
+        var box = Target.Wait("偏移的输入框", () => AutomationElement.FromHandle(ui.Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)).Cast<AutomationElement>().FirstOrDefault(e => e.Current.Name.StartsWith("偏移")));
+        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue("-90.5");
+        box.SetFocus();
+        ui.Find("每天自动偏移", ControlType.Button).SetFocus(); // 离开输入框才存
+        Target.Wait("偏移存盘", () => (double?)ui.Saved("Time", "Offset") is -90.5);
+        Check("今天就是起点", (string?)ui.Saved("Time", "OffsetDate") == DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), $"{ui.Saved("Time", "OffsetDate")}");
+        Flip("每天自动偏移");
+        Flip("定时关机", ControlType.CheckBox);
+        Target.Wait("不偏移存盘", () => ui.Saved("Time", "OffsetExemptions")?.ToJsonString() == "[\"shutdown\"]");
+        Thread.Sleep(300);
+        ui.Save("settings-offset");
+        var times = Times(ui.Window).Select(Moment).ToList();
+        Check("铃声时间晚 90.5 秒", times.Count == 3 && (times[1] - times[2]).TotalSeconds is 90 or 91, string.Join(" ", times));
+        Flip("时间偏移"); // 后面的时钟看校准时间
+
+        void Flip(string name, ControlType? type = null) => ((TogglePattern)ui.Find(name, type ?? ControlType.Button).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+    }
+
+    private static IEnumerable<AutomationElement> Clocks(nint window) => AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Where(e => Clockwise().IsMatch(e.Current.Name));
+
+    private static List<string> Times(nint window) => [.. Clocks(window).Select(e => e.Current.Name)];
+
+    private static string Text(nint window) => Times(window).FirstOrDefault("");
+
+    private static System.Windows.Rect Rect(nint window) => Clocks(window).First().Current.BoundingRectangle;
+
+    private static TimeSpan Moment(string text) => TimeSpan.ParseExact(text, "c", CultureInfo.InvariantCulture);
+
+    private static bool Has(nint window, string text) => AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, text)) is not null;
+
+    private static void Click(nint window, string name)
+    {
+        var (x, y) = Ui.Center(Target.Find(window, name, ControlType.Button));
+        Input.Click(x, y);
+    }
+
+    /// <summary>点确认框里的按钮：它在角落按钮上面。</summary>
+    private static void Confirm(Target target, string yes)
+    {
+        var button = Target.Wait($"确认框里的“{yes}”", () => target.Windows().SelectMany(w => AutomationElement.FromHandle(w.Handle).FindAll(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, yes), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))).Cast<AutomationElement>())
+            .MinBy(b => b.Current.BoundingRectangle.Bottom));
+        var (x, y) = Ui.Center(button);
+        Input.Click(x, y);
+    }
+}

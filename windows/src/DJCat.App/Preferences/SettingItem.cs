@@ -58,6 +58,10 @@ internal sealed record SettingGroup(SettingItem[] Items) : SettingBlock;
 internal sealed record SettingItem(string Icon, string Title, string Description, Func<Bindings, FrameworkElement> Control, Func<Bindings, FrameworkElement>? Details = null)
 {
     private Func<bool> _isShown = () => true;
+
+    /// <summary>说明会变的卡片：接过写说明的办法，自己写。</summary>
+    public Action<Bindings, Action<string>>? Describe { get; init; }
+
     private Action<Bindings, Action> _watch = (_, _) => { };
 
     /// <summary>现在该不该出现。藏着的不参与搜索。</summary>

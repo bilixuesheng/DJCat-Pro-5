@@ -1,0 +1,1347 @@
+{
+ "offsets": [
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": false,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 0.0
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": false,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -23.215,
+   "used": -23.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 8.785,
+   "used": 8.785
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": -3.2154,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": -3.215,
+   "used": -3.215
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": -7.7,
+   "used": -7.7
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": -0.54,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "2026-10-23",
+   "day": "2026-12-02",
+   "shown": 24.3,
+   "used": 24.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-18",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-10-23",
+   "shown": 12.3,
+   "used": 12.3
+  },
+  {
+   "enabled": true,
+   "drifting": true,
+   "offset": 12.3,
+   "drift": 0.3,
+   "start": "",
+   "day": "2026-12-02",
+   "shown": 12.3,
+   "used": 12.3
+  }
+ ],
+ "waits": [
+  {
+   "micros": [
+    0
+   ],
+   "wait": 1002
+  },
+  {
+   "micros": [
+    1
+   ],
+   "wait": 1002
+  },
+  {
+   "micros": [
+    999999
+   ],
+   "wait": 3
+  },
+  {
+   "micros": [
+    998000
+   ],
+   "wait": 4
+  },
+  {
+   "micros": [
+    998001
+   ],
+   "wait": 4
+  },
+  {
+   "micros": [
+    250400
+   ],
+   "wait": 752
+  },
+  {
+   "micros": [
+    100000,
+    700000
+   ],
+   "wait": 302
+  }
+ ],
+ "states": [
+  {
+   "syncing": false,
+   "error": "",
+   "synced": null,
+   "deviation": 0.0004,
+   "text": "未同步，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": null,
+   "deviation": 2.4,
+   "text": "未同步，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": null,
+   "deviation": -61.05,
+   "text": "未同步，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": null,
+   "deviation": 0.1239,
+   "text": "未同步，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.0004,
+   "text": "上次同步 08:00:04，本机时钟是准的"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 2.4,
+   "text": "上次同步 08:00:04，本机时钟慢 2.4 秒"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": -61.05,
+   "text": "上次同步 08:00:04，本机时钟快 61.05 秒"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.1239,
+   "text": "上次同步 08:00:04，本机时钟慢 0.124 秒"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.0004,
+   "text": "上次同步 10月3日 08:00，本机时钟是准的"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 2.4,
+   "text": "上次同步 10月3日 08:00，本机时钟慢 2.4 秒"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": -61.05,
+   "text": "上次同步 10月3日 08:00，本机时钟快 61.05 秒"
+  },
+  {
+   "syncing": false,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.1239,
+   "text": "上次同步 10月3日 08:00，本机时钟慢 0.124 秒"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": 0.0004,
+   "text": "同步失败：连不上 ntp.aliyun.com，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": 2.4,
+   "text": "同步失败：连不上 ntp.aliyun.com，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": -61.05,
+   "text": "同步失败：连不上 ntp.aliyun.com，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": 0.1239,
+   "text": "同步失败：连不上 ntp.aliyun.com，正在使用系统时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.0004,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 08:00:04 校准的时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 2.4,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 08:00:04 校准的时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": -61.05,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 08:00:04 校准的时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.1239,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 08:00:04 校准的时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.0004,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 10月3日 08:00 校准的时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 2.4,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 10月3日 08:00 校准的时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": -61.05,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 10月3日 08:00 校准的时间"
+  },
+  {
+   "syncing": false,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.1239,
+   "text": "同步失败：连不上 ntp.aliyun.com，继续使用 10月3日 08:00 校准的时间"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": null,
+   "deviation": 0.0004,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": null,
+   "deviation": 2.4,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": null,
+   "deviation": -61.05,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": null,
+   "deviation": 0.1239,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.0004,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 2.4,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": -61.05,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.1239,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.0004,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 2.4,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": -61.05,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.1239,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": 0.0004,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": 2.4,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": -61.05,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": null,
+   "deviation": 0.1239,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.0004,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 2.4,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": -61.05,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-23T08:00:04",
+   "deviation": 0.1239,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.0004,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 2.4,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": -61.05,
+   "text": "正在同步…"
+  },
+  {
+   "syncing": true,
+   "error": "连不上 ntp.aliyun.com",
+   "synced": "2026-10-03T08:00:09",
+   "deviation": 0.1239,
+   "text": "正在同步…"
+  }
+ ]
+}

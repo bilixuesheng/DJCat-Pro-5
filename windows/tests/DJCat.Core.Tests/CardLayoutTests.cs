@@ -35,6 +35,7 @@ public class CardLayoutTests
     {
         var work = new Box(0, 0, 1920, 1040);
         Assert.Equal(new Box(480, 260, 960, 520), CardLayout.Windowed(work));
+        Assert.Equal(new Box(660, 425, 600, 190), CardLayout.WindowedTimer(work));
         Assert.Equal(new Box(1770, 890, 60, 60), CardLayout.FloatingButton(work, atLeft: false));
         Assert.Equal(new Box(50, 890, 60, 60), CardLayout.FloatingButton(work, atLeft: true));
     }

@@ -1,9 +1,11 @@
 using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
+using DJCat.App.Timers;
 using DJCat.Core.Home;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
+using DJCat.Core.Time;
 using DJCat.Platform;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
@@ -18,18 +20,17 @@ namespace DJCat.App.Shell;
 
 public sealed partial class MainWindow : Window
 {
+    private readonly Services _services;
     private readonly AppSettings _settings;
     private readonly Setting<string> _geometry;
-    private readonly HomeBoard _board;
-    private readonly CardRunner _runner;
-    private readonly string _icons;
     private readonly Dictionary<string, UIElement> _pages = []; // 第一次打开时才建，之后留着
     private UIElement? _page;
     private bool _closing;
 
-    internal MainWindow(AppSettings settings, Theme theme, HomeBoard board, CardRunner runner, string icons)
+    internal MainWindow(Services services)
     {
-        (_settings, _geometry, _board, _runner, _icons) = (settings, settings.Software.Geometry, board, runner, icons);
+        var settings = services.Settings;
+        (_services, _settings, _geometry) = (services, settings, settings.Software.Geometry);
         InitializeComponent();
         var pages = ElementCompositionPreview.GetElementVisual(PageHost);
         pages.Clip = pages.Compositor.CreateInsetClip(); // 推移的页面不画到侧边栏上
@@ -39,7 +40,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico"));
-        theme.Follow(Root);
+        services.Theme.Follow(Root);
         settings.Personalization.WindowTitle.Follow(text => Title = TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Name);
         settings.Personalization.BackgroundEffect.Follow(effect =>
         {
@@ -97,6 +98,12 @@ public sealed partial class MainWindow : Window
     /// <summary>编辑器里点了「投送」。</summary>
     internal event Action<ProjectionSnapshot>? ProjectionRequested;
 
+    /// <summary>倒计时设定页上点了「开始倒计时」。</summary>
+    internal event Action<CountdownPlan>? CountdownRequested;
+
+    /// <summary>点了「全屏时钟」卡片：它没有自己的页面。</summary>
+    internal event Action? ClockRequested;
+
     /// <summary>回到编辑器接着改正在投送的内容。</summary>
     internal void Edit(ProjectionSnapshot snapshot)
     {
@@ -109,16 +116,23 @@ public sealed partial class MainWindow : Window
     {
         if (_pages.GetValueOrDefault(ProjectionPage) is not ProjectionEditor editor) return;
         editor.ClearContent();
-        if (_page == editor) HomeItem.IsChecked = true;
+        if (_page == editor) GoHome();
     }
 
-    private const string HomePageName = "主页", SettingsPageName = "设置", ProjectionPage = "全屏投送";
+    internal void GoHome() => HomeItem.IsChecked = true;
+
+    private const string HomePageName = "主页", SettingsPageName = "设置", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟";
 
     private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : SettingsPageName);
 
     /// <summary>从主页卡片进来的页面不属于侧边栏的哪一项，两项都不选；点「主页」就回去。</summary>
     private void OpenCard(string card)
     {
+        if (card == ClockCard)
+        {
+            ClockRequested?.Invoke();
+            return;
+        }
         HomeItem.IsChecked = false;
         Show(card);
     }
@@ -129,6 +143,7 @@ public sealed partial class MainWindow : Window
         if (_page == page) return;
         if (_page is { } old) Motion.Drill(old, page);
         _page = page;
+        (page as SettingsPage)?.NotifyShown();
     }
 
     private UIElement CreatePage(string name)
@@ -136,16 +151,21 @@ public sealed partial class MainWindow : Window
         switch (name)
         {
             case HomePageName:
-                var home = new HomePage(_settings.Banner, _board, _runner, _icons);
+                var home = new HomePage(_settings.Banner, _services.Board, _services.Runner, _services.Folder.HomeCardIcons);
                 home.Opened += OpenCard;
                 return home;
             case SettingsPageName:
-                return new SettingsPage(SettingTree.Build(_settings));
+                return new SettingsPage(SettingTree.Build(_settings, _services.Clock, _services.Sync));
             case ProjectionPage:
                 var editor = new ProjectionEditor(_settings.Projection);
                 editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
-                editor.Left += () => HomeItem.IsChecked = true;
+                editor.Left += GoHome;
                 return editor;
+            case CountdownPage:
+                var countdown = new CountdownEditor();
+                countdown.Submitted += plan => CountdownRequested?.Invoke(plan);
+                countdown.Left += GoHome;
+                return countdown;
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, null);
         }
@@ -176,6 +196,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Show();
         Activate();
         AppWindow.MoveInZOrderAtTop();
+        (_page as SettingsPage)?.NotifyShown();
     }
 
     public void CloseForGood()

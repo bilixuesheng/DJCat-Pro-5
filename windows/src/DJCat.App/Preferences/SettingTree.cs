@@ -1,6 +1,7 @@
 using DJCat.App.Shell;
 using DJCat.Core.Settings;
 using DJCat.Core.Theming;
+using DJCat.Core.Time;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -10,10 +11,13 @@ namespace DJCat.App.Preferences;
 /// <summary>设置页有哪些 Setting Section 和卡片，顺序、标题和说明照 Pro 5。还没做的功能不放卡片。</summary>
 internal static class SettingTree
 {
-    public static SettingSection Build(AppSettings settings)
+    public static SettingSection Build(AppSettings settings, Clock clock, TimeSync sync)
     {
         var root = new SettingSection("设置");
         AddProjection(root, settings.Projection);
+        AddCountdown(root, settings.Countdown);
+        AddClock(root, settings.Clock);
+        TimeCards.AddTo(root, settings.Time, clock, sync);
         var personalization = root.Add(new("个性化", "BRUSH", "外观和主页横幅"));
         AddAppearance(personalization, settings.Personalization);
         AddBanner(personalization, settings.Banner);
@@ -33,6 +37,36 @@ internal static class SettingTree
                 Items.Toggle("HOME", "关闭后显示主页面", "关闭全屏投送后显示软件主页面", s.ShowMainWindowAfterClose),
                 Items.Toggle("QUESTION", "退出前询问", "关闭全屏投送前询问是否退出", s.ConfirmBeforeClose),
                 Items.Toggle("HISTORY", "启动时恢复上次投送", "程序退出时投送未关闭，下次启动时自动恢复标题、内容和模式", s.RestoreAtStartup));
+    }
+
+    private static void AddCountdown(SettingSection root, CountdownSettings s)
+    {
+        var section = root.Add(new("考试倒计时", "STOP_WATCH", "倒计时窗口、提醒和重置行为"));
+        section.Add(new SettingSection("背景", "PALETTE", "倒计时窗口的背景、颜色和缩放").Linked(Background(s, "默认黑色", "选择默认黑色、纯色或图片背景", "自定义倒计时背景", "选择考试倒计时使用的本地背景图片")));
+        section.Heading("窗口与显示").Cards(
+                Items.Toggle("APPLICATION", "显示任务栏", "全屏倒计时时显示任务栏，方便切换应用并避免 Windows 进入免打扰模式", s.ShowTaskbar),
+                Items.Toggle("PIN", "全屏时置顶", "全屏倒计时窗口始终显示在最顶层", s.TopmostInFullscreen),
+                Items.Toggle("PIN", "窗口化时置顶", "倒计时界面窗口化时始终显示在最顶层", s.TopmostInWindowed),
+                Items.Choice("LAYOUT", "操作按钮位置", "设置考试倒计时下方操作按钮的放置位置", s.ActionButtonPosition, (ButtonCorner.Left, "左下角"), (ButtonCorner.Right, "右下角")))
+            .Heading("关闭行为").Cards(
+                Items.Toggle("HOME", "关闭后显示主页面", "关闭考试倒计时后显示软件主页面", s.ShowMainWindowAfterClose),
+                Items.Toggle("QUESTION", "退出前询问", "关闭考试倒计时前询问是否退出", s.ConfirmBeforeClose),
+                Items.Toggle("SYNC", "重置时间前询问", "重置考试倒计时时询问是否重新开始", s.ConfirmBeforeReset));
+    }
+
+    private static void AddClock(SettingSection root, ClockSettings s)
+    {
+        var section = root.Add(new("全屏时钟", "SHIFTS", "时钟窗口、操作按钮和关闭行为"));
+        section.Add(new SettingSection("背景", "PALETTE", "时钟窗口的背景、颜色和缩放").Linked(Background(s, "默认黑色", "选择默认黑色、纯色或图片背景", "自定义时钟背景", "选择全屏时钟使用的本地背景图片")));
+        section.Heading("窗口与显示").Cards(
+                Items.Toggle("APPLICATION", "显示任务栏", "全屏时钟显示时保留任务栏，方便切换应用并避免 Windows 进入免打扰模式", s.ShowTaskbar),
+                Items.Toggle("COPY", "开启时默认窗口化", "打开全屏时钟时直接使用窗口化模式", s.StartWindowed),
+                Items.Toggle("PIN", "全屏时置顶", "全屏时钟窗口始终显示在最顶层", s.TopmostInFullscreen),
+                Items.Toggle("PIN", "窗口化时置顶", "时钟界面窗口化时始终显示在最顶层", s.TopmostInWindowed),
+                Items.Choice("LAYOUT", "操作按钮位置", "设置全屏时钟下方操作按钮的放置位置", s.ActionButtonPosition, (ButtonCorner.Left, "左下角"), (ButtonCorner.Right, "右下角")))
+            .Heading("关闭行为").Cards(
+                Items.Toggle("HOME", "关闭后显示主页面", "关闭全屏时钟后显示软件主页面", s.ShowMainWindowAfterClose),
+                Items.Toggle("QUESTION", "退出前询问", "关闭全屏时钟前询问是否退出", s.ConfirmBeforeClose));
     }
 
     /// <summary>展示窗口的背景：类型在前，只有用得上的几项跟在后面。</summary>

@@ -1,17 +1,23 @@
 using DJCat.App.Home;
+using DJCat.App.Display;
 using DJCat.App.Projection;
 using DJCat.App.Shell;
+using DJCat.App.Timers;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
 using DJCat.Core.Storage;
+using DJCat.Core.Time;
 using DJCat.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace DJCat.App;
+
+/// <summary>一直在的那些东西。</summary>
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
@@ -23,12 +29,10 @@ public partial class App : Application
     private readonly bool _silent;
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private SettingsFile _file = null!;
-    private Theme _theme = null!;
+    private Services _services = null!;
     private TrayIcon _tray = null!;
-    private HomeBoard _board = null!;
-    private CardRunner _runner = null!;
     private MainWindow? _window;
-    private ProjectionWindow? _projection;
+    private readonly Dictionary<Type, DisplayWindow> _displays = []; // 开着的展示窗口，每种至多一扇
     private bool _started;
 
     public App(DataFolder folder, SingleInstance instance, bool silent)
@@ -60,11 +64,12 @@ public partial class App : Application
         _file.SaveFailed += e => Log.Warn("设置存盘失败，稍后再试", e);
         Settings = new AppSettings(_file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
         SettingsMigration.Run(Settings);
-        _theme = new Theme(Settings.Personalization);
 
-        _board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送" }); // 做好一项加一项
-        _runner = new CardRunner(_board);
-        _runner.Failed += failures =>
+        var clock = new Clock(Settings.Time, TimeProvider.System);
+        var board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送", "考试倒计时", "全屏时钟" }); // 做好一项加一项
+        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board));
+        _services.Sync.Start();
+        _services.Runner.Failed += failures =>
         {
             ShowMainWindow();
             _window!.Notify(InfoBarSeverity.Error, "卡片执行完成但有失败动作", string.Join("；", failures));
@@ -95,40 +100,58 @@ public partial class App : Application
     {
         if (_window is null)
         {
-            _window = new MainWindow(Settings, _theme, _board, _runner, _folder.HomeCardIcons);
+            _window = new MainWindow(_services);
             _window.ProjectionRequested += Project;
+            _window.CountdownRequested += plan => Display(new CountdownWindow(plan, Settings, _services.Theme), Settings.Countdown);
+            _window.ClockRequested += () => Display(new ClockWindow(_services.Clock, Settings, _services.Theme), Settings.Clock, Settings.Clock.StartWindowed.Value);
         }
         _window.Open();
     }
 
     private void Project(ProjectionSnapshot snapshot)
     {
-        if (_projection is not null) return;
         var record = new ProjectionRecord(Settings.Projection);
-        record.Begin(snapshot);
-        _projection = new ProjectionWindow(snapshot, Settings, _theme, _folder.Root);
-        _projection.Closed += (_, _) => _projection = null;
-        _projection.EditRequested += () =>
+        var projection = new ProjectionWindow(snapshot, Settings, _services.Theme, _folder.Root);
+        projection.EditRequested += () =>
         {
             record.End();
             ShowMainWindow();
             _window!.Edit(snapshot);
         };
-        _projection.Dismissed += () =>
+        projection.Dismissed += () =>
         {
             record.End();
             _window?.LeaveEditor();
-            if (Settings.Projection.ShowMainWindowAfterClose.Value) ShowMainWindow();
         };
-        _projection.Start();
+        record.Begin(snapshot);
+        Display(projection, Settings.Projection);
+    }
+
+    /// <summary>打开一扇展示窗口，主窗口让开；同一种的旧窗口（比如收成了悬浮按钮的）换成这一扇。</summary>
+    private void Display(DisplayWindow window, DisplaySettings settings, bool windowed = false)
+    {
+        var kind = window.GetType();
+        _displays.GetValueOrDefault(kind)?.Close();
+        _displays[kind] = window;
+        window.Closed += (_, _) =>
+        {
+            if (_displays.GetValueOrDefault(kind) == window) _displays.Remove(kind);
+        };
+        window.Dismissed += () =>
+        {
+            _window?.GoHome();
+            if (settings.ShowMainWindowAfterClose.Value) ShowMainWindow();
+        };
+        window.Start(windowed);
         _window?.HideToTray();
     }
 
     private void Quit()
     {
         _tray.Dispose();
-        _runner.Shutdown();
-        _projection?.Close();
+        _services.Sync.Stop();
+        _services.Runner.Shutdown();
+        foreach (var window in _displays.Values.ToList()) window.Close();
         _window?.CloseForGood();
         try { _file.Dispose(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("退出时设置没能存盘", e); }
