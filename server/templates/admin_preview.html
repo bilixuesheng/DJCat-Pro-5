@@ -1,0 +1,54 @@
+{% extends "admin_base.html" %}
+
+{% block title %}WinUI 预览版{% endblock %}
+{% block page_name %}WinUI 预览版{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div>
+        <div class="eyebrow">客户端</div>
+        <h1>WinUI 预览版</h1>
+        <p>每小时查一次 {{ repository }} 上的预发布，把 {{ package_name }} 搬到对象存储，搬完并核对过才公布给打开了预览选项的客户端。正式版的更新不受影响。</p>
+    </div>
+</header>
+
+<section class="form-section" aria-labelledby="preview-status-title">
+    <div class="form-section-title"><span>01</span><div><h2 id="preview-status-title">状态</h2><p>同步失败时，正在提供的版本照常可用。</p></div></div>
+    <div class="server-version">
+        <div data-replace="preview-status">{{ status_html | safe }}</div>
+        <form method="post" action="{{ url_for('preview_channel.sync') }}" data-async-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button button-primary" type="submit">立即同步</button>
+        </form>
+    </div>
+</section>
+
+<form class="config-form" method="post" action="{{ url_for('preview_channel.saveStorage') }}" data-async-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <section class="form-section" aria-labelledby="preview-storage-title">
+        <div class="form-section-title"><span>02</span><div><h2 id="preview-storage-title">对象存储</h2><p>雨云对象存储，密钥加密保存，保存后不再显示。</p></div></div>
+        {% if problem %}<p class="server-check-note">{{ problem }}</p>{% endif %}
+        <div class="form-fields two-columns">
+            <label>地域节点
+                <input name="endpoint" maxlength="200" value="{{ storage.endpoint }}" required>
+                <small>实例页面上的 Endpoint，以 https:// 开头。</small>
+            </label>
+            <label>存储桶
+                <input name="bucket" maxlength="63" value="{{ storage.bucket }}" required>
+                <small>要允许公开读取，客户端直接从这里下载。</small>
+            </label>
+            <label>Access Key
+                <input type="password" name="access_key" autocomplete="new-password" placeholder="{{ '已配置；留空保持不变' if configured else '' }}">
+            </label>
+            <label>Secret Key
+                <input type="password" name="secret_key" autocomplete="new-password" placeholder="{{ '已配置；留空保持不变' if configured else '' }}">
+            </label>
+            <label>签名区域
+                <input name="region" maxlength="40" value="{{ storage.region }}" required>
+                <small>一般不用改；上传时提示区域不对再改成提示里的值。</small>
+            </label>
+        </div>
+    </section>
+    <div class="form-actions"><span>有预览版可搬时，点「立即同步」就能看出密钥对不对。</span><button class="button button-primary" type="submit">保存</button></div>
+</form>
+{% endblock %}

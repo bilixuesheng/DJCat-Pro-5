@@ -1088,6 +1088,16 @@ input[type="checkbox"] {
     color: var(--muted);
     font-size: 12px;
 }
+.preview-note {
+    max-height: 320px;
+    margin: 18px 0 0;
+    overflow: auto;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 .server-version code,
 .server-release code {
     padding: 2px 7px;
