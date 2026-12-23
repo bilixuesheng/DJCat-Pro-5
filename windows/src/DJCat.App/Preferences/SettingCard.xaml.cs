@@ -13,11 +13,13 @@ public sealed partial class SettingCard : UserControl
     {
         InitializeComponent();
         Icon.Glyph = IconLibrary.Glyph(icon);
-        TitleText.Text = title;
-        DescriptionText.Text = description;
+        Label(title, description);
         Side.Content = side;
         AutomationProperties.SetAccessibilityView(Icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        IsEnabledChanged += (_, _) => Icon.Opacity = TitleText.Opacity = DescriptionText.Opacity = IsEnabled ? 1 : 0.4; // 右边的控件自己会变灰
     }
+
+    internal void Label(string title, string description) => (TitleText.Text, DescriptionText.Text) = (title, description);
 
     /// <summary>进入下一级的一行。</summary>
     internal static Button Entry(SettingSection section, Action open)

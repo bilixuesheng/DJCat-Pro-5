@@ -2,7 +2,6 @@ using DJCat.App.Shell;
 using DJCat.App.Timers;
 using DJCat.Core.Settings;
 using DJCat.Core.Time;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -35,9 +34,8 @@ internal static class TimeCards
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20 };
         var (system, calibrated, bell) = (Add("系统时间"), Add("校准时间"), Add("铃声时间"));
-        var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        timer.IsRepeating = false;
-        timer.Tick += (_, _) => { if (Bindings.IsVisible(row)) Refresh(); };
+        Ticker timer = null!;
+        timer = new(() => { if (Bindings.IsVisible(row)) Refresh(); });
         bindings.OnDispose(timer.Stop);
         bindings.Follow(s.SyncEnabled, on => Show(calibrated.Column, on));
         bindings.Follow(s.OffsetEnabled, on => Show(bell.Column, on));
@@ -65,8 +63,7 @@ internal static class TimeCards
             var now = clock.Now;
             DateTime[] times = [clock.SystemNow, now, clock.BellTime(now)];
             foreach (var (text, time) in new[] { system.Time, calibrated.Time, bell.Time }.Zip(times)) text.Text = time.ToString("HH:mm:ss");
-            timer.Interval = Clock.UntilNextSecond(times);
-            timer.Start();
+            timer.Start(Clock.UntilNextSecond(times));
         }
     });
 
@@ -105,17 +102,15 @@ internal static class TimeCards
             bindings.Watch(s.DailyDrift, _ => refresh());
             bindings.Shown += refresh;
             // 开着设置页过了零点，每天自动偏移就该加上一天。
-            var midnight = DispatcherQueue.GetForCurrentThread().CreateTimer();
-            midnight.IsRepeating = false;
-            midnight.Tick += (_, _) => Wait();
+            Ticker midnight = null!;
+            midnight = new(Wait);
             bindings.OnDispose(midnight.Stop);
             Wait();
 
             void Wait()
             {
                 refresh();
-                midnight.Interval = clock.Now.Date.AddDays(1) - clock.Now + TimeSpan.FromMilliseconds(2);
-                midnight.Start();
+                midnight.Start(clock.Now.Date.AddDays(1) - clock.Now + TimeSpan.FromMilliseconds(2));
             }
         });
 

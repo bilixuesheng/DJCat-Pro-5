@@ -27,6 +27,6 @@ internal sealed class RelocationToast
         if (notice.Step == RelocationStep.Moving) return;
         Bar.Content = null;
         Bar.IsClosable = true;
-        if (notice.Step == RelocationStep.Succeeded) Later.Do(TimeSpan.FromSeconds(5), () => Bar.IsOpen = false);
+        if (notice.Step == RelocationStep.Succeeded) Ticker.After(TimeSpan.FromSeconds(5), () => Bar.IsOpen = false);
     }
 }

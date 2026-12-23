@@ -141,10 +141,11 @@ internal static class JsonReading
 {
     public static string Text(this JsonObject o, string name) => o[name] is JsonValue v ? (v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : v.ToJsonString()).Trim() : "";
     public static bool Flag(this JsonObject o, string name) => o[name]?.GetValueKind() == JsonValueKind.True;
-    public static int Whole(this JsonObject o, string name, int fallback) => o[name]?.GetValueKind() switch
+    public static int Whole(this JsonObject o, string name, int fallback) => o[name].Whole(fallback);
+    public static int Whole(this JsonNode? node, int fallback) => node?.GetValueKind() switch
     {
-        JsonValueKind.Number => (int)Math.Clamp(JsonNode.Parse(o[name]!.ToJsonString())!.GetValue<double>(), int.MinValue, int.MaxValue),
-        JsonValueKind.String => int.TryParse(o[name]!.GetValue<string>(), out var n) ? n : fallback,
+        JsonValueKind.Number => (int)Math.Clamp(JsonNode.Parse(node.ToJsonString())!.GetValue<double>(), int.MinValue, int.MaxValue),
+        JsonValueKind.String => int.TryParse(node.GetValue<string>(), out var n) ? n : fallback,
         _ => fallback,
     };
 }

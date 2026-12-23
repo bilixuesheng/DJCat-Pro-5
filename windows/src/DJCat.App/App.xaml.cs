@@ -12,7 +12,9 @@ using DJCat.Core.Home;
 using DJCat.Core.Markdown;
 using DJCat.Core.Network;
 using DJCat.Core.Projection;
+using DJCat.Core.Schedule;
 using DJCat.Core.Settings;
+using DJCat.Core.Speech;
 using DJCat.Core.Storage;
 using DJCat.Core.Time;
 using DJCat.Platform;
@@ -23,7 +25,10 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Housekeeping Keeper);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
+
+/// <summary>各类 Scheduled Task 和到点时做事的那几样。</summary>
+internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
@@ -82,7 +87,7 @@ public partial class App : Application
         SettingsMigration.Run(Settings);
 
         var clock = new Clock(Settings.Time, TimeProvider.System);
-        var board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送", "考试倒计时", "全屏时钟" }); // 做好一项加一项
+        var board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送", "考试倒计时", "全屏时钟", "定时播报" }); // 做好一项加一项
         var (web, location) = (Web.Create(), new InstallLocation(Settings.AppStore, _folder.Programs));
         var images = new ImageCache(_folder.AppStoreCache, web, StoreImage.Check);
         var (host, messages) = (new AppHost(), new Messages(this));
@@ -91,8 +96,9 @@ public partial class App : Application
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
         var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
-        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
+        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, clock, messages), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
         Services.Sync.Start();
+        _ = Services.Schedule.Scheduler.Run(_quitting.Token); // 主窗口开没开过，到点的任务都有人管
         CheckIn();
         TidyStore(apps);
         Services.Runner.Failed += failures =>
@@ -135,6 +141,19 @@ public partial class App : Application
         catch (OperationCanceledException) { }
     }
 
+    private Schedules Schedule(HttpClient web, Clock clock, Messages messages)
+    {
+        var s = Settings.Schedule;
+        var edge = new EdgeSpeech(web, TimeProvider.System);
+        var audio = new BroadcastQueue(new Speaker(Path.Combine(_folder.App, "Assets", "Sounds"), edge).Play);
+        audio.Failed += (task, e) => messages.Show(NoticeLevel.Error, $"“{task.Name}”播报失败", e is HttpRequestException ? "连不上在线语音，请检查网络连接后重试。" : e.Reason(), 8);
+        audio.Finished += () => Ticker.After(TimeSpan.FromSeconds(2), Platform.Memory.Collect);
+        var broadcasts = new TaskList<BroadcastTask>(s.BroadcastTasks, s.BroadcastTasksEnabled, BroadcastTask.Read, t => t.Write());
+        var scheduler = new Scheduler(clock, TimeProvider.System);
+        scheduler.Add(ScheduledTaskKind.Broadcast, broadcasts, Scheduler.CatchUp, task => _ = audio.Add(task));
+        return new(scheduler, broadcasts, audio, edge);
+    }
+
     private void TellMoved(string old)
     {
         var open = new Button { Content = "打开所在文件夹" };
@@ -157,8 +176,8 @@ public partial class App : Application
         public void Show(NoticeLevel level, string title, string text, int seconds)
         {
             void Notify() => app._window!.Notify(level switch { NoticeLevel.Success => InfoBarSeverity.Success, NoticeLevel.Warning => InfoBarSeverity.Warning, NoticeLevel.Error => InfoBarSeverity.Error, _ => InfoBarSeverity.Informational }, title, text, seconds);
-            if (app._window is null) app._missed = Notify;
-            else Notify();
+            if (app._window is { AppWindow.IsVisible: true }) Notify();
+            else app._missed = Notify; // 藏在托盘里时说了也没人看见，等打开再说
         }
 
         public Task<bool> Ask(string title, string text, string yes) => app._window?.Ask(title, text, yes) ?? Task.FromResult(false);
@@ -166,11 +185,10 @@ public partial class App : Application
 
     private MemoryRelease Memory()
     {
-        var timer = _queue.CreateTimer();
-        timer.IsRepeating = false;
         // 探测不等十分钟，用环境变量把每次等待都换成几秒。
         TimeSpan? soon = int.TryParse(Environment.GetEnvironmentVariable("DJCAT_RELEASE_SECONDS"), out var seconds) ? TimeSpan.FromSeconds(seconds) : null;
         var before = Platform.Memory.Now;
+        Ticker timer = null!;
         var memory = new MemoryRelease(() =>
         {
             before = Platform.Memory.Now;
@@ -180,12 +198,10 @@ public partial class App : Application
             return true;
         }, () => _displays.Count > 0, () => _queue.TryEnqueue(DispatcherQueuePriority.Low, () => Task.Run(() => Platform.Memory.Trim(before))), after =>
         {
-            timer.Stop();
-            if (after is null) return;
-            timer.Interval = soon ?? after.Value;
-            timer.Start();
+            if (after is null) timer.Stop();
+            else timer.Start(soon ?? after.Value);
         });
-        timer.Tick += (_, _) => memory.Tick();
+        timer = new(memory.Tick);
         return memory;
     }
 
@@ -239,7 +255,7 @@ public partial class App : Application
         window.Closed += (_, _) =>
         {
             if (_displays.GetValueOrDefault(kind) == window) _displays.Remove(kind);
-            Later.Do(TimeSpan.FromSeconds(2), Platform.Memory.Collect); // 等主窗口露面以后再收
+            Ticker.After(TimeSpan.FromSeconds(2), Platform.Memory.Collect); // 等主窗口露面以后再收
         };
         window.Dismissed += () =>
         {
@@ -260,6 +276,7 @@ public partial class App : Application
     private void Quit()
     {
         _quitting.Cancel();
+        Services.Schedule.Audio.Stop();
         _tray.Dispose();
         Services.Sync.Stop();
         Services.Relocation.Stop();

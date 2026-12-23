@@ -1,7 +1,6 @@
 using DJCat.App.Shell;
 using DJCat.Core.AppStore;
 using DJCat.Platform;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -14,7 +13,8 @@ namespace DJCat.App.Store;
 public sealed partial class AdBanner : UserControl, IDisposable
 {
     private readonly FlipView _pages = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), UseTouchAnimationsForAllNavigation = true };
-    private readonly DispatcherQueueTimer _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+    private static readonly TimeSpan Each = TimeSpan.FromSeconds(5);
+    private readonly Ticker _timer;
     private readonly Dictionary<Image, string> _pictures = [];
     private Advertisement[] _shown = [];
     private bool _isPointed;
@@ -27,13 +27,12 @@ public sealed partial class AdBanner : UserControl, IDisposable
         PointerEntered += (_, _) => _isPointed = true;
         PointerExited += (_, _) => _isPointed = false;
         PointerCanceled += (_, _) => _isPointed = false;
-        _timer.Interval = TimeSpan.FromSeconds(5);
-        _timer.Tick += (_, _) =>
+        _timer = new(() =>
         {
             if (!_isPointed && Bindings.IsVisible(this)) _pages.SelectedIndex = (_pages.SelectedIndex + 1) % _shown.Length;
-        };
+        }, repeats: true);
         // 自己翻过的重新数五秒，不然刚翻过去就被换走。
-        _pages.SelectionChanged += (_, _) => { if (_timer.IsRunning) _timer.Start(); };
+        _pages.SelectionChanged += (_, _) => { if (_timer.IsRunning) _timer.Start(Each); };
     }
 
     /// <summary>点了「查看软件」，给出应用的编号。</summary>
@@ -48,7 +47,7 @@ public sealed partial class AdBanner : UserControl, IDisposable
             _pages.ItemsSource = null;
             _pages.ItemsSource = advertisements.Select(Page).ToArray();
             Visibility = advertisements.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (advertisements.Length > 1) _timer.Start();
+            if (advertisements.Length > 1) _timer.Start(Each);
             else _timer.Stop();
         }
         foreach (var (picture, address) in _pictures)

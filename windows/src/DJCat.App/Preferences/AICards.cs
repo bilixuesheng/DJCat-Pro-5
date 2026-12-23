@@ -2,7 +2,6 @@ using DJCat.App.Projection;
 using DJCat.App.Shell;
 using DJCat.Core.AI;
 using DJCat.Core.Settings;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -34,16 +33,15 @@ internal static class AICards
             PlaceholderText = "所有关于值日的消息全部使用---与前面的任务分割开，然后使用**⚠️请值日人员到卫生区打扫⚠️**来写入值日内容。",
         };
         AutomationProperties.SetName(box, "自定义微调 Markdown 风格的内容");
-        var save = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        (save.Interval, save.IsRepeating) = (TimeSpan.FromMilliseconds(400), false);
-        save.Tick += (_, _) => Save();
+        Ticker save = null!;
+        save = new(Save);
         bindings.OnDispose(() => { if (save.IsRunning) Save(); });
         var cut = false;
         Changed();
         box.TextChanged += (_, _) =>
         {
             Changed();
-            save.Start();
+            save.Start(TimeSpan.FromMilliseconds(400));
         };
         return new() { Spacing = 4, Children = { box, count } };
 

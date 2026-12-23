@@ -4,7 +4,6 @@ using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using DJCat.Core.Time;
 using DJCat.Platform;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -14,18 +13,17 @@ namespace DJCat.App.Timers;
 /// <summary>Exam Countdown。全屏时点一下空白处，时间下面出现倒回、暂停和快进，十秒不碰就收起。</summary>
 internal sealed partial class CountdownWindow : TimerWindow
 {
+    private static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
     private readonly CountdownSettings _settings;
     private readonly Countdown _countdown;
-    private readonly DispatcherQueueTimer _hide;
+    private readonly Ticker _hide;
     private StackPanel? _controls; // 只有全屏时有
     private FontIcon? _pauseIcon;
 
     public CountdownWindow(CountdownPlan plan, AppSettings settings, Theme theme) : base("考试倒计时", settings.Countdown, settings.Personalization, theme)
     {
         _settings = settings.Countdown;
-        _hide = DispatcherQueue.CreateTimer();
-        (_hide.Interval, _hide.IsRepeating) = (TimeSpan.FromSeconds(10), false);
-        _hide.Tick += (_, _) => ShowControls(false);
+        _hide = new(() => ShowControls(false));
         _countdown = new Countdown(plan, TimeProvider.System);
         _countdown.Changed += () =>
         {
@@ -93,8 +91,7 @@ internal sealed partial class CountdownWindow : TimerWindow
             button.Click += (_, _) =>
             {
                 act();
-                _hide.Stop();
-                _hide.Start(); // 还在用，重新数十秒
+                _hide.Start(TenSeconds); // 还在用，重新数十秒
             };
             return button;
         }
@@ -105,7 +102,7 @@ internal sealed partial class CountdownWindow : TimerWindow
         _hide.Stop();
         if (_controls is null) return;
         (_controls.IsHitTestVisible, _controls.Opacity) = (shown, shown ? 1 : 0);
-        if (shown) _hide.Start();
+        if (shown) _hide.Start(TenSeconds);
     }
 
     private static FontIcon LibraryIcon(string name) => new() { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph(name), FontSize = 24 };

@@ -11,11 +11,12 @@ internal static class LeakProbe
     public static void Run(Target target, string shots)
     {
         Environment.SetEnvironmentVariable("DJCAT_RELEASE_SECONDS", "3");
-        Try("现在的做法", "");
-        Try("现在的做法，去过设置、鸣谢和倒计时", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button), ("特别鸣谢", ControlType.RadioButton), ("主页", ControlType.RadioButton), ("考试倒计时", ControlType.Button));
-        Try("现在的做法，开过对话框", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button), ("清除缓存", ControlType.Button), ("取消", ControlType.Button));
-        Try("关之前不拆", "nostrip", ("设置", ControlType.RadioButton), ("应用", ControlType.Button));
-        Try("不先收一遍", "nogc", ("设置", ControlType.RadioButton), ("应用", ControlType.Button));
+        Try("去过全屏投送", "", ("全屏投送", ControlType.Button));
+        Try("去过关于", "", ("设置", ControlType.RadioButton), ("关于", ControlType.Button));
+        Try("清过缓存，弹过通知", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button), ("清除缓存", ControlType.Button), ("清除", ControlType.Button));
+        Try("开关过开机启动", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button), ("开机启动", ControlType.Button));
+        Try("去过定时播报", "", ("定时播报", ControlType.Button), ("添加播报任务", ControlType.Button), ("添加", ControlType.Button));
+        Try("去过应用下载", "", ("应用下载", ControlType.RadioButton));
 
         void Try(string what, string variant, params (string Name, ControlType Type)[] visits)
         {
@@ -34,6 +35,7 @@ internal static class LeakProbe
                 {
                     var found = Target.Find(window, name, type);
                     if (found.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var select)) ((SelectionItemPattern)select).Select();
+                    else if (found.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle)) ((TogglePattern)toggle).Toggle();
                     else ((InvokePattern)found.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
                     Thread.Sleep(700);
                 }

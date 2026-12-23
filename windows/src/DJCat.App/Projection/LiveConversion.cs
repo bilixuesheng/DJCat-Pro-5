@@ -1,7 +1,6 @@
 using System.Text;
 using DJCat.App.Shell;
 using DJCat.Core.AI;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -13,16 +12,14 @@ internal sealed class LiveConversion
 {
     private readonly TextBox _box;
     private readonly BusyGlow _glow;
-    private readonly DispatcherQueueTimer _flush;
+    private readonly Ticker _flush;
     private readonly StringBuilder _arrived = new(); // 还没写进输入框的
     private CancellationTokenSource? _cancel;
 
     /// <param name="glow">见 <see cref="BusyGlow"/>。</param>
     public LiveConversion(TextBox box, FrameworkElement glow)
     {
-        (_box, _glow, _flush) = (box, new(glow), box.DispatcherQueue.CreateTimer());
-        (_flush.Interval, _flush.IsRepeating) = (TimeSpan.FromMilliseconds(50), false); // 一个字一个字地写太费，攒一下
-        _flush.Tick += (_, _) => Flush();
+        (_box, _glow, _flush) = (box, new(glow), new(Flush));
     }
 
     public bool IsRunning => _cancel is not null;
@@ -40,7 +37,7 @@ internal sealed class LiveConversion
             return await App.Services.AI.Convert(text, piece =>
             {
                 _arrived.Append(piece);
-                if (!_flush.IsRunning) _flush.Start();
+                if (!_flush.IsRunning) _flush.Start(TimeSpan.FromMilliseconds(50)); // 一个字一个字地写太费，攒一下
             }, cancel.Token);
         }
         catch (OperationCanceledException) { return null; }

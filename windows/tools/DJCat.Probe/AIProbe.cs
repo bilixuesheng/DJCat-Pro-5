@@ -77,7 +77,7 @@ internal static class AIProbe
         ui.Tap("取消", ControlType.Button);
 
         ui.Tap("返回");
-        ui.Tap("确定", ControlType.Button);
+        ui.Tap("退出", ControlType.Button);
         ui.Tap("设置");
         ui.Tap("全屏投送", ControlType.Button);
         ui.Tap("AI 整理", ControlType.Button);

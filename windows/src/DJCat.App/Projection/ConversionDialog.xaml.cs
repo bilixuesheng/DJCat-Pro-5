@@ -51,6 +51,7 @@ public sealed partial class ConversionDialog : ContentDialog
             _quota.Learn(conversion);
             (Input.Text, Input.IsReadOnly, _result) = (result, true, result);
             (IsPrimaryButtonEnabled, PrimaryButtonText) = (true, "使用结果");
+            (GetTemplateChild("PrimaryButton") as Button)?.Focus(FocusState.Programmatic); // 刚才按不动时焦点让给了「取消」，回车和高亮都跟着焦点走
         }
         else
         {

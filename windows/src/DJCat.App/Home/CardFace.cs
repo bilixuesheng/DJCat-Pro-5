@@ -25,4 +25,11 @@ internal static class CardFace
 
     /// <summary>按钮里图标在前、文字在后。</summary>
     public static StackPanel Labeled(string icon, string text) => new() { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Glyph(icon, 16), new TextBlock { Text = text } } };
+
+    public static Button Button(string icon, string text)
+    {
+        var button = new Button { Content = Labeled(icon, text) };
+        AutomationProperties.SetName(button, text);
+        return button;
+    }
 }

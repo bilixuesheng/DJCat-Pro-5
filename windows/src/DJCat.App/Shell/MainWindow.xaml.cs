@@ -2,6 +2,7 @@ using DJCat.App.Credits;
 using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
+using DJCat.App.Schedule;
 using DJCat.App.Store;
 using DJCat.App.Timers;
 using DJCat.Core.AppStore;
@@ -136,7 +137,7 @@ public sealed partial class MainWindow : Window
 
     internal void GoHome() => HomeItem.IsChecked = true;
 
-    private const string HomePageName = "主页", StorePageName = "应用下载", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟";
+    private const string HomePageName = "主页", StorePageName = "应用下载", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟", BroadcastPageName = "定时播报";
 
     private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : ReferenceEquals(sender, StoreItem) ? StorePageName : ReferenceEquals(sender, CreditsItem) ? CreditsPageName : SettingsPageName);
 
@@ -163,6 +164,7 @@ public sealed partial class MainWindow : Window
             CreditsPageName => typeof(CreditsPage),
             ProjectionPage => typeof(ProjectionEditor),
             CountdownPage => typeof(CountdownEditor),
+            BroadcastPageName => typeof(BroadcastPage),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
         };
         PageHost.Navigate(kind, null, _page is null ? new SuppressNavigationTransitionInfo() : new DrillInNavigationTransitionInfo());
@@ -198,6 +200,10 @@ public sealed partial class MainWindow : Window
             case CountdownEditor countdown:
                 countdown.Submitted += plan => CountdownRequested?.Invoke(plan);
                 countdown.Left += GoHome;
+                break;
+            case ITaskPage tasks:
+                tasks.Board.Left += GoHome;
+                tasks.Noticed += Notify;
                 break;
         }
     }
@@ -246,7 +252,7 @@ public sealed partial class MainWindow : Window
         var bar = new InfoBar { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true };
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
-        Later.Do(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
+        Ticker.After(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
     }
 
     private RelocationToast? _relocation;
@@ -326,4 +332,4 @@ public sealed partial class MainWindow : Window
 }
 
 /// <summary>弹一条提示，几秒后收起。</summary>
-internal delegate void Notice(InfoBarSeverity severity, string title, string message, int seconds = 5);
+public delegate void Notice(InfoBarSeverity severity, string title, string message, int seconds = 5);

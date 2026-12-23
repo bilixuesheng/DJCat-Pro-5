@@ -1,5 +1,5 @@
+using DJCat.App.Shell;
 using DJCat.Core.AI;
-using Microsoft.UI.Dispatching;
 
 namespace DJCat.App.Projection;
 
@@ -7,7 +7,7 @@ namespace DJCat.App.Projection;
 internal sealed class QuotaWatch
 {
     private readonly Action _changed;
-    private readonly DispatcherQueueTimer _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+    private readonly Ticker _timer;
     private bool _asking;
     private int _learned;
 
@@ -16,12 +16,11 @@ internal sealed class QuotaWatch
     public QuotaWatch(Func<bool> isWanted, Action changed)
     {
         _changed = changed;
-        _timer.Interval = TimeSpan.FromSeconds(30);
-        _timer.Tick += (_, _) =>
+        _timer = new(() =>
         {
             if (isWanted()) Ask();
-            else _timer.Stop();
-        };
+            else Stop();
+        }, repeats: true);
     }
 
     /// <summary>还没问到、问不到都是 null。</summary>
@@ -37,7 +36,7 @@ internal sealed class QuotaWatch
     public void Start()
     {
         if (_timer.IsRunning) return;
-        _timer.Start();
+        _timer.Start(TimeSpan.FromSeconds(30));
         Ask();
     }
 

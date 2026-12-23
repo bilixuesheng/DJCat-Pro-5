@@ -34,7 +34,6 @@ internal static class TourProbe
             {
                 ui.Tap("调整卡片顺序", ControlType.Button);
                 Window("主页-调整卡片");
-                ui.Tap("完成调整", ControlType.Button);
                 ui.Tap("新建主页卡片", ControlType.Button);
                 Window("主页-新建菜单");
                 ui.Tap("自定义", ControlType.MenuItem);
@@ -43,6 +42,9 @@ internal static class TourProbe
                 Window("主页-选择图标");
                 Input.Key(VIRTUAL_KEY.VK_ESCAPE);
                 Thread.Sleep(600);
+                ui.Tap("完成调整", ControlType.Button);
+                ui.Scroll(100);
+                Window("主页-下半");
             }
 
             ui.Tap("应用下载");
@@ -52,7 +54,7 @@ internal static class TourProbe
             Window("应用下载-全部应用");
             Below("应用下载-全部应用");
             ui.Scroll(0);
-            ui.Tap("画板", ControlType.Button);
+            Go("画板");
             Window("应用下载-详情");
             ui.Tap("返回应用列表", ControlType.Button);
             if (full)
@@ -68,18 +70,14 @@ internal static class TourProbe
             foreach (var section in full ? Sections : ["时间", "个性化›外观"])
             {
                 var route = section.Split('›');
-                foreach (var name in route)
-                {
-                    ui.Reveal(name);
-                    ui.Tap(name, ControlType.Button);
-                }
+                foreach (var name in route) Go(name);
                 Window($"设置-{string.Join('-', route)}");
                 Below($"设置-{string.Join('-', route)}");
                 ui.Tap("设置", ControlType.Button); // 面包屑
             }
 
             ui.Tap("主页");
-            ui.Tap("全屏投送", ControlType.Button);
+            Go("全屏投送");
             ui.Tap("导入");
             ui.Tap("中午作业模板");
             Window("全屏投送");
@@ -98,21 +96,43 @@ internal static class TourProbe
             ui.Tap("ProjectButton");
             Showing("投送", "投送窗口");
 
-            ui.Tap("考试倒计时", ControlType.Button);
+            Go("考试倒计时");
             Window("考试倒计时");
             if (full)
             {
-                ui.Tap("1时0分0秒", ControlType.Button);
+                Go("1时0分0秒");
                 Window("考试倒计时-选时间");
                 Input.Key(VIRTUAL_KEY.VK_ESCAPE);
                 Thread.Sleep(400);
             }
             ui.Tap("开始倒计时");
             Showing("考试倒计时", "倒计时窗口");
-            ui.Tap("全屏时钟", ControlType.Button);
+            Go("全屏时钟");
             Showing("全屏时钟", "时钟窗口");
+
+            Go("定时播报");
+            if (full) Window("定时播报-没有任务");
+            ui.Tap("添加播报任务", ControlType.Button);
+            if (full)
+            {
+                Window("定时播报-添加");
+                ui.Pick("播报类型", "Edge TTS（需要联网）");
+                ui.Scroll(100);
+                Window("定时播报-添加-下半");
+            }
+            ui.Tap("添加", ControlType.Button);
+            Window("定时播报");
+            ui.Expand("未命名任务");
+            Window("定时播报-展开");
+            Below("定时播报-展开");
             target.Process.Kill();
             target.Process.WaitForExit();
+        }
+
+        void Go(string button)
+        {
+            ui.Reveal(button);
+            ui.Tap(button, ControlType.Button);
         }
 
         void Window(string name)

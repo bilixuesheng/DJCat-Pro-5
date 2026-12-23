@@ -100,6 +100,16 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(300);
     }
 
+    /// <summary>展开一张卡片，或者收起来。</summary>
+    public void Expand(string name)
+    {
+        var card = Target.Wait($"能展开的“{name}”", () => AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty, true))));
+        var pattern = (ExpandCollapsePattern)card.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        if (pattern.Current.ExpandCollapseState == ExpandCollapseState.Collapsed) pattern.Expand();
+        else pattern.Collapse();
+        Thread.Sleep(600);
+    }
+
     public bool CanScroll => Scroller() is not null;
 
     /// <summary>不在窗口里就滚到底。</summary>
