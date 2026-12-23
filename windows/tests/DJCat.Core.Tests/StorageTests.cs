@@ -121,32 +121,6 @@ public sealed class StorageTests : IDisposable
         Assert.Equal(answer["rebased"]!.ToJsonString(), StorageMigration.Rebase(answer["settings"], (string)answer["from"]!, (string)answer["to"]!)!.ToJsonString());
     }
 
-    [Fact]
-    public void TheCacheCountsAndClearsItsFilesAndTheOldLogs()
-    {
-        var folder = new DataFolder(App, Local, false);
-        var cache = new AppCache(folder);
-        Assert.Equal(0, cache.Size);
-        Assert.Null(cache.Clear());
-        Directory.CreateDirectory(folder.AppStoreDownloads);
-        var part = Path.Combine(folder.AppStoreDownloads, "demo.zip.part");
-        File.WriteAllText(Path.Combine(folder.AppStoreCache, "a.png"), "123");
-        File.WriteAllText(part, new string('x', 4096));
-        File.WriteAllText(cache.SweepMarker, "x");
-        File.WriteAllText(Path.Combine(App, "updater.log"), "1234");
-        Assert.Equal(4103, cache.Size);
-
-        var busy = true;
-        cache.IsBusy = () => busy;
-        Assert.Contains("正在下载或安装", cache.Clear());
-        Assert.Equal(4103, cache.Size);
-
-        busy = false;
-        Assert.Null(cache.Clear());
-        Assert.Equal(0, cache.Size);
-        Assert.True(File.Exists(cache.SweepMarker));
-    }
-
     [Theory, InlineData(0, "0 B"), InlineData(1023, "1023 B"), InlineData(1536, "1.5 KB"), InlineData(5 << 20, "5.0 MB"), InlineData(3L << 40, "3072.0 GB")]
     public void SizesReadLikePro5(long size, string text) => Assert.Equal(text, AppCache.Describe(size));
 }

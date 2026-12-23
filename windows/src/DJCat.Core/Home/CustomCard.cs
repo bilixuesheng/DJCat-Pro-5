@@ -3,7 +3,7 @@ using DJCat.Core.Settings;
 
 namespace DJCat.Core.Home;
 
-/// <summary>卡片图标：图标库里的一个（<see cref="Name"/>），或图标文件夹里的一张图（<see cref="File"/>）。</summary>
+/// <summary>卡片图标：图标库里的一个（<see cref="Name"/>），或图标文件夹里的一张图（<see cref="File"/>）；应用的图标在应用市场的缓存里，写的是完整路径。</summary>
 public sealed record CardIcon(string Name, string? File = null)
 {
     public static CardIcon Read(JsonNode? node)
