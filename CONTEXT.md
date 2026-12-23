@@ -342,6 +342,18 @@ _Avoid_: Python Distribution Version、把构建元数据中的 `+` 版本展示
 同一 Client Version 正式发布之后的修订发布，在版本号后加 `-kb` 和发布日期（如 `5.2.0-kb261007`）。它排在同号正式版之后、下一个版本号之前，Client Update 照常提示。
 _Avoid_: 补丁版、预发布（kb 不是 pre，排序在正式版之后而不是之前）
 
+**Pro 6（电教猫 Pro 6）**:
+接替 DJCat Pro 5 的下一代客户端，界面换成 Windows 原生的 WinUI。布局、功能和操作流程与 Pro 5 相同，沿用同一个 App Data Directory；Client Version 从 6.0.0 起。
+_Avoid_: WinUI 版（只在和 Pro 5 对比时用）、新 UI、皮肤（换的是整个客户端，不只是外观）
+
+**WinUI Preview（WinUI 预览体验版）**:
+Pro 6 转正之前发给自愿用户的版本，版本号带 `-pre`。Pro 5 里打开「接收 WinUI 预览体验版的更新」后，Client Update 才会提示它；更新过去以后，不重新安装就不能退回 Pro 5。默认关。
+_Avoid_: 测试版、内测版、KB Release（那是正式版之后的修订）
+
+**Promotion（转正）**:
+Pro 6 从 WinUI Preview 变成正式版的那一次发布。从这时起，没开预览选项的 Pro 5 也会通过 Client Update 收到它。
+_Avoid_: 上线、正式发布（每个正式版都叫正式发布）
+
 **Release Category（发版分类）**:
 一次 Client Version 发布在标题上的唯一笼统分类：功能更新、体验更新、稳定更新或性能更新，两类势均力敌时可写「体验与稳定更新」。它按 DJCat 用户在客户端里能感知到的变化来定；只随 Server Update 上线的管理后台和 AI 整理改动写进发版说明，但不决定分类。
 _Avoid_: 具体名目（如"定时任务更新"）、按提交数量或服务端改动定分类
@@ -541,6 +553,9 @@ _Avoid_: 检测、告警（它不检测任何东西）、InfoBar、弹窗、Sett
 
 > **Dev:** "发现新版本后直接走应用市场更新就行吗？"
 > **Domain expert:** "先说清是哪一种版本。Client Update 更新 DJCat；Application Update 更新市场里的某个 Application。"
+
+> **Dev:** "预览版发了，所有班级都会收到吗？"
+> **Domain expert:** "不会。只有打开 WinUI Preview 选项的 Pro 5 才会提示。等 Promotion 之后，所有人才会收到 Pro 6。"
 
 > **Dev:** "后台点了更新，学生机上的 DJCat 也会跟着升级吗？"
 > **Domain expert:** "不会。那是 Server Update，只换服务端，Server Version 从 1.4.8 往上走；DJCat 5.2.0 要等 Client Update。"
