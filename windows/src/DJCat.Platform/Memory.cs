@@ -21,11 +21,11 @@ public readonly record struct Memory(long WorkingSet, long Private)
     }
 
     /// <summary>这扇窗口或这一页用完了。下次 <see cref="Trim"/> 以后它要是还在，就是有谁忘了放手，日志里会点名。</summary>
-    public static void LetGo(object done)
+    public static void LetGo(object done, string? what = null)
     {
         lock (Gone)
         {
-            var type = done.GetType().Name;
+            var type = what ?? done.GetType().Name;
             Gone.Add(($"第 {Counts[type] = Counts.GetValueOrDefault(type) + 1} 个 {type}", new(done)));
         }
     }
@@ -49,7 +49,7 @@ public readonly record struct Memory(long WorkingSet, long Private)
     public static unsafe void Trim(Memory before)
     {
         // WinUI 收到终结器的放手以后，要等界面线程有空才真放，之后它拿着的才能再收，所以隔一会儿再来一遍。
-        for (var i = 0; i < 2 || i < (Environment.GetEnvironmentVariable("DJCAT_LEAK") == "rest" ? 40 : 8) && Left().Length > 0; i++)
+        for (var i = 0; i < 2 || i < 8 && Left().Length > 0; i++)
         {
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
             GC.WaitForPendingFinalizers();

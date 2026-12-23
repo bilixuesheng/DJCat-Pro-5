@@ -14,6 +14,9 @@ namespace DJCat.Core.AI;
 /// <param name="HasPeak">有没有双倍时段。</param>
 public sealed record Quota(int Remaining, int Limit, int Cost, bool HasPeak)
 {
+    /// <summary>还没问到时先显示的上限。</summary>
+    public const int DefaultLimit = 15;
+
     public const string PeakHours = "北京时间 9:00–12:00、14:00–18:00";
 
     public bool IsEnough => Remaining >= Cost;
@@ -87,7 +90,7 @@ public sealed partial class AIMarkdown(HttpClient http, string root, Func<string
         {
             var body = new JsonObject { ["content"] = markers.Text, ["machine_id"] = machine() };
             if (settings.CustomStyleEnabled.Value && settings.CustomStyle.Value.Trim() is { Length: > 0 } style) body["custom_style"] = style;
-            if (await Task.Run(() => Attach(markers, cancel), cancel) is { Count: > 0 } images) body["images"] = images;
+            if (await Task.Run(() => Attach(markers, cancel), cancel).WaitAsync(cancel) is { Count: > 0 } images) body["images"] = images;
 
             using var response = await http.Post(_root, body, ThinkingPatience, cancel);
             remaining = Header("X-RateLimit-Remaining");

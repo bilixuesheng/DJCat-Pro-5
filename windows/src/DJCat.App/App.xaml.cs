@@ -5,6 +5,7 @@ using DJCat.App.Projection;
 using DJCat.App.Shell;
 using DJCat.App.Timers;
 using DJCat.Core;
+using DJCat.Core.AI;
 using DJCat.Core.AppStore;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
@@ -22,7 +23,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, Housekeeping Keeper);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Housekeeping Keeper);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
@@ -39,6 +40,7 @@ public partial class App : Application
     private MemoryRelease _memory = null!;
     private MainWindow? _window;
     private readonly Dictionary<Type, DisplayWindow> _displays = []; // 开着的展示窗口，每种至多一扇
+    private readonly CancellationTokenSource _quitting = new();
     private bool _started;
     private Action? _missed; // 主窗口还没建时要说的一句话，建好了再说
 
@@ -88,8 +90,10 @@ public partial class App : Application
         var store = new StoreSession(apps, location, new StoreApi(web, ServerApi.Root), images, Settings.HomePage.PinnedApplicationCards, _folder.AppStoreDownloads, messages);
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
-        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
+        var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
+        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
         Services.Sync.Start();
+        CheckIn();
         TidyStore(apps);
         Services.Runner.Failed += failures =>
         {
@@ -122,6 +126,13 @@ public partial class App : Application
         Task.Run(() => Services.Pasted.Tidy(last, before)); // 出错只记日志
         if (_movedFrom is not null) TellMoved(_movedFrom);
         if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
+    }
+
+    /// <summary>告诉服务端这台电脑打开了一次（Last Seen），第一次还会分到 Machine Code。没网时一直重试到成功或退出。</summary>
+    private async void CheckIn()
+    {
+        try { await Services.AI.Register(TimeProvider.System, _quitting.Token); }
+        catch (OperationCanceledException) { }
     }
 
     private void TellMoved(string old)
@@ -243,6 +254,7 @@ public partial class App : Application
 
     private void Quit()
     {
+        _quitting.Cancel();
         _tray.Dispose();
         Services.Sync.Stop();
         Services.Relocation.Stop();

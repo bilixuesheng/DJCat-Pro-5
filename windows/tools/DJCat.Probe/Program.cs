@@ -1,7 +1,7 @@
 using System.IO;
 using DJCat.Probe;
 
-// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|timers|data|store> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 if (args is ["drag-source", .. var files]) return PasteProbe.OfferDrag(files); // 它自己启动的那一份
@@ -28,6 +28,7 @@ try
         "paste" => PasteProbe.Run,
         "timers" => TimersProbe.Run,
         "data" => DataProbe.Run,
+        "ai" => AIProbe.Run,
         "leak" => LeakProbe.Run,
         "store" => StoreProbe.Run,
         _ => throw new ProbeFailed($"不认识的探测：{what}"),

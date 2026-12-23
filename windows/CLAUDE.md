@@ -28,7 +28,7 @@
 - **不做的：** Pro 5 开发人员选项里只为 Qt 准备的四项和「显示帧率」。
 - **以后要补的小事：**
   - 换了 App Font 以后，`TimeText` 的数字格宽和行高要跟着算（#126）。
-  - 启动时向 `/register` 报到（Last Seen）跟 #114 一起做，「关于」里的「检查更新」跟 #131 一起做。
+  - 「关于」里的「检查更新」跟 #131 一起做。
   - 设置里控制 Pro 6 更新的文字照 Pro 5 叫「C# 通道」。
 
 ## 规则
@@ -46,6 +46,7 @@
 - **拖动排序用 `Shell/SortPanel.cs`**，占哪个格子的规则在 `SortSlots`（与 Pro 5 相同）；**对话框里还要再选东西用 `Shell/PagedDialog.cs` 往里换一页**，WinUI 一次只许开一个对话框。
 - **Markdown 只有一套读法。** `DJCat.Core/Markdown` 把正文读成一块一块的内容（与 GitHub 不同的四处见 `docs/adr/0015`），`DJCat.App/Markdown` 只管画，投送和更新日志共用。`tests/golden/markdown.json` 由 Pro 5 的解析器给出；比 Pro 5 读得好的几处写在 `ReadsBetterThanPro5`。图片能不能读只问 `ImageAddress`，网上的图只经 `ImageDownload`。
 - **往正文里粘贴只走 `Projection/ContentPaster.cs`**（按钮、快捷键、右键菜单、拖入、「插入图片」），先看什么、贴成什么在 `DJCat.Core/Projection/Paste.cs`，网页和 Word 的 HTML 由 `RichText` 转成 Markdown（与 Pro 5 相同，标准答案在 `tests/golden/paste.json`）。图片经 `PastedImages` 存，正文只写短名字；一次粘贴是一步撤销。系统不让以管理员身份运行的程序收拖放，所以 `paste` 探测以普通用户启动。
+- **AI 整理的规则在 `DJCat.Core/AI`**，接口和说法与 Pro 5 相同；边收边显示和光带只走 `Projection/LiveConversion.cs`，额度只经 `QuotaWatch` 问。光带 `Shell/BusyGlow.cs` 是合成器里的几张九宫格图片乘渐变，图片由 `tools/make_glow.py` 画出来，整理时界面线程不参与动画。
 - **“现在几点”只问 `Clock`**，校准只由 `TimeSync` 做（与 Pro 5 相同，理由见 `docs/adr/0012`）；界面和调度都不直接取系统时间。走着的时间用 `Timers/TimeText.cs` 画，每个数字占一格，走秒不晃；它按 Segoe UI 的字高摆，中文字体的行框偏高，直接居中会歪。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。

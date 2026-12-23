@@ -11,15 +11,11 @@ internal static class LeakProbe
     public static void Run(Target target, string shots)
     {
         Environment.SetEnvironmentVariable("DJCAT_RELEASE_SECONDS", "1");
-        Try("关完再开关一扇空窗口", "window");
-        Try("先清空内容，半秒后再关", "defer");
-        Try("多等四秒", "rest");
-        Try("第一次去过设置", "", ("设置", ControlType.RadioButton));
-        Try("第一次去过特别鸣谢", "", ("特别鸣谢", ControlType.RadioButton));
-        Try("第一次去过设置的下一级", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button));
-        Try("第一次开过对话框", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button), ("清除缓存", ControlType.Button), ("取消", ControlType.Button));
-        Try("第一次点右上角关", "mouse");
-        Try("都来，再开关一扇空窗口", "window", ("特别鸣谢", ControlType.RadioButton), ("设置", ControlType.RadioButton), ("应用", ControlType.Button));
+        Try("什么都不做", "");
+        Try("开着时收过垃圾", "gc");
+        Try("开着时收过垃圾，关之前拆干净", "gc strip");
+        Try("小窗口", "mini");
+        Try("小窗口，开着时收过垃圾", "mini gc");
 
         void Try(string what, string variant, params (string Name, ControlType Type)[] visits)
         {
@@ -30,10 +26,10 @@ internal static class LeakProbe
             File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "BackgroundEffect": "None"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"} }""");
             target.Start();
             Console.WriteLine($"—— {what}");
-            for (var i = 0; i < 3; i++)
+            for (var i = 0; i < 4; i++)
             {
                 var window = Target.Wait("主窗口", target.MainWindow, 30);
-                Thread.Sleep(1000);
+                Thread.Sleep(2000);
                 if (i == 0) foreach (var (name, type) in visits)
                 {
                     var found = Target.Find(window, name, type);

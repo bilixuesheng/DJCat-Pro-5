@@ -191,7 +191,8 @@ public sealed partial class MainWindow : Window
                 break;
             case ProjectionEditor editor:
                 editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
-                editor.Hinted += hint => Notify(InfoBarSeverity.Warning, "粘贴", hint, 3);
+                editor.Hinted += (title, hint, seconds) => Notify(InfoBarSeverity.Warning, title, hint, seconds);
+                editor.ConversionFailed += problem => Tell("整理失败", problem);
                 editor.Left += GoHome;
                 break;
             case CountdownEditor countdown:
@@ -205,6 +206,7 @@ public sealed partial class MainWindow : Window
     {
         (_page as SettingsPage)?.NotifyShown();
         (_page as StorePage)?.NotifyShown();
+        (_page as ProjectionEditor)?.NotifyShown();
     }
 
     // ---- 标题栏里的搜索框 ----
@@ -267,8 +269,16 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>问一句；已经有对话框开着时不问，当作没答应。</summary>
-    internal async Task<bool> Ask(string title, string text, string yes) =>
-        !VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(p => p.Child is ContentDialog) && await Dialogs.Ask(Root, title, text, yes);
+    internal async Task<bool> Ask(string title, string text, string yes) => !IsAsking && await Dialogs.Ask(Root, title, text, yes);
+
+    /// <summary>要看过才算的消息；已经有对话框开着时改成提示。</summary>
+    private async void Tell(string title, string text)
+    {
+        if (IsAsking) Notify(InfoBarSeverity.Error, title, text, 10);
+        else await Dialogs.Tell(Root, title, text);
+    }
+
+    private bool IsAsking => VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(p => p.Child is ContentDialog);
 
     internal void HideToTray()
     {
@@ -282,6 +292,17 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
         AppWindow.Show();
         Activate();
+        var leak = Environment.GetEnvironmentVariable("DJCAT_LEAK") ?? "";
+        if (leak.Contains("mini")) Mini.OpenAll();
+        if (leak.Contains("gc")) Later.Do(TimeSpan.FromMilliseconds(800), () => Task.Run(() =>
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true);
+                GC.WaitForPendingFinalizers();
+            }
+            DJCat.Core.Diagnostics.Log.Info("开着时收过一次垃圾");
+        }));
         AppWindow.MoveInZOrderAtTop();
         NotifyShown();
     }
@@ -302,15 +323,16 @@ public sealed partial class MainWindow : Window
         }
         PageHost.Content = null;
         SystemBackdrop = null;
-        var leak = Environment.GetEnvironmentVariable("DJCAT_LEAK");
-        if (leak == "defer")
+        var leak = Environment.GetEnvironmentVariable("DJCAT_LEAK") ?? "";
+        if (leak.Contains("strip"))
         {
             SetTitleBar(null);
             Content = null;
-            Later.Do(TimeSpan.FromMilliseconds(500), Close);
+            _pages.Clear();
+            _page = null;
         }
-        else Close();
-        if (leak == "window") new Window().Close();
+        Close();
+        if (leak.Contains("mini")) Mini.CloseAll();
         Memory.LetGo(this);
     }
 }

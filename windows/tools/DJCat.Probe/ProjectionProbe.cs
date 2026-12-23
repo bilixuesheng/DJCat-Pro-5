@@ -150,7 +150,7 @@ internal static class ProjectionProbe
 
     private static bool? Active(Ui ui) => (bool?)ui.Saved("Broadcast", "LastBroadcast")?["active"];
 
-    private static string Text(Ui ui, string box) => ((ValuePattern)ui.Find(box, ControlType.Edit).GetCurrentPattern(ValuePattern.Pattern)).Current.Value.ReplaceLineEndings("\n");
+    internal static string Text(Ui ui, string box) => ((ValuePattern)ui.Find(box, ControlType.Edit).GetCurrentPattern(ValuePattern.Pattern)).Current.Value.ReplaceLineEndings("\n");
 
     private static IEnumerable<string> Names(nint window) => AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().Select(e => e.Current.Name).ToList();
 
@@ -179,7 +179,7 @@ internal static class ProjectionProbe
         return right < 0 ? default : (left, top, right - left + 1, bottom - top + 1);
     }
 
-    private static void Paint(string path, int width, int height, (byte R, byte G, byte B) color)
+    internal static void Paint(string path, int width, int height, (byte R, byte G, byte B) color)
     {
         var pixels = new byte[width * height * 3];
         for (var i = 0; i < pixels.Length; i += 3) (pixels[i], pixels[i + 1], pixels[i + 2]) = color;

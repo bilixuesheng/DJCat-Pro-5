@@ -40,6 +40,7 @@
     <!-- 横幅的预设图、倒计时的提示音和鸣谢里的头像与 Pro 5 共用一份。 -->
     <Content Include="..\..\..\app\assets\home.png;..\..\..\app\assets\luoxiaoheimiao*.jpg" Link="Assets\Banner\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\15.wav;..\..\..\app\assets\end.wav" Link="Assets\Sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\app\assets\deepseek.png" Link="Assets\deepseek.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\support\*" Link="Assets\Support\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

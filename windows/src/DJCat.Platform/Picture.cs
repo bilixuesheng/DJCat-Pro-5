@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using DJCat.Core.Diagnostics;
 using DJCat.Core.Markdown;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
@@ -92,6 +94,46 @@ public static class Picture
             return (await BitmapDecoder.CreateAsync(stream)).DecoderInformation.FileExtensions.Select(e => e.ToLowerInvariant()).FirstOrDefault(ImageAddress.Extensions.Contains);
         }
         catch (PictureException) { return null; }
+    }
+
+    // 给 AI 看的图：长边再长也看不出更多，服务端一张最多收 1.5 MB。
+    private const double LongestForAI = 2400;
+    private const int LargestForAI = 1_500_000;
+
+    /// <summary>读一张图，压成能发给 AI 的 JPEG；读不出来、怎么压都太大的是 null。</summary>
+    public static async Task<byte[]?> ForAI(ImageAddress address, CancellationToken cancel)
+    {
+        try
+        {
+            var data = await Read(address, cancel).ConfigureAwait(false);
+            var remote = address.Place == ImagePlace.Remote;
+            using var bitmap = await Decode(data, remote ? 8192u : 30_000u, remote ? 20_000_000L : 100_000_000L, (width, height) => LongestForAI / Math.Max(width, height)).ConfigureAwait(false);
+            var pixels = new byte[4 * bitmap.PixelWidth * bitmap.PixelHeight];
+            bitmap.CopyToBuffer(pixels.AsBuffer());
+            for (var i = 0; i < pixels.Length; i += 4) // 透明处垫白；颜色已经乘过透明度，加上缺的那一份就是
+            {
+                var white = (byte)(255 - pixels[i + 3]);
+                (pixels[i], pixels[i + 1], pixels[i + 2]) = ((byte)(pixels[i] + white), (byte)(pixels[i + 1] + white), (byte)(pixels[i + 2] + white));
+            }
+            foreach (var quality in (float[])[0.85f, 0.75f, 0.65f, 0.55f, 0.45f])
+            {
+                cancel.ThrowIfCancellationRequested();
+                using var stream = new InMemoryRandomAccessStream();
+                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, stream, [new("ImageQuality", new(quality, PropertyType.Single))]);
+                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, pixels);
+                await encoder.FlushAsync();
+                if (stream.Size > LargestForAI) continue;
+                var file = new MemoryStream((int)stream.Size);
+                await stream.AsStreamForRead().CopyToAsync(file, cancel).ConfigureAwait(false);
+                return file.ToArray();
+            }
+            return null;
+        }
+        catch (PictureException e)
+        {
+            Log.Warn($"这张图 AI 看不到：{address.Name}，{e.Message}", e.InnerException);
+            return null;
+        }
     }
 
     /// <summary>把剪贴板里的截图存成 PNG。有的程序给的透明度全是 0，那不是真的看不见，按不透明存。</summary>

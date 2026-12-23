@@ -15,7 +15,7 @@ internal static class SettingTree
     {
         var settings = services.Settings;
         var root = new SettingSection("设置");
-        AddProjection(root, settings.Projection);
+        AddProjection(root, settings.Projection, settings.AIMarkdown);
         AddCountdown(root, settings.Countdown);
         AddClock(root, settings.Clock);
         TimeCards.AddTo(root, settings.Time, services.Clock, services.Sync);
@@ -30,10 +30,11 @@ internal static class SettingTree
         return root;
     }
 
-    private static void AddProjection(SettingSection root, ProjectionSettings s)
+    private static void AddProjection(SettingSection root, ProjectionSettings s, AIMarkdownSettings ai)
     {
-        var section = root.Add(new("全屏投送", "FULL_SCREEN", "投送窗口、操作按钮和关闭行为"));
+        var section = root.Add(new("全屏投送", "FULL_SCREEN", "投送窗口、AI 整理、操作按钮和关闭行为"));
         section.Add(new SettingSection("背景", "PALETTE", "投送窗口的背景、颜色和缩放").Linked(Background(s, "跟随主题", "选择跟随主题、纯色或图片背景", "自定义投送背景", "选择全屏投送使用的本地背景图片")));
+        AICards.AddTo(section, ai);
         section.Heading("窗口与显示").Cards(
                 Items.Toggle("APPLICATION", "显示任务栏", "全屏投送时显示任务栏，方便切换应用并避免 Windows 进入免打扰模式", s.ShowTaskbar),
                 Items.Toggle("PIN", "全屏时置顶", "全屏投送窗口始终显示在最顶层", s.TopmostInFullscreen),

@@ -76,8 +76,8 @@ public sealed partial class SettingsPage : Page, IReleasable
         var stack = new StackPanel();
         foreach (var item in group.Items)
         {
-            List<Border> rows = [new() { Child = SettingCard.For(item, _bindings) }];
-            foreach (var option in item.Options?.Invoke(_bindings) ?? []) rows.Add(new() { Child = option, Padding = new(48, 4, 16, 4) }); // 与上面的标题对齐
+            List<Border> rows = [item.Whole is { } whole ? Below(whole(_bindings), 12) : new() { Child = SettingCard.For(item, _bindings) }];
+            foreach (var option in item.Options?.Invoke(_bindings) ?? []) rows.Add(Below(option, 4));
             foreach (var row in rows)
             {
                 if (stack.Children.Count > 0) row.Style = (Style)Application.Current.Resources["CardDividerStyle"];
@@ -92,6 +92,8 @@ public sealed partial class SettingsPage : Page, IReleasable
             }
         }
         return new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = stack };
+
+        static Border Below(FrameworkElement content, double space) => new() { Child = content, Padding = new(48, space, 16, space) }; // 与上面的标题对齐
     }
 
     bool IReleasable.CanRelease => true; // 改了就已经存了
