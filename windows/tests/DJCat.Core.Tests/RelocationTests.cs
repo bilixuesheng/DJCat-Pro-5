@@ -179,10 +179,15 @@ public sealed class RelocationTests : IDisposable, IMessages
     public async Task NothingChangesWhileAnApplicationIsBusy()
     {
         await _session.Reload();
+        using var answered = new ManualResetEventSlim();
+        (_host.NeedsAdministrator, _host.DuringUac) = (true, answered.Wait); // 停在 UAC 上，不然应用一眨眼就打开了
         var opening = _session.Open(_session.Apps[0]);
-        Assert.True(_session.IsWorking);
-        await Session().Change(Target);
-        Assert.StartsWith("Warning 暂时不能更改", Assert.Single(_notices));
+        try
+        {
+            await Session().Change(Target);
+            Assert.StartsWith("Warning 暂时不能更改", Assert.Single(_notices));
+        }
+        finally { answered.Set(); }
         await opening;
     }
 
