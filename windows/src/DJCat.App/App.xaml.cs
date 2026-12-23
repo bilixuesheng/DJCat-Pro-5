@@ -1,0 +1,86 @@
+using DJCat.App.Shell;
+using DJCat.Core.Diagnostics;
+using DJCat.Core.Settings;
+using DJCat.Core.Storage;
+using DJCat.Platform;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+
+namespace DJCat.App;
+
+/// <summary>
+/// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
+/// </summary>
+public partial class App : Application
+{
+    private readonly DataFolder _folder;
+    private readonly SingleInstance _instance;
+    private readonly bool _silent;
+    private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
+    private SettingsFile _file = null!;
+    private Theme _theme = null!;
+    private TrayIcon _tray = null!;
+    private MainWindow? _window;
+    private bool _started;
+
+    public App(DataFolder folder, SingleInstance instance, bool silent)
+    {
+        (_folder, _instance, _silent) = (folder, instance, silent);
+        UnhandledException += (_, e) =>
+        {
+            if (!_started) return; // 还没起来就出错，交给 Program 说明后结束
+            e.Handled = true;
+            Log.Error("未处理的程序异常", e.Exception);
+            _window?.ReportError(e.Exception);
+        };
+        InitializeComponent();
+    }
+
+    public AppSettings Settings { get; private set; } = null!;
+
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
+        try { Start(); }
+        catch (Exception e) { Program.Die(e); }
+    }
+
+    private void Start()
+    {
+        _file = new SettingsFile(_folder.Settings);
+        if (_file.CorruptCopy is { } copy) Log.Warn($"设置文件读不懂，已改用默认设置，原文件留在 {copy}");
+        _file.SaveFailed += e => Log.Warn("设置存盘失败，稍后再试", e);
+        Settings = new AppSettings(_file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
+        SettingsMigration.Run(Settings);
+        _theme = new Theme(Settings.Personalization);
+
+        _tray = new TrayIcon(Path.Combine(_folder.App, "Assets", "logo.ico"), Name(Settings.Personalization.TrayTooltip.Value));
+        Settings.Personalization.TrayTooltip.Changed += text => _tray.Tooltip = Name(text);
+        _tray.Clicked += ShowMainWindow;
+        _tray.MenuRequested += at =>
+        {
+            switch (_tray.ShowMenu(at, "主页", null, "退出程序"))
+            {
+                case 0: ShowMainWindow(); break;
+                case 2: Quit(); break;
+            }
+        };
+        _instance.WhenOpenedAgain(() => _queue.TryEnqueue(ShowMainWindow));
+
+        _started = true;
+        if (!_silent) ShowMainWindow();
+    }
+
+    private static string Name(string custom) => custom.Trim() is { Length: > 0 } name ? name : Program.Name;
+
+    private void ShowMainWindow() => (_window ??= new MainWindow(Settings, _theme)).Open();
+
+    private void Quit()
+    {
+        _tray.Dispose();
+        _window?.CloseForGood();
+        try { _file.Dispose(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("退出时设置没能存盘", e); }
+        Exit();
+    }
+}

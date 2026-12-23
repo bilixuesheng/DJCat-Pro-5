@@ -1,0 +1,76 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Automation;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+
+namespace DJCat.Probe;
+
+internal sealed class ProbeFailed(string message) : Exception(message);
+
+/// <summary>被探测的电教猫：一个进程和它的窗口。</summary>
+internal sealed class Target(string exe) : IDisposable
+{
+    public string Folder => Path.GetDirectoryName(Path.GetFullPath(exe))!;
+    public string Data => Path.Combine(Folder, "DJCatPro");
+    public string SettingsFile => Path.Combine(Data, "UserConfig.json");
+    public Process Process { get; private set; } = null!;
+
+    public void Start(params string[] arguments) => Process = Launch(arguments);
+
+    public Process Launch(params string[] arguments) => Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments) { UseShellExecute = false })!;
+
+    /// <summary>这个进程现在看得见的顶层窗口。</summary>
+    public unsafe IReadOnlyList<(nint Handle, string Title, RECT Rect)> Windows()
+    {
+        var found = new List<(nint, string, RECT)>();
+        PInvoke.EnumWindows((window, state) =>
+        {
+            uint id;
+            _ = PInvoke.GetWindowThreadProcessId(window, &id);
+            if (id != Process.Id || !PInvoke.IsWindowVisible(window)) return true;
+            PInvoke.GetWindowRect(window, out var rect);
+            if (rect.Width <= 1 || rect.Height <= 1) return true;
+            var text = stackalloc char[256];
+            var length = PInvoke.GetWindowText(window, text, 256);
+            found.Add(((nint)window.Value, new string(text, 0, length), rect));
+            return true;
+        }, 0);
+        return found;
+    }
+
+    public nint MainWindow() => Windows().FirstOrDefault(w => w.Title.StartsWith("电教猫") || w.Title == "探测标题").Handle;
+
+    public static AutomationElement Find(nint window, string name, ControlType? type = null, double seconds = 10)
+    {
+        var root = AutomationElement.FromHandle(window);
+        Condition condition = new OrCondition(new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.AutomationIdProperty, name));
+        if (type is not null) condition = new AndCondition(condition, new PropertyCondition(AutomationElement.ControlTypeProperty, type));
+        return Wait($"界面上的“{name}”", () => root.FindFirst(TreeScope.Descendants, condition), seconds);
+    }
+
+    public static T Wait<T>(string what, Func<T?> look, double seconds = 15)
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            if (look() is { } found && !(found is false) && !(found is nint and 0)) return found;
+            if (clock.Elapsed.TotalSeconds > seconds) throw new ProbeFailed($"等了 {seconds} 秒没等到：{what}");
+            Thread.Sleep(50);
+        }
+    }
+
+    public string Log() => string.Concat(Directory.Exists(Path.Combine(Data, "Log")) ? Directory.GetFiles(Path.Combine(Data, "Log")).Select(ReadShared) : []);
+
+    private static string ReadShared(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
+    }
+
+    public void Dispose()
+    {
+        try { if (!Process.HasExited) Process.Kill(); }
+        catch (InvalidOperationException) { }
+    }
+}

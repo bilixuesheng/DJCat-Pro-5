@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DJCat.App/DJCat.App.csproj">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/DJCat.Core/DJCat.Core.csproj" />
+    <Project Path="src/DJCat.Platform/DJCat.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DJCat.Core.Tests/DJCat.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/DJCat.Probe/DJCat.Probe.csproj" />
+  </Folder>
+</Solution>

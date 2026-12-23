@@ -1,0 +1,2004 @@
+{
+ "schema": [
+  {
+   "group": "AIMarkdown",
+   "name": "CustomStyle",
+   "default": ""
+  },
+  {
+   "group": "AIMarkdown",
+   "name": "CustomStyleEnabled",
+   "default": false
+  },
+  {
+   "group": "AIMarkdown",
+   "name": "MachineCode",
+   "default": ""
+  },
+  {
+   "group": "AppStore",
+   "name": "InstallLocation",
+   "default": ""
+  },
+  {
+   "group": "AppStore",
+   "name": "Relocation",
+   "default": {}
+  },
+  {
+   "group": "Banner",
+   "name": "BannerBrightness",
+   "default": 100
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImagePath",
+   "default": ""
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImageSource",
+   "default": "预设: 罗小黑"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerScaleMode",
+   "default": "缩放(中)"
+  },
+  {
+   "group": "Banner",
+   "name": "ShowBanner",
+   "default": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "ActionButtonPosition",
+   "default": "右下角"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundColor",
+   "default": "#ff316531"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundImagePath",
+   "default": ""
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundMode",
+   "default": "主题色"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundScaleMode",
+   "default": "缩放(中)"
+  },
+  {
+   "group": "Broadcast",
+   "name": "ConfirmBeforeClose",
+   "default": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "LastBroadcast",
+   "default": {}
+  },
+  {
+   "group": "Broadcast",
+   "name": "MarkdownEnabled",
+   "default": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "OrganizeMarkdownBeforeBroadcast",
+   "default": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "RestoreAtStartup",
+   "default": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "ShowMainWindowAfterClose",
+   "default": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "ShowTaskbar",
+   "default": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "Title",
+   "default": ""
+  },
+  {
+   "group": "Broadcast",
+   "name": "TopmostInFullscreen",
+   "default": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "TopmostInWindowed",
+   "default": true
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlock",
+   "default": false
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockMode",
+   "default": "auto"
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotateDays",
+   "default": 3
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotatedOn",
+   "default": ""
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockTipDismissed",
+   "default": false
+  },
+  {
+   "group": "Compatibility",
+   "name": "DisguisedProductName",
+   "default": "DJCat Pro"
+  },
+  {
+   "group": "Countdown",
+   "name": "ActionButtonPosition",
+   "default": "右下角"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundColor",
+   "default": "#ff316531"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundImagePath",
+   "default": ""
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundMode",
+   "default": "主题色"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundScaleMode",
+   "default": "缩放(中)"
+  },
+  {
+   "group": "Countdown",
+   "name": "ConfirmBeforeClose",
+   "default": true
+  },
+  {
+   "group": "Countdown",
+   "name": "ConfirmBeforeReset",
+   "default": true
+  },
+  {
+   "group": "Countdown",
+   "name": "ShowMainWindowAfterClose",
+   "default": true
+  },
+  {
+   "group": "Countdown",
+   "name": "ShowTaskbar",
+   "default": true
+  },
+  {
+   "group": "Countdown",
+   "name": "TopmostInFullscreen",
+   "default": false
+  },
+  {
+   "group": "Countdown",
+   "name": "TopmostInWindowed",
+   "default": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ActionButtonPosition",
+   "default": "右下角"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundColor",
+   "default": "#ff316531"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundImagePath",
+   "default": ""
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundMode",
+   "default": "主题色"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundScaleMode",
+   "default": "缩放(中)"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ConfirmBeforeClose",
+   "default": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ShowMainWindowAfterClose",
+   "default": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ShowTaskbar",
+   "default": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "StartWindowed",
+   "default": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "TopmostInFullscreen",
+   "default": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "TopmostInWindowed",
+   "default": true
+  },
+  {
+   "group": "HomePage",
+   "name": "CardOrder",
+   "default": [
+    "全屏投送",
+    "考试倒计时",
+    "全屏时钟",
+    "定时播报",
+    "自动任务",
+    "定时关机"
+   ]
+  },
+  {
+   "group": "HomePage",
+   "name": "CustomCards",
+   "default": []
+  },
+  {
+   "group": "HomePage",
+   "name": "PinnedApplicationCards",
+   "default": []
+  },
+  {
+   "group": "HomePage",
+   "name": "SchemaVersion",
+   "default": 0
+  },
+  {
+   "group": "HomePage",
+   "name": "VisibleDefaultCards",
+   "default": [
+    "全屏投送",
+    "考试倒计时",
+    "全屏时钟",
+    "定时播报",
+    "自动任务",
+    "定时关机"
+   ]
+  },
+  {
+   "group": "Personalization",
+   "name": "AppFont",
+   "default": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "AppFontMode",
+   "default": "统一"
+  },
+  {
+   "group": "Personalization",
+   "name": "ApplicationIconPath",
+   "default": ""
+  },
+  {
+   "group": "Personalization",
+   "name": "ApplicationIconSource",
+   "default": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "BackgroundEffect",
+   "default": "Mica"
+  },
+  {
+   "group": "Personalization",
+   "name": "CjkFont",
+   "default": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "CustomThemeColor",
+   "default": "#ff316531"
+  },
+  {
+   "group": "Personalization",
+   "name": "HasCustomThemeColor",
+   "default": null
+  },
+  {
+   "group": "Personalization",
+   "name": "LatinFont",
+   "default": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "ShowCreditsPage",
+   "default": true
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeColorPreset",
+   "default": "树人绿"
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeMode",
+   "default": "System"
+  },
+  {
+   "group": "Personalization",
+   "name": "TrayTooltip",
+   "default": ""
+  },
+  {
+   "group": "Personalization",
+   "name": "WindowTitle",
+   "default": ""
+  },
+  {
+   "group": "Personalization",
+   "name": "WindowTransition",
+   "default": true
+  },
+  {
+   "group": "Schedule",
+   "name": "BroadcastTasksEnabled",
+   "default": true
+  },
+  {
+   "group": "Schedule",
+   "name": "HomeCardTaskState",
+   "default": {}
+  },
+  {
+   "group": "Schedule",
+   "name": "HomeCardTasks",
+   "default": []
+  },
+  {
+   "group": "Schedule",
+   "name": "HomeCardTasksEnabled",
+   "default": true
+  },
+  {
+   "group": "Schedule",
+   "name": "ShutdownTasks",
+   "default": []
+  },
+  {
+   "group": "Schedule",
+   "name": "ShutdownTasksEnabled",
+   "default": true
+  },
+  {
+   "group": "Schedule",
+   "name": "Tasks",
+   "default": []
+  },
+  {
+   "group": "Software",
+   "name": "AutoRun",
+   "default": false
+  },
+  {
+   "group": "Software",
+   "name": "CheckUpdateAtStartUp",
+   "default": true
+  },
+  {
+   "group": "Software",
+   "name": "Geometry",
+   "default": "0,0,0,0"
+  },
+  {
+   "group": "Time",
+   "name": "CustomServer",
+   "default": ""
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "default": 0.0
+  },
+  {
+   "group": "Time",
+   "name": "DailyDriftEnabled",
+   "default": false
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "default": 0.0
+  },
+  {
+   "group": "Time",
+   "name": "OffsetDate",
+   "default": ""
+  },
+  {
+   "group": "Time",
+   "name": "OffsetEnabled",
+   "default": false
+  },
+  {
+   "group": "Time",
+   "name": "OffsetExemptions",
+   "default": []
+  },
+  {
+   "group": "Time",
+   "name": "Server",
+   "default": "阿里云"
+  },
+  {
+   "group": "Time",
+   "name": "SyncEnabled",
+   "default": true
+  },
+  {
+   "group": "Tray",
+   "name": "HomeCardKeys",
+   "default": []
+  },
+  {
+   "group": "Tray",
+   "name": "HomeCardsInSubmenu",
+   "default": false
+  },
+  {
+   "group": "Tray",
+   "name": "IconPath",
+   "default": ""
+  },
+  {
+   "group": "Tray",
+   "name": "IconSource",
+   "default": "跟随软件图标"
+  },
+  {
+   "group": "Tray",
+   "name": "LeftClickAction",
+   "default": "ShowWindow"
+  },
+  {
+   "group": "Tray",
+   "name": "ShowBroadcastAction",
+   "default": true
+  },
+  {
+   "group": "Tray",
+   "name": "ShowHomeCardTaskAction",
+   "default": true
+  },
+  {
+   "group": "Tray",
+   "name": "ShowShutdownAction",
+   "default": true
+  }
+ ],
+ "cases": [
+  {
+   "group": "AIMarkdown",
+   "name": "CustomStyle",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "AIMarkdown",
+   "name": "CustomStyle",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "AIMarkdown",
+   "name": "CustomStyleEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "AIMarkdown",
+   "name": "CustomStyleEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "AIMarkdown",
+   "name": "MachineCode",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "AIMarkdown",
+   "name": "MachineCode",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "AppStore",
+   "name": "InstallLocation",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "AppStore",
+   "name": "InstallLocation",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerBrightness",
+   "stored": 0,
+   "expected": 0
+  },
+  {
+   "group": "Banner",
+   "name": "BannerBrightness",
+   "stored": 100,
+   "expected": 100
+  },
+  {
+   "group": "Banner",
+   "name": "BannerBrightness",
+   "stored": -1,
+   "expected": 0
+  },
+  {
+   "group": "Banner",
+   "name": "BannerBrightness",
+   "stored": 101,
+   "expected": 100
+  },
+  {
+   "group": "Banner",
+   "name": "BannerBrightness",
+   "stored": 50,
+   "expected": 50
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImagePath",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImagePath",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImageSource",
+   "stored": "预设: 树人门",
+   "expected": "预设: 树人门"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImageSource",
+   "stored": "预设: 罗小黑",
+   "expected": "预设: 罗小黑"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImageSource",
+   "stored": "预设: 罗小黑（2）",
+   "expected": "预设: 罗小黑（2）"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImageSource",
+   "stored": "预设: 罗小黑（3）",
+   "expected": "预设: 罗小黑（3）"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerImageSource",
+   "stored": "自定义",
+   "expected": "自定义"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerScaleMode",
+   "stored": "拉伸",
+   "expected": "拉伸"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerScaleMode",
+   "stored": "缩放(上)",
+   "expected": "缩放(上)"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerScaleMode",
+   "stored": "缩放(中)",
+   "expected": "缩放(中)"
+  },
+  {
+   "group": "Banner",
+   "name": "BannerScaleMode",
+   "stored": "缩放(下)",
+   "expected": "缩放(下)"
+  },
+  {
+   "group": "Banner",
+   "name": "ShowBanner",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Banner",
+   "name": "ShowBanner",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "ActionButtonPosition",
+   "stored": "左下角",
+   "expected": "左下角"
+  },
+  {
+   "group": "Broadcast",
+   "name": "ActionButtonPosition",
+   "stored": "右下角",
+   "expected": "右下角"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundColor",
+   "stored": "#ff102030",
+   "expected": "#ff102030"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundColor",
+   "stored": "#80abcdef",
+   "expected": "#80abcdef"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundColor",
+   "stored": "#A1b2C3",
+   "expected": "#ffa1b2c3"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundColor",
+   "stored": "#1af",
+   "expected": "#ff11aaff"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundImagePath",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundImagePath",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundMode",
+   "stored": "主题色",
+   "expected": "主题色"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundMode",
+   "stored": "纯色",
+   "expected": "纯色"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundMode",
+   "stored": "图片",
+   "expected": "图片"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundScaleMode",
+   "stored": "拉伸",
+   "expected": "拉伸"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(上)",
+   "expected": "缩放(上)"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(中)",
+   "expected": "缩放(中)"
+  },
+  {
+   "group": "Broadcast",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(下)",
+   "expected": "缩放(下)"
+  },
+  {
+   "group": "Broadcast",
+   "name": "ConfirmBeforeClose",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "ConfirmBeforeClose",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "MarkdownEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "MarkdownEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "OrganizeMarkdownBeforeBroadcast",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "OrganizeMarkdownBeforeBroadcast",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "RestoreAtStartup",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "RestoreAtStartup",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "ShowMainWindowAfterClose",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "ShowMainWindowAfterClose",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "ShowTaskbar",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "ShowTaskbar",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "Title",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Broadcast",
+   "name": "Title",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Broadcast",
+   "name": "TopmostInFullscreen",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "TopmostInFullscreen",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Broadcast",
+   "name": "TopmostInWindowed",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Broadcast",
+   "name": "TopmostInWindowed",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlock",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlock",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockMode",
+   "stored": "auto",
+   "expected": "auto"
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockMode",
+   "stored": "manual",
+   "expected": "manual"
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotateDays",
+   "stored": 1,
+   "expected": 1
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotateDays",
+   "stored": 30,
+   "expected": 30
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotateDays",
+   "stored": 0,
+   "expected": 1
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotateDays",
+   "stored": 31,
+   "expected": 30
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotateDays",
+   "stored": 15,
+   "expected": 15
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotatedOn",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockRotatedOn",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockTipDismissed",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Compatibility",
+   "name": "AntiPopupBlockTipDismissed",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Compatibility",
+   "name": "DisguisedProductName",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Compatibility",
+   "name": "DisguisedProductName",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Countdown",
+   "name": "ActionButtonPosition",
+   "stored": "左下角",
+   "expected": "左下角"
+  },
+  {
+   "group": "Countdown",
+   "name": "ActionButtonPosition",
+   "stored": "右下角",
+   "expected": "右下角"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundColor",
+   "stored": "#ff102030",
+   "expected": "#ff102030"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundColor",
+   "stored": "#80abcdef",
+   "expected": "#80abcdef"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundColor",
+   "stored": "#A1b2C3",
+   "expected": "#ffa1b2c3"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundColor",
+   "stored": "#1af",
+   "expected": "#ff11aaff"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundImagePath",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundImagePath",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundMode",
+   "stored": "主题色",
+   "expected": "主题色"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundMode",
+   "stored": "纯色",
+   "expected": "纯色"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundMode",
+   "stored": "图片",
+   "expected": "图片"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundScaleMode",
+   "stored": "拉伸",
+   "expected": "拉伸"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(上)",
+   "expected": "缩放(上)"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(中)",
+   "expected": "缩放(中)"
+  },
+  {
+   "group": "Countdown",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(下)",
+   "expected": "缩放(下)"
+  },
+  {
+   "group": "Countdown",
+   "name": "ConfirmBeforeClose",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Countdown",
+   "name": "ConfirmBeforeClose",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Countdown",
+   "name": "ConfirmBeforeReset",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Countdown",
+   "name": "ConfirmBeforeReset",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Countdown",
+   "name": "ShowMainWindowAfterClose",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Countdown",
+   "name": "ShowMainWindowAfterClose",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Countdown",
+   "name": "ShowTaskbar",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Countdown",
+   "name": "ShowTaskbar",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Countdown",
+   "name": "TopmostInFullscreen",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Countdown",
+   "name": "TopmostInFullscreen",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Countdown",
+   "name": "TopmostInWindowed",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Countdown",
+   "name": "TopmostInWindowed",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ActionButtonPosition",
+   "stored": "左下角",
+   "expected": "左下角"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ActionButtonPosition",
+   "stored": "右下角",
+   "expected": "右下角"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundColor",
+   "stored": "#ff102030",
+   "expected": "#ff102030"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundColor",
+   "stored": "#80abcdef",
+   "expected": "#80abcdef"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundColor",
+   "stored": "#A1b2C3",
+   "expected": "#ffa1b2c3"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundColor",
+   "stored": "#1af",
+   "expected": "#ff11aaff"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundImagePath",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundImagePath",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundMode",
+   "stored": "主题色",
+   "expected": "主题色"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundMode",
+   "stored": "纯色",
+   "expected": "纯色"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundMode",
+   "stored": "图片",
+   "expected": "图片"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundScaleMode",
+   "stored": "拉伸",
+   "expected": "拉伸"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(上)",
+   "expected": "缩放(上)"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(中)",
+   "expected": "缩放(中)"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "BackgroundScaleMode",
+   "stored": "缩放(下)",
+   "expected": "缩放(下)"
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ConfirmBeforeClose",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ConfirmBeforeClose",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ShowMainWindowAfterClose",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ShowMainWindowAfterClose",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ShowTaskbar",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "ShowTaskbar",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "StartWindowed",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "StartWindowed",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "TopmostInFullscreen",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "TopmostInFullscreen",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "TopmostInWindowed",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "FullscreenClock",
+   "name": "TopmostInWindowed",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Personalization",
+   "name": "AppFont",
+   "stored": "默认",
+   "expected": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "AppFont",
+   "stored": "跟随系统",
+   "expected": "跟随系统"
+  },
+  {
+   "group": "Personalization",
+   "name": "AppFont",
+   "stored": "Microsoft YaHei UI",
+   "expected": "Microsoft YaHei UI"
+  },
+  {
+   "group": "Personalization",
+   "name": "AppFontMode",
+   "stored": "统一",
+   "expected": "统一"
+  },
+  {
+   "group": "Personalization",
+   "name": "AppFontMode",
+   "stored": "中西文分开",
+   "expected": "中西文分开"
+  },
+  {
+   "group": "Personalization",
+   "name": "ApplicationIconPath",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Personalization",
+   "name": "ApplicationIconPath",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Personalization",
+   "name": "ApplicationIconSource",
+   "stored": "默认",
+   "expected": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "ApplicationIconSource",
+   "stored": "自定义",
+   "expected": "自定义"
+  },
+  {
+   "group": "Personalization",
+   "name": "BackgroundEffect",
+   "stored": "Acrylic",
+   "expected": "Acrylic"
+  },
+  {
+   "group": "Personalization",
+   "name": "BackgroundEffect",
+   "stored": "Mica",
+   "expected": "Mica"
+  },
+  {
+   "group": "Personalization",
+   "name": "BackgroundEffect",
+   "stored": "MicaAlt",
+   "expected": "MicaAlt"
+  },
+  {
+   "group": "Personalization",
+   "name": "BackgroundEffect",
+   "stored": "Aero",
+   "expected": "Aero"
+  },
+  {
+   "group": "Personalization",
+   "name": "BackgroundEffect",
+   "stored": "None",
+   "expected": "None"
+  },
+  {
+   "group": "Personalization",
+   "name": "CjkFont",
+   "stored": "默认",
+   "expected": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "CjkFont",
+   "stored": "跟随系统",
+   "expected": "跟随系统"
+  },
+  {
+   "group": "Personalization",
+   "name": "CjkFont",
+   "stored": "Microsoft YaHei UI",
+   "expected": "Microsoft YaHei UI"
+  },
+  {
+   "group": "Personalization",
+   "name": "CustomThemeColor",
+   "stored": "#ff102030",
+   "expected": "#ff102030"
+  },
+  {
+   "group": "Personalization",
+   "name": "CustomThemeColor",
+   "stored": "#80abcdef",
+   "expected": "#80abcdef"
+  },
+  {
+   "group": "Personalization",
+   "name": "CustomThemeColor",
+   "stored": "#A1b2C3",
+   "expected": "#ffa1b2c3"
+  },
+  {
+   "group": "Personalization",
+   "name": "CustomThemeColor",
+   "stored": "#1af",
+   "expected": "#ff11aaff"
+  },
+  {
+   "group": "Personalization",
+   "name": "LatinFont",
+   "stored": "默认",
+   "expected": "默认"
+  },
+  {
+   "group": "Personalization",
+   "name": "LatinFont",
+   "stored": "跟随系统",
+   "expected": "跟随系统"
+  },
+  {
+   "group": "Personalization",
+   "name": "LatinFont",
+   "stored": "Microsoft YaHei UI",
+   "expected": "Microsoft YaHei UI"
+  },
+  {
+   "group": "Personalization",
+   "name": "ShowCreditsPage",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Personalization",
+   "name": "ShowCreditsPage",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeColorPreset",
+   "stored": "树人绿",
+   "expected": "树人绿"
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeColorPreset",
+   "stored": "系统蓝",
+   "expected": "系统蓝"
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeColorPreset",
+   "stored": "罗小黑",
+   "expected": "罗小黑"
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeColorPreset",
+   "stored": "自定义",
+   "expected": "自定义"
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeMode",
+   "stored": "Light",
+   "expected": "Light"
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeMode",
+   "stored": "Dark",
+   "expected": "Dark"
+  },
+  {
+   "group": "Personalization",
+   "name": "ThemeMode",
+   "stored": "System",
+   "expected": "System"
+  },
+  {
+   "group": "Personalization",
+   "name": "TrayTooltip",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Personalization",
+   "name": "TrayTooltip",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Personalization",
+   "name": "WindowTitle",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Personalization",
+   "name": "WindowTitle",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Personalization",
+   "name": "WindowTransition",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Personalization",
+   "name": "WindowTransition",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Schedule",
+   "name": "BroadcastTasksEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Schedule",
+   "name": "BroadcastTasksEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Schedule",
+   "name": "HomeCardTasksEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Schedule",
+   "name": "HomeCardTasksEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Schedule",
+   "name": "ShutdownTasksEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Schedule",
+   "name": "ShutdownTasksEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Software",
+   "name": "AutoRun",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Software",
+   "name": "AutoRun",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Software",
+   "name": "CheckUpdateAtStartUp",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Software",
+   "name": "CheckUpdateAtStartUp",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Software",
+   "name": "Geometry",
+   "stored": "10,20,1100,700",
+   "expected": "10,20,1100,700"
+  },
+  {
+   "group": "Software",
+   "name": "Geometry",
+   "stored": "-8,-8,1920,1040",
+   "expected": "-8,-8,1920,1040"
+  },
+  {
+   "group": "Time",
+   "name": "CustomServer",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Time",
+   "name": "CustomServer",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": 0,
+   "expected": 0.0
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": 1.5,
+   "expected": 1.5
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": -2.25,
+   "expected": -2.2
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": 0.0005,
+   "expected": 0.0
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": 0.0015,
+   "expected": 0.0
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": 12.3456,
+   "expected": 12.3
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": -12.35,
+   "expected": -12.3
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": 1000000000.0,
+   "expected": 999999.9
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": -1000000000.0,
+   "expected": -999999.9
+  },
+  {
+   "group": "Time",
+   "name": "DailyDrift",
+   "stored": "3.5",
+   "expected": 3.5
+  },
+  {
+   "group": "Time",
+   "name": "DailyDriftEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Time",
+   "name": "DailyDriftEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": 0,
+   "expected": 0.0
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": 1.5,
+   "expected": 1.5
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": -2.25,
+   "expected": -2.25
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": 0.0005,
+   "expected": 0.001
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": 0.0015,
+   "expected": 0.002
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": 12.3456,
+   "expected": 12.346
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": -12.35,
+   "expected": -12.35
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": 1000000000.0,
+   "expected": 999999.9
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": -1000000000.0,
+   "expected": -999999.9
+  },
+  {
+   "group": "Time",
+   "name": "Offset",
+   "stored": "3.5",
+   "expected": 3.5
+  },
+  {
+   "group": "Time",
+   "name": "OffsetDate",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Time",
+   "name": "OffsetDate",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Time",
+   "name": "OffsetEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Time",
+   "name": "OffsetEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Time",
+   "name": "OffsetExemptions",
+   "stored": [],
+   "expected": []
+  },
+  {
+   "group": "Time",
+   "name": "OffsetExemptions",
+   "stored": [
+    "broadcast"
+   ],
+   "expected": [
+    "broadcast"
+   ]
+  },
+  {
+   "group": "Time",
+   "name": "OffsetExemptions",
+   "stored": [
+    "broadcast",
+    "home-card",
+    "shutdown"
+   ],
+   "expected": [
+    "broadcast",
+    "home-card",
+    "shutdown"
+   ]
+  },
+  {
+   "group": "Time",
+   "name": "Server",
+   "stored": "阿里云",
+   "expected": "阿里云"
+  },
+  {
+   "group": "Time",
+   "name": "Server",
+   "stored": "腾讯云",
+   "expected": "腾讯云"
+  },
+  {
+   "group": "Time",
+   "name": "Server",
+   "stored": "国家授时中心",
+   "expected": "国家授时中心"
+  },
+  {
+   "group": "Time",
+   "name": "Server",
+   "stored": "微软",
+   "expected": "微软"
+  },
+  {
+   "group": "Time",
+   "name": "Server",
+   "stored": "自定义",
+   "expected": "自定义"
+  },
+  {
+   "group": "Time",
+   "name": "SyncEnabled",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Time",
+   "name": "SyncEnabled",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Tray",
+   "name": "HomeCardsInSubmenu",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Tray",
+   "name": "HomeCardsInSubmenu",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Tray",
+   "name": "IconPath",
+   "stored": "",
+   "expected": ""
+  },
+  {
+   "group": "Tray",
+   "name": "IconPath",
+   "stored": "电教猫 😺 \"引号\" \\反斜杠",
+   "expected": "电教猫 😺 \"引号\" \\反斜杠"
+  },
+  {
+   "group": "Tray",
+   "name": "IconSource",
+   "stored": "跟随软件图标",
+   "expected": "跟随软件图标"
+  },
+  {
+   "group": "Tray",
+   "name": "IconSource",
+   "stored": "自定义",
+   "expected": "自定义"
+  },
+  {
+   "group": "Tray",
+   "name": "LeftClickAction",
+   "stored": "ShowWindow",
+   "expected": "ShowWindow"
+  },
+  {
+   "group": "Tray",
+   "name": "LeftClickAction",
+   "stored": "ShowMenu",
+   "expected": "ShowMenu"
+  },
+  {
+   "group": "Tray",
+   "name": "ShowBroadcastAction",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Tray",
+   "name": "ShowBroadcastAction",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Tray",
+   "name": "ShowHomeCardTaskAction",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Tray",
+   "name": "ShowHomeCardTaskAction",
+   "stored": false,
+   "expected": false
+  },
+  {
+   "group": "Tray",
+   "name": "ShowShutdownAction",
+   "stored": true,
+   "expected": true
+  },
+  {
+   "group": "Tray",
+   "name": "ShowShutdownAction",
+   "stored": false,
+   "expected": false
+  }
+ ],
+ "palettes": [
+  {
+   "color": "#316531",
+   "dark": false,
+   "primary": "#316531",
+   "darker": "#254c25"
+  },
+  {
+   "color": "#316531",
+   "dark": true,
+   "primary": "#91ff91",
+   "darker": "#82e682"
+  },
+  {
+   "color": "#4cc2ff",
+   "dark": false,
+   "primary": "#4cc2ff",
+   "darker": "#3991bf"
+  },
+  {
+   "color": "#4cc2ff",
+   "dark": true,
+   "primary": "#69ccff",
+   "darker": "#5eb7e6"
+  },
+  {
+   "color": "#000000",
+   "dark": false,
+   "primary": "#000000",
+   "darker": "#000000"
+  },
+  {
+   "color": "#000000",
+   "dark": true,
+   "primary": "#ffffff",
+   "darker": "#e6e6e6"
+  },
+  {
+   "color": "#ffffff",
+   "dark": false,
+   "primary": "#ffffff",
+   "darker": "#bfbfbf"
+  },
+  {
+   "color": "#ffffff",
+   "dark": true,
+   "primary": "#ffffff",
+   "darker": "#e6e6e6"
+  },
+  {
+   "color": "#c81e5a",
+   "dark": false,
+   "primary": "#c81e5a",
+   "darker": "#961644"
+  },
+  {
+   "color": "#c81e5a",
+   "dark": true,
+   "primary": "#ff4989",
+   "darker": "#e6427b"
+  },
+  {
+   "color": "#808080",
+   "dark": false,
+   "primary": "#808080",
+   "darker": "#606060"
+  },
+  {
+   "color": "#808080",
+   "dark": true,
+   "primary": "#ffffff",
+   "darker": "#e6e6e6"
+  },
+  {
+   "color": "#ffb900",
+   "dark": false,
+   "primary": "#ffb900",
+   "darker": "#bf8b00"
+  },
+  {
+   "color": "#ffb900",
+   "dark": true,
+   "primary": "#ffc429",
+   "darker": "#e6b125"
+  }
+ ]
+}

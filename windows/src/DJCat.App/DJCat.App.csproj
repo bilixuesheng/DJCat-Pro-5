@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>DJCat.App</RootNamespace>
+    <!-- 与 Pro 5 同名：更新器、快捷方式和开机启动项都按 djcat.exe 找程序。 -->
+    <AssemblyName>djcat</AssemblyName>
+    <AssemblyTitle>电教猫 Pro 6</AssemblyTitle>
+    <Product>电教猫 Pro 6</Product>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <!-- 生成 djcat.pri（编译后的 XAML）；没有它，程序一加载 App.xaml 就退出。 -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- 入口在 Program.cs：单实例和工作目录要在 WinUI 起来之前处理。 -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 发布时提前编译：启动更快，运行时少编译。 -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- 不带调试接口之类用不上的运行时部件。 -->
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 只取 Windows App SDK 里用得到的部分：整包会带上 60 MB 的 AI、搜索和小组件。 -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 窗口标题栏和托盘图标直接从程序旁边读文件。 -->
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DJCat.Core\DJCat.Core.csproj" />
+    <ProjectReference Include="..\DJCat.Platform\DJCat.Platform.csproj" />
+  </ItemGroup>
+
+</Project>

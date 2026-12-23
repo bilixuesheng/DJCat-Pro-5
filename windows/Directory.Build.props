@@ -1,0 +1,15 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- 电教猫 Pro 6 的版本号只写在 windows/VERSION；Pro 5 的在 app/common/config.py，两者各自编号。 -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
+    <Company>XUESHENG</Company>
+    <Copyright>© 2026 XUESHENG</Copyright>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

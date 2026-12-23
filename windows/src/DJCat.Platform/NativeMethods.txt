@@ -1,0 +1,34 @@
+AllowSetForegroundWindow
+FindWindow
+MessageBox
+MESSAGEBOX_STYLE
+
+// 托盘
+CreateWindowEx
+DefWindowProc
+DestroyWindow
+RegisterClassEx
+RegisterWindowMessage
+GetModuleHandle
+Shell_NotifyIcon
+Shell_NotifyIconGetRect
+NOTIFYICONDATAW
+LoadImage
+DestroyIcon
+CreatePopupMenu
+AppendMenu
+TrackPopupMenuEx
+DestroyMenu
+SetForegroundWindow
+PostMessage
+GetCursorPos
+WM_*
+NIN_SELECT
+
+// 内存
+SetProcessWorkingSetSize
+EmptyWorkingSet
+GetSystemMetrics
+NOTIFYICON_VERSION_4
+TRACK_POPUP_MENU_FLAGS
+GetDpiForMonitor
