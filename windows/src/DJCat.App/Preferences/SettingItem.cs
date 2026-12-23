@@ -18,7 +18,7 @@ internal sealed class SettingSection(string title, string icon = "", string desc
     public IReadOnlyList<SettingBlock> Blocks => _blocks;
 
     /// <summary>从最上一级到这一级。</summary>
-    public IEnumerable<SettingSection> Route => Parent is null ? [this] : Parent.Route.Append(this);
+    public IEnumerable<SettingSection> Route => (Parent?.Route ?? Enumerable.Empty<SettingSection>()).Append(this);
 
     public IEnumerable<SettingSection> WithDescendants => _children.SelectMany(c => c.WithDescendants).Prepend(this);
 
@@ -52,7 +52,7 @@ internal sealed class SettingSection(string title, string icon = "", string desc
 
 internal abstract record SettingBlock;
 internal sealed record SettingHeading(string Text) : SettingBlock;
-internal sealed record SettingGroup(IReadOnlyList<SettingItem> Items) : SettingBlock;
+internal sealed record SettingGroup(SettingItem[] Items) : SettingBlock;
 
 /// <summary>一张 Setting Card。<paramref name="Control"/> 建右边的控件，用到时才调；<paramref name="Details"/> 建展开后的内容。</summary>
 internal sealed record SettingItem(string Icon, string Title, string Description, Func<Bindings, FrameworkElement> Control, Func<Bindings, FrameworkElement>? Details = null)
