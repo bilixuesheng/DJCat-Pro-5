@@ -15,6 +15,9 @@ internal sealed class FakeTime(DateTimeOffset start) : TimeProvider
     public override long GetTimestamp() => Readings.TryDequeue(out var seconds) ? TimeSpan.FromSeconds(seconds).Ticks : _counter;
     public override DateTimeOffset GetUtcNow() => Utc;
 
+    /// <summary>有几个定时器还等着。</summary>
+    public int Waiting => _timers.Count(timer => timer.IsWaiting);
+
     /// <summary>一下子过了这么久：到点的定时器各响一次，像睡醒时那样。</summary>
     public void Pass(TimeSpan time)
     {
@@ -35,6 +38,8 @@ internal sealed class FakeTime(DateTimeOffset start) : TimeProvider
     {
         private long? _due;
         private TimeSpan _period;
+
+        public bool IsWaiting => _due is not null;
 
         public bool Change(TimeSpan dueTime, TimeSpan period)
         {

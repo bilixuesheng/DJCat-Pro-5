@@ -95,6 +95,7 @@ public sealed partial class AIMarkdown(HttpClient http, string root, Func<string
             if (!response.IsSuccessStatusCode) return Failed(await Refusal(response, cancel));
             await foreach (var piece in Pieces(response, cancel))
             {
+                cancel.ThrowIfCancellationRequested(); // 已经收下的几行读的时候不看有没有取消
                 result.Append(piece);
                 received(piece);
             }

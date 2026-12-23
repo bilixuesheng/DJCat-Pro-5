@@ -23,27 +23,31 @@
 - **做到哪了看 GitHub Issues。** 规格书是 [#106](https://github.com/bilixuesheng/DJCat-Pro-5/issues/106)，#107–#134 是拆开的任务，关掉的就是做完的。每个任务写着先要做完哪几个，从前置都做完的、编号最小的开始。开工前也看一眼有没有开着的 PR，上一批可能还没合并。
 - **一次做一批。** 做完一两个任务就提交、推送、开一个 PR（写上 `Closes #…`），CI 全绿就合并，再把 `DJCat-Pro-6-win-x64` 产物的位置告诉作者，说清楚哪些没在真机上试过。作者不一定有空马上测，不用等，接着做下一批。没推送的提交会随云端容器一起消失，长的任务做到一半也先推。
 - **每项功能连同探测一起做。** `tools/DJCat.Probe` 每种模式管一块（在 `Program.cs` 里登记，在 `windows.yml` 的矩阵里加一行）；CI 上看 `shots-*` 截图，不只看有没有报错。
+- **反弹窗拦截（#128）留到最后做**，作者说的；转正（#134）之前的别的都做完了再碰它。
 - **发预览版要作者开口。** 第一次发之前，作者还要确认宝塔脚本会跳过 GitHub 上标为预发布的版本。
 - **不做的：** Pro 5 开发人员选项里只为 Qt 准备的四项和「显示帧率」。
 - **以后要补的小事：**
-  - 展示窗口的背景图没有按屏幕大小解码（Pro 5 的 `fitToScreens`）。
   - 换了 App Font 以后，`TimeText` 的数字格宽和行高要跟着算（#126）。
   - 启动时向 `/register` 报到（Last Seen）跟 #114 一起做，「关于」里的「检查更新」跟 #131 一起做。
   - 设置里控制 Pro 6 更新的文字照 Pro 5 叫「C# 通道」。
 
 ## 规则
 
-- **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。
+- **行为以 Pro 5 的代码为准，先从头读一遍再写**，不只对着样子还原，也不加它没有的按钮（考试倒计时没有最小化，只有投送能收成悬浮按钮和改大小）。发现 Pro 5 的 bug 就在这边修好，不带过来。
+- **WinUI 自带的控件和过渡优先。** Pro 5 为了模仿系统而自己做的（设置页的推移动画、菜单展开……）不照抄；页面布局觉得 Pro 5 排得不好可以改。系统没有的才自己做，用系统的部件拼：`SecondsTimePicker` 是带秒的时间选择器。
+- **要等的事显示进度。** 界面还在时用页面上的进度环或通知；界面已经关掉时用 `Platform/ProgressDialog`（切换存储模式，规则在 `StorageSwitch`、`StorageMigration`，抄文件都走 `FolderCopy`）。
+- **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。窗口位置存的是看得见的那一块，不含 Windows 藏起来的边。
 - **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
 - **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。元素上的动画用 `UIElement.StartAnimation`，或者全用 `ElementCompositionPreview.GetElementVisual` 拿到的 Visual；同一个元素只能选一套，取过 Visual 或开过 `SetIsTranslationEnabled` 以后，`CenterPoint`、`Scale`、`Translation` 这些属性一碰就报错。要 `Compositor` 用 `CompositionTarget.GetCompositorForCurrentThread()`。
 - **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
+- **换页用 `Frame`。** 要留着的页面是带 `NavigationCacheMode="Required"` 的 `Page`，构造函数没有参数，长期对象从 `App.Services` 取；每次新建的内容（设置的一级、应用市场的一页）放进空的 `HostPage`，用 `frame.Show(内容, 过渡)`。同一个控件不能放进第二个 `HostPage`，会崩溃。
 - **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
 - **主页有哪些卡片只问 `HomeBoard`。** 做完一项功能，把它的 Default Home Card 加进 `App.xaml.cs` 里的那一组，没做完的不出现；设置里认不出的卡片留着原来的位置。
 - **拖动排序用 `Shell/SortPanel.cs`**，占哪个格子的规则在 `SortSlots`（与 Pro 5 相同）；**对话框里还要再选东西用 `Shell/PagedDialog.cs` 往里换一页**，WinUI 一次只许开一个对话框。
 - **Markdown 只有一套读法。** `DJCat.Core/Markdown` 把正文读成一块一块的内容（与 GitHub 不同的四处见 `docs/adr/0015`），`DJCat.App/Markdown` 只管画，投送和更新日志共用。`tests/golden/markdown.json` 由 Pro 5 的解析器给出；比 Pro 5 读得好的几处写在 `ReadsBetterThanPro5`。图片能不能读只问 `ImageAddress`，网上的图只经 `ImageDownload`。
-- **往正文里粘贴只走 `Projection/ContentPaster.cs`**（按钮、快捷键、右键菜单、拖入、「插入图片」），先看什么、贴成什么在 `DJCat.Core/Projection/Paste.cs`，网页和 Word 的 HTML 由 `RichText` 转成 Markdown（与 Pro 5 相同，标准答案在 `tests/golden/paste.json`）。图片经 `PastedImages` 存，正文只写短名字；一次粘贴是一步撤销。
-- **“现在几点”只问 `Clock`**，校准只由 `TimeSync` 做（与 Pro 5 相同，理由见 `docs/adr/0012`）；界面和调度都不直接取系统时间。走着的时间用 `Timers/TimeText.cs` 画，每个数字占一格，走秒不晃。
-- **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
+- **往正文里粘贴只走 `Projection/ContentPaster.cs`**（按钮、快捷键、右键菜单、拖入、「插入图片」），先看什么、贴成什么在 `DJCat.Core/Projection/Paste.cs`，网页和 Word 的 HTML 由 `RichText` 转成 Markdown（与 Pro 5 相同，标准答案在 `tests/golden/paste.json`）。图片经 `PastedImages` 存，正文只写短名字；一次粘贴是一步撤销。系统不让以管理员身份运行的程序收拖放，所以 `paste` 探测以普通用户启动。
+- **“现在几点”只问 `Clock`**，校准只由 `TimeSync` 做（与 Pro 5 相同，理由见 `docs/adr/0012`）；界面和调度都不直接取系统时间。走着的时间用 `Timers/TimeText.cs` 画，每个数字占一格，走秒不晃；它按 Segoe UI 的字高摆，中文字体的行框偏高，直接居中会歪。
+- **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。
 - **不在代码里从 InfoBar、Button 这类控件派生**，拿一个来用。WinUI 认不出没有 XAML 的派生类，套样式时报错；非派生不可的，像 `PagedDialog` 那样自己指定 `Style`。
 - **过一会儿做一件事用 `Shell/Later.cs`。** 没人拿着的 `DispatcherQueueTimer` 会被回收，就再也不响了。

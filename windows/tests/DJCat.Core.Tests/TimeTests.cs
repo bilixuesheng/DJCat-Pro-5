@@ -230,10 +230,10 @@ public class NtpTests
         Assert.Equal("127.0.0.1 自己还没有对准标准时间", Refused(request => Reply(request, ServerTime, leap: 3)));
         Assert.Equal("127.0.0.1 自己还没有对准标准时间", Refused(request => Reply(request, ServerTime, stratum: 0)));
         Assert.Equal("127.0.0.1 的回应无效", Refused(request => Reply(request, ServerTime, mode: 3)));
-        Assert.Equal("连不上 127.0.0.1", Refused(request => Reply(request, ServerTime, stale: true)));
+        Assert.Equal("连不上 127.0.0.1", Refused(request => Reply(request, ServerTime, stale: true), timeout: 300));
 
-        static string Refused(Func<byte[], byte[]> reply) =>
-            Assert.Throws<NtpException>(() => Ask((_, request) => [reply(request)], [0, 0.1], timeout: 300)).Message;
+        static string Refused(Func<byte[], byte[]> reply, int timeout = 5000) =>
+            Assert.Throws<NtpException>(() => Ask((_, request) => [reply(request)], [0, 0.1], timeout: timeout)).Message;
     }
 
     [Fact]
