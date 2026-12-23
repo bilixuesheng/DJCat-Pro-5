@@ -2,8 +2,8 @@ using System.Numerics;
 using DJCat.App.Shell;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Settings;
+using DJCat.Platform;
 using Microsoft.UI.Composition;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
@@ -51,6 +51,11 @@ public sealed partial class Banner : Grid
         });
         bindings.Follow(settings.Image, _ => Load());
         bindings.Watch(settings.ImagePath, _ => Load());
+        bindings.OnDispose(() =>
+        {
+            _load++; // 还在解码的也不要了
+            (_picture.Surface as LoadedImageSurface)?.Dispose();
+        });
 
         SpriteVisual Layer(CompositionBrush brush)
         {
@@ -94,17 +99,18 @@ public sealed partial class Banner : Grid
     {
         try
         {
-            // 从内存里解码，不占着用户的文件；几千万像素的照片只解到屏幕那么大。
-            var stream = new MemoryStream(await File.ReadAllBytesAsync(path)).AsRandomAccessStream();
-            var screen = DisplayArea.Primary.OuterBounds;
-            var surface = LoadedImageSurface.StartLoadFromStream(stream, new Size(screen.Width, screen.Height));
+            // 从内存里解码，不占着用户的文件；几千万像素的照片只解到盖满屏幕。
+            var data = await File.ReadAllBytesAsync(path);
+            var (width, height) = ImageFile.LargestScreen;
+            var longest = await Picture.LongestToCover(data, width, height);
+            var surface = LoadedImageSurface.StartLoadFromStream(new MemoryStream(data).AsRandomAccessStream(), new Size(longest, longest));
             var loaded = new TaskCompletionSource<LoadedImageSourceLoadStatus>();
             surface.LoadCompleted += (_, e) => loaded.TrySetResult(e.Status);
             if (await loaded.Task == LoadedImageSourceLoadStatus.Success) return surface;
             surface.Dispose();
             Log.Warn($"横幅图片解码失败：{path}");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception e) // 坏图按坏法不同抛各种异常
         {
             Log.Warn($"读不了横幅图片 {path}", e);
         }

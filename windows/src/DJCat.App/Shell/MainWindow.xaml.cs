@@ -29,8 +29,8 @@ public sealed partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly Setting<string> _geometry;
     private readonly Bindings _bindings = new();
-    private readonly Dictionary<string, FrameworkElement> _pages = []; // 第一次打开时才建，之后留着
-    private FrameworkElement? _page;
+    private readonly Dictionary<string, Page> _pages = []; // 第一次打开时才建，之后由 Frame 留着
+    private Page? _page;
 
     internal MainWindow(Services services)
     {
@@ -154,15 +154,51 @@ public sealed partial class MainWindow : Window
 
     private void Show(string name)
     {
-        if (!_pages.TryGetValue(name, out var page)) _pages[name] = page = CreatePage(name);
-        if (_page == page) return;
-        PageHost.Show(page, _page is null ? null : new DrillInNavigationTransitionInfo());
-        _page = page;
+        if (_page is not null && _pages.GetValueOrDefault(name) == _page) return;
+        var kind = name switch
+        {
+            HomePageName => typeof(HomePage),
+            StorePageName => typeof(StorePage),
+            SettingsPageName => typeof(SettingsPage),
+            CreditsPageName => typeof(CreditsPage),
+            ProjectionPage => typeof(ProjectionEditor),
+            CountdownPage => typeof(CountdownEditor),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+        };
+        PageHost.Navigate(kind, null, _page is null ? new SuppressNavigationTransitionInfo() : new DrillInNavigationTransitionInfo());
+        _page = (Page)PageHost.Content;
+        if (_pages.TryAdd(name, _page)) Connect(_page);
         SearchBox.Text = "";
-        SearchBox.Visibility = page is StorePage ? Visibility.Visible : Visibility.Collapsed;
+        SearchBox.Visibility = _page is StorePage ? Visibility.Visible : Visibility.Collapsed;
         SearchBox.PlaceholderText = "搜索应用";
         PlaceSearchBox();
         NotifyShown();
+    }
+
+    /// <summary>页面第一次打开时建好了，接上它要外面做的事。</summary>
+    private void Connect(Page page)
+    {
+        switch (page)
+        {
+            case HomePage home:
+                home.Opened += OpenCard;
+                break;
+            case StorePage store:
+                store.SearchCleared += () => SearchBox.Text = "";
+                break;
+            case SettingsPage settings:
+                settings.Noticed += Notify;
+                break;
+            case ProjectionEditor editor:
+                editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
+                editor.Hinted += hint => Notify(InfoBarSeverity.Warning, "粘贴", hint, 3);
+                editor.Left += GoHome;
+                break;
+            case CountdownEditor countdown:
+                countdown.Submitted += plan => CountdownRequested?.Invoke(plan);
+                countdown.Left += GoHome;
+                break;
+        }
     }
 
     private void NotifyShown()
@@ -198,38 +234,6 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnSearch(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e) => (_page as StorePage)?.Search(SearchBox.Text);
-
-    private FrameworkElement CreatePage(string name)
-    {
-        switch (name)
-        {
-            case HomePageName:
-                var home = new HomePage(_settings.Banner, _services.Board, _services.Runner, _services.Store, _services.Folder.HomeCardIcons);
-                home.Opened += OpenCard;
-                return home;
-            case StorePageName:
-                var store = new StorePage(_services.Store);
-                store.SearchCleared += () => SearchBox.Text = "";
-                return store;
-            case SettingsPageName:
-                return new SettingsPage(SettingTree.Build(_services, Notify));
-            case CreditsPageName:
-                return new CreditsPage();
-            case ProjectionPage:
-                var editor = new ProjectionEditor(_settings.Projection, _services.Pasted);
-                editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
-                editor.Hinted += hint => Notify(InfoBarSeverity.Warning, "粘贴", hint, 3);
-                editor.Left += GoHome;
-                return editor;
-            case CountdownPage:
-                var countdown = new CountdownEditor();
-                countdown.Submitted += plan => CountdownRequested?.Invoke(plan);
-                countdown.Left += GoHome;
-                return countdown;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(name), name, null);
-        }
-    }
 
     /// <summary>右下角的一条提示，过几秒自己收起。</summary>
     internal void Notify(InfoBarSeverity severity, string title, string message, int seconds = 5) => Notify(severity, title, message, seconds, null);
@@ -289,10 +293,17 @@ public sealed partial class MainWindow : Window
     {
         if (AppWindow.IsVisible) Remember();
         AppWindow.Closing -= OnClosing; // 不断开的话它一直拿着这个窗口，关了也放不掉
-        Close();
         _bindings.Dispose();
         _services.Relocation.Noticed -= OnRelocation;
-        foreach (var page in _pages.Values) (page as IDisposable)?.Dispose();
+        foreach (var page in _pages.Values)
+        {
+            (page as IDisposable)?.Dispose();
+            Memory.LetGo(page);
+        }
+        PageHost.Content = null;
+        SystemBackdrop = null;
+        Close();
+        Memory.LetGo(this);
     }
 }
 

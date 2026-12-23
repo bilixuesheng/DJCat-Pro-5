@@ -43,7 +43,7 @@ internal static class TimeCards
         bindings.Follow(s.OffsetEnabled, on => Show(bell.Column, on));
         bindings.Watch(s.Offset, _ => Refresh());
         bindings.Shown += Refresh;
-        row.Loaded += (_, _) => Refresh(); // 换页时先离开再回来，中间那一秒可能停了
+        row.Loaded += (_, _) => Refresh(); // 露面之前走到的那一下不算数，再开一次头
         return row;
 
         (StackPanel Column, TimeText Time) Add(string name)

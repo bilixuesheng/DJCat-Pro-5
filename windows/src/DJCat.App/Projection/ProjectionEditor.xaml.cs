@@ -11,26 +11,25 @@ using Microsoft.Windows.Storage.Pickers;
 namespace DJCat.App.Projection;
 
 /// <summary>写要投送的标题和正文。标题记在设置里，下次还在；正文投送完就清空，要找回来用「导入」。</summary>
-public sealed partial class ProjectionEditor : UserControl, IReleasable
+public sealed partial class ProjectionEditor : Page, IReleasable
 {
     private readonly Bindings _bindings = new();
-    private readonly ProjectionSettings _settings;
+    private readonly ProjectionSettings _settings = App.Services.Settings.Projection;
     private readonly ContentPaster _paster;
 
-    internal ProjectionEditor(ProjectionSettings settings, PastedImages images)
+    public ProjectionEditor()
     {
         InitializeComponent();
-        _settings = settings;
         (BackIcon.Glyph, ImportIcon.Glyph, PasteIcon.Glyph, PictureIcon.Glyph, ProjectIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("DOCUMENT"), IconLibrary.Glyph("PASTE"), IconLibrary.Glyph("PHOTO"), IconLibrary.Glyph("SEND"));
-        TitleInput.Text = settings.Title.Value;
-        _bindings.Follow(settings.MarkdownEnabled, on =>
+        TitleInput.Text = _settings.Title.Value;
+        _bindings.Follow(_settings.MarkdownEnabled, on =>
         {
             MarkdownBox.IsChecked = on;
             PictureButton.IsEnabled = on;
             ContentInput.PlaceholderText = on ? "支持 Markdown 语法" : "在此输入要投送的正文";
         });
-        MarkdownBox.Click += (_, _) => settings.MarkdownEnabled.Value = MarkdownBox.IsChecked is true;
-        _paster = new(ContentInput, DropArea, images, () => settings.MarkdownEnabled.Value, hint => Hinted?.Invoke(hint));
+        MarkdownBox.Click += (_, _) => _settings.MarkdownEnabled.Value = MarkdownBox.IsChecked is true;
+        _paster = new(ContentInput, DropArea, App.Services.Pasted, () => _settings.MarkdownEnabled.Value, hint => Hinted?.Invoke(hint));
     }
 
     /// <summary>没有写了还没投送的正文；标题存在设置里。</summary>

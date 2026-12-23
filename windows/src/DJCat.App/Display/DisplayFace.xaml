@@ -7,7 +7,7 @@
     VerticalAlignment="Top">
     <Grid>
         <Border x:Name="Base" Background="{ThemeResource ProjectionBackgroundBrush}" />
-        <Border x:Name="Backdrop" />
+        <Border x:Name="Behind" />
         <ContentPresenter x:Name="Body" />
         <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="12" Margin="12" VerticalAlignment="Bottom" />
         <Border x:Name="Edge" BorderBrush="#808080" BorderThickness="1" IsHitTestVisible="False" />

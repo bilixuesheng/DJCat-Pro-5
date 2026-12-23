@@ -34,7 +34,6 @@ public partial class App : Application
     private readonly bool _silent;
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private SettingsFile _file = null!;
-    private Services _services = null!;
     private TrayIcon _tray = null!;
     private MemoryRelease _memory = null!;
     private MainWindow? _window;
@@ -52,11 +51,14 @@ public partial class App : Application
             Log.Error("未处理的程序异常", e.Exception);
             Program.Errors!.Report(e.Exception);
             var logs = new Button { Content = "打开日志目录" };
-            logs.Click += (_, _) => _services.Keeper.OpenLogs();
+            logs.Click += (_, _) => Services.Keeper.OpenLogs();
             _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", "报错会在联网时自动发给开发者。", 8, logs);
         };
         InitializeComponent();
     }
+
+    /// <summary>界面从这里取长期活着的东西：页面由 Frame 自己新建，构造时传不进参数。</summary>
+    internal static Services Services { get; private set; } = null!;
 
     public AppSettings Settings { get; private set; } = null!;
 
@@ -84,10 +86,10 @@ public partial class App : Application
         var store = new StoreSession(apps, location, new StoreApi(web, ServerApi.Root), images, Settings.HomePage.PinnedApplicationCards, _folder.AppStoreDownloads, messages);
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
-        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), Quit));
-        _services.Sync.Start();
+        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), Quit));
+        Services.Sync.Start();
         TidyStore(apps);
-        _services.Runner.Failed += failures =>
+        Services.Runner.Failed += failures =>
         {
             ShowMainWindow();
             _window!.Notify(InfoBarSeverity.Error, "卡片执行完成但有失败动作", string.Join("；", failures));
@@ -115,17 +117,17 @@ public partial class App : Application
         else if (!_silent) ShowMainWindow();
         if (_silent) _memory.StartedSilently();
         var (last, before) = (new ProjectionRecord(Settings.Projection).Last?.Content ?? "", DateTime.UtcNow);
-        Task.Run(() => _services.Pasted.Tidy(last, before)); // 出错只记日志
+        Task.Run(() => Services.Pasted.Tidy(last, before)); // 出错只记日志
         if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
     }
 
     /// <summary>收拾上次没搬完、没装完的应用，把主页卡片缺的图标补回来。</summary>
     private async void TidyStore(ApplicationStore apps)
     {
-        await _services.Relocation.Recover();
+        await Services.Relocation.Recover();
         try { await Task.Run(apps.Recover); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("收拾没装完的应用失败", e); }
-        await _services.Store.RefillPins();
+        await Services.Store.RefillPins();
     }
 
     /// <summary>应用市场要说的话，显示在主窗口上。</summary>
@@ -172,10 +174,10 @@ public partial class App : Application
     {
         if (_window is null)
         {
-            _window = new MainWindow(_services);
+            _window = new MainWindow(Services);
             _window.ProjectionRequested += Project;
-            _window.CountdownRequested += plan => Display(new CountdownWindow(plan, Settings, _services.Theme), Settings.Countdown);
-            _window.ClockRequested += () => Display(new ClockWindow(_services.Clock, Settings, _services.Theme), Settings.Clock, Settings.Clock.StartWindowed.Value);
+            _window.CountdownRequested += plan => Display(new CountdownWindow(plan, Settings, Services.Theme), Settings.Countdown);
+            _window.ClockRequested += () => Display(new ClockWindow(Services.Clock, Settings, Services.Theme), Settings.Clock, Settings.Clock.StartWindowed.Value);
             _window.AppWindow.Changed += (window, e) => { if (e.DidVisibilityChange && _window is not null) _memory.WindowChanged(window.IsVisible); };
         }
         _window.Open();
@@ -186,7 +188,7 @@ public partial class App : Application
     private void Project(ProjectionSnapshot snapshot)
     {
         var record = new ProjectionRecord(Settings.Projection);
-        var projection = new ProjectionWindow(snapshot, Settings, _services.Theme, _folder.Root);
+        var projection = new ProjectionWindow(snapshot, Settings, Services.Theme, _folder.Root);
         projection.EditRequested += () =>
         {
             record.End();
@@ -211,6 +213,7 @@ public partial class App : Application
         window.Closed += (_, _) =>
         {
             if (_displays.GetValueOrDefault(kind) == window) _displays.Remove(kind);
+            Later.Do(TimeSpan.FromSeconds(2), Platform.Memory.Collect); // 等主窗口露面以后再收
         };
         window.Dismissed += () =>
         {
@@ -231,10 +234,10 @@ public partial class App : Application
     private void Quit()
     {
         _tray.Dispose();
-        _services.Sync.Stop();
-        _services.Relocation.Stop();
-        _services.Store.Dispose();
-        _services.Runner.Shutdown();
+        Services.Sync.Stop();
+        Services.Relocation.Stop();
+        Services.Store.Dispose();
+        Services.Runner.Shutdown();
         foreach (var window in _displays.Values.ToList()) window.Close();
         CloseWindow();
         try { _file.Dispose(); }

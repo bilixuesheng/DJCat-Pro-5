@@ -102,6 +102,12 @@ internal static partial class TimersProbe
         Check("重置后从头走", Moment(Text(window)).TotalSeconds is > 35 and <= 40 && Has(window, "数学考试还剩"), Text(window));
         Press("窗口化");
         ui.Save("countdown-windowed");
+        close = Target.Find(window, "关闭", ControlType.Button).Current.BoundingRectangle;
+        var windowed = Rect(window);
+        var (right, bottom) = ((int)close.Right + 9, (int)close.Bottom + 9);
+        Touch.Drag(right, bottom, right + 80, bottom + 60);
+        Thread.Sleep(500);
+        Check("拖右下角不改大小", Math.Abs(Rect(window).Width - windowed.Width) < 2 && Math.Abs(Rect(window).Height - windowed.Height) < 2, $"{windowed} → {Rect(window)}");
         Press("全屏");
         Press("关闭");
         Confirm(target, "关闭");
@@ -122,6 +128,7 @@ internal static partial class TimersProbe
         {
             var button = ui.Find($"倒计时时长：{now}", ControlType.Button);
             ui.Tap($"倒计时时长：{now}", ControlType.Button);
+            Target.Wait("时间选择器排好", () => !Column("时").Current.BoundingRectangle.IsEmpty);
             var (row, face) = (Middle(Column("时").Current.BoundingRectangle), Middle(button.Current.BoundingRectangle));
             Check("选中的那一行盖在按钮上", Math.Abs(row - face) < 6, $"那一行在 {row}，按钮在 {face}");
             Thread.Sleep(500);

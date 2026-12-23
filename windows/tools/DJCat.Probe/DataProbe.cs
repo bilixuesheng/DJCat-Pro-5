@@ -75,6 +75,7 @@ internal static class DataProbe
         }
         ui.Save("reopened");
         Check("反复开关不涨内存", memory[^1] < memory[3] + 6, string.Join(" ", memory));
+        Check("关掉的窗口和页面都放掉了", !target.Log().Contains("没放掉"), string.Join("\n", target.Log().Split('\n').Where(line => line.Contains("没放掉"))));
 
         Switch("切换到安装版");
         Check("数据搬进用户目录", File.Exists(Path.Combine(user, "UserConfig.json")) && File.Exists(Path.Combine(user, "粘贴图片", "a.png")) && !Directory.Exists(target.Data) && Directory.Exists(target.Data + ".bak"));

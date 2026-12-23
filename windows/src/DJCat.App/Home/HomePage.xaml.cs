@@ -9,25 +9,25 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App.Home;
 
 /// <summary>主页：横幅和常用功能卡片。卡片有哪些、怎么排在 <see cref="HomeBoard"/> 里，这里只画和编辑。</summary>
-public sealed partial class HomePage : UserControl, IReleasable
+public sealed partial class HomePage : Page, IReleasable
 {
-    private readonly HomeBoard _board;
-    private readonly CardRunner _runner;
-    private readonly StoreSession _store;
-    private readonly string _icons;
+    private readonly HomeBoard _board = App.Services.Board;
+    private readonly CardRunner _runner = App.Services.Runner;
+    private readonly StoreSession _store = App.Services.Store;
+    private readonly string _icons = App.Services.Folder.HomeCardIcons;
     private readonly Bindings _bindings = new();
     private bool _isEditing;
 
-    internal HomePage(BannerSettings banner, HomeBoard board, CardRunner runner, StoreSession store, string icons)
+    public HomePage()
     {
-        (_board, _runner, _store, _icons) = (board, runner, store, icons);
+        var banner = App.Services.Settings.Banner;
         InitializeComponent();
         AddIcon.Glyph = IconLibrary.Glyph("ADD");
         EditIcon.Glyph = IconLibrary.Glyph("EDIT");
         BannerHost.Children.Add(new Banner(banner, _bindings));
         _bindings.Follow(banner.ShowBanner, on => (BannerHost.Visibility, PlainTitle.Visibility) = on ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible));
         Cards.Sorted += () => _board.Arrange(Cards.Items.Cast<HomeCardView>().Select(v => v.Card.Key).ToArray());
-        board.Changed += Refresh;
+        _board.Changed += Refresh;
         Refresh();
     }
 

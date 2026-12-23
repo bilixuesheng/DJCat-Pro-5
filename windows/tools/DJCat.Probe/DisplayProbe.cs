@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Automation;
 using static DJCat.Probe.ShellProbe;
@@ -107,6 +109,45 @@ internal static class DisplayProbe
         var log = target.Log();
         Check("日志里没有错误", !log.Contains("| ERROR"), log);
         Console.WriteLine(string.Join("\n", log.Split('\n').Where(l => l.Contains("窗口过渡"))));
+
+        // 手机照片当背景：原样解开要 92 MB，只该解到屏幕那么大，关掉以后还回去。
+        target.Process.Kill();
+        target.Process.WaitForExit();
+        var photo = Path.Combine(target.Data, "照片.jpg");
+        using (var picture = new Bitmap(6000, 4000))
+        {
+            using (var paint = Graphics.FromImage(picture))
+            {
+                paint.Clear(Color.FromArgb(200, 40, 40));
+                paint.FillRectangle(Brushes.RoyalBlue, 1500, 1000, 3000, 2000);
+            }
+            picture.Save(photo, ImageFormat.Jpeg);
+        }
+        File.WriteAllText(target.SettingsFile, $$"""{"FullscreenClock": {"BackgroundMode": "图片", "BackgroundImagePath": {{System.Text.Json.JsonSerializer.Serialize(photo)}}, "ConfirmBeforeClose": false}, "HomePage": {"SchemaVersion": 3} }""");
+        target.Start();
+        main = Target.Wait("主窗口", target.MainWindow, 30);
+        Thread.Sleep(4000);
+        var idle = Private();
+        var clockCard = Target.Find(main, "全屏时钟", ControlType.Button).Current.BoundingRectangle;
+        Input.Click((int)(clockCard.Left + clockCard.Width / 2), (int)(clockCard.Top + clockCard.Height / 2));
+        window = Target.Wait("时钟窗口", () => target.Windows().FirstOrDefault(w => w.Title == "全屏时钟").Handle, 15);
+        Thread.Sleep(3000);
+        var pictured = Screen.Capture();
+        pictured.Save(Path.Combine(shots, "photo.png"));
+        var showing = Private();
+        Check("照片铺满屏幕", pictured[8, 8] is { R: > 180, B: < 70 } && pictured[Screen.Width / 2, Screen.Height * 2 / 3 + 20] is { R: < 90, B: > 200 });
+        Check("照片只解到屏幕那么大", showing - idle < 60, $"{idle} → {showing} MB");
+        Click("关闭");
+        Target.Wait("时钟关掉", () => target.Windows().All(w => w.Title != "全屏时钟"));
+        Thread.Sleep(7000);
+        var after2 = Private();
+        Check("关掉时钟就还回去", after2 - idle < 25, $"{idle} → {showing} → {after2} MB");
+
+        long Private()
+        {
+            target.Process.Refresh();
+            return target.Process.PrivateMemorySize64 >> 20;
+        }
 
         // 像手推着鼠标那样一路滑出按钮再松开。
         static void SlideOff(int x, int y)

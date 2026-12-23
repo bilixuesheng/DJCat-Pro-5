@@ -6,34 +6,48 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace DJCat.App.Preferences;
 
 /// <summary>
-/// 设置页：一棵 Setting Section 树，一次看一级，进入和返回时推移。每一级第一次打开时才建，建好后留着，所以各自记得滚到了哪里。
+/// 设置页：一棵 Setting Section 树，一次看一级，进入和返回时推移。每一级打开时新建、离开时放掉，只记得各自滚到了哪里。
 /// </summary>
-public sealed partial class SettingsPage : UserControl, IReleasable
+public sealed partial class SettingsPage : Page, IReleasable
 {
-    private readonly Bindings _bindings = new();
-    private readonly Dictionary<SettingSection, ScrollViewer> _views = [];
+    private readonly Dictionary<SettingSection, double> _offsets = [];
+    private Bindings _bindings = new(); // 眼下这一级的
     private SettingSection _current;
+    private ScrollViewer _view;
 
-    internal SettingsPage(SettingSection root)
+    public SettingsPage()
     {
         InitializeComponent();
-        _current = root;
-        Show(root);
+        _current = SettingTree.Build(App.Services, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds));
+        _view = Show();
     }
+
+    /// <summary>要弹一条提示。</summary>
+    internal event Notice? Noticed;
 
     internal void Open(SettingSection section)
     {
         if (section == _current) return;
-        Show(section, Navigation.Slide(isForward: section.Route.Contains(_current)));
+        var transition = Navigation.Slide(isForward: section.Route.Contains(_current));
+        _offsets[_current] = _view.VerticalOffset;
+        _bindings.Dispose();
+        (_bindings, _current) = (new(), section);
+        _view = Show(transition);
     }
 
-    private void Show(SettingSection section, NavigationTransitionInfo? transition = null)
+    private ScrollViewer Show(NavigationTransitionInfo? transition = null)
     {
-        if (!_views.TryGetValue(section, out var view)) _views[section] = view = Build(section);
-        _current = section;
-        Crumbs.ItemsSource = section.Route.Select(s => s.Title).ToList();
+        var view = Build(_current);
+        if (_offsets.TryGetValue(_current, out var offset))
+            view.Loaded += (_, _) =>
+            {
+                view.UpdateLayout(); // 排过一遍才知道有多长，才滚得过去
+                view.ChangeView(null, offset, null, disableAnimation: true);
+            };
+        Crumbs.ItemsSource = _current.Route.Select(s => s.Title).ToList();
         Stage.Show(view, transition);
         NotifyShown();
+        return view;
     }
 
     internal void NotifyShown() => _bindings.NotifyShown();

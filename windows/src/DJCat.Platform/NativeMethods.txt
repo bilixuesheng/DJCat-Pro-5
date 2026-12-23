@@ -28,6 +28,7 @@ NIN_SELECT
 // 内存
 SetProcessWorkingSetSize
 EmptyWorkingSet
+HeapSetInformation
 GetSystemMetrics
 NOTIFYICON_VERSION_4
 TRACK_POPUP_MENU_FLAGS

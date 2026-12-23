@@ -9,14 +9,14 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App.Timers;
 
 /// <summary>设定一场考试倒计时。填的内容不存盘，软件开着期间一直留着。</summary>
-public sealed partial class CountdownEditor : UserControl, IReleasable
+public sealed partial class CountdownEditor : Page, IReleasable
 {
     private static readonly CountdownPlan s_untouched = new(CountdownPlan.DefaultTitle, CountdownPlan.DefaultEndTitle, 3600, true);
     private readonly TextBox _title = Line("倒计时标题", CountdownPlan.DefaultTitle), _endTitle = Line("结束时标题", CountdownPlan.DefaultEndTitle);
     private readonly SecondsTimePicker _length = new("倒计时时长") { Time = TimeSpan.FromSeconds(s_untouched.Seconds) };
     private readonly ToggleSwitch _voice = new() { IsOn = true, OnContent = "", OffContent = "", MinWidth = 0, Margin = new(0, 0, -12, 0) };
 
-    internal CountdownEditor()
+    public CountdownEditor()
     {
         InitializeComponent();
         (BackIcon.Glyph, StartIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("PLAY"));

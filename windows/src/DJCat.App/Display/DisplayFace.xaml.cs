@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace DJCat.App.Display;
 
@@ -18,15 +17,15 @@ public sealed partial class DisplayFace : UserControl
     private readonly bool _windowed, _atLeft;
 
     /// <param name="alwaysBlack">没选背景时一律黑底，否则跟随深浅主题。</param>
-    internal DisplayFace(bool windowed, UIElement body, DisplaySettings settings, bool alwaysBlack)
+    internal DisplayFace(bool windowed, UIElement body, DisplaySettings settings, Backdrop picture, bool alwaysBlack)
     {
         InitializeComponent();
         _windowed = windowed;
         Body.Content = body;
         if (alwaysBlack) (RequestedTheme, Base.Background) = (ElementTheme.Dark, new SolidColorBrush(Microsoft.UI.Colors.Black)); // 黑底上的按钮也用深色的样子
-        Backdrop.Background = Chosen(settings);
+        Behind.Background = Chosen(settings, picture);
         Edge.Visibility = windowed ? Visibility.Visible : Visibility.Collapsed;
-        Edge.CornerRadius = Base.CornerRadius = Backdrop.CornerRadius = new(windowed ? CardLayout.CornerRadius : 0);
+        Edge.CornerRadius = Base.CornerRadius = Behind.CornerRadius = new(windowed ? CardLayout.CornerRadius : 0);
         _atLeft = settings.ActionButtonPosition.Value == ButtonCorner.Left;
         Buttons.HorizontalAlignment = _atLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
     }
@@ -75,12 +74,12 @@ public sealed partial class DisplayFace : UserControl
     }
 
     /// <summary>设置里另选的背景；没选或图片不在了是 null，露出底色。</summary>
-    private static Brush? Chosen(DisplaySettings settings) => settings.BackgroundMode.Value switch
+    private static Brush? Chosen(DisplaySettings settings, Backdrop picture) => settings.BackgroundMode.Value switch
     {
         BackgroundMode.Solid => new SolidColorBrush(settings.BackgroundColor.Value.ToColor()),
         BackgroundMode.Image when File.Exists(settings.BackgroundImagePath.Value) => new ImageBrush
         {
-            ImageSource = new BitmapImage(new Uri(settings.BackgroundImagePath.Value)),
+            ImageSource = picture.Show(settings.BackgroundImagePath.Value),
             Stretch = settings.BackgroundScale.Value == ImageScale.Stretch ? Stretch.Fill : Stretch.UniformToFill,
             AlignmentY = settings.BackgroundScale.Value switch { ImageScale.CoverTop => AlignmentY.Top, ImageScale.CoverBottom => AlignmentY.Bottom, _ => AlignmentY.Center },
         },

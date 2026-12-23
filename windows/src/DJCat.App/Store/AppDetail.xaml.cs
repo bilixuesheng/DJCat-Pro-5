@@ -6,31 +6,23 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App.Store;
 
 /// <summary>一个应用的详情：左边是它自己和主按钮，右边是它的 Application Preset。两栏各滚各的。</summary>
-public sealed partial class AppDetail : UserControl
+public sealed partial class AppDetail : Page
 {
-    private readonly StoreSession _session;
+    private readonly StoreSession _session = DJCat.App.App.Services.Store;
 
-    internal AppDetail(StoreSession session)
+    public AppDetail()
     {
-        _session = session;
         InitializeComponent();
         BackIcon.Glyph = IconLibrary.Glyph("LEFT_ARROW");
         BackButton.Click += (_, _) => Left?.Invoke();
-        Work.Clicked += async () => await session.Act(App!, showUpdate: true);
+        Work.Clicked += async () => await _session.Act(App!, showUpdate: true);
     }
 
     internal StoreApp? App { get; private set; }
     internal event Action? Left;
 
-    /// <summary>换一个应用从头看；同一个应用只是换成新的数据，停在原来的位置。</summary>
     internal void Show(StoreApp app)
     {
-        if (App?.Id != app.Id)
-        {
-            IconHost.Content = null;
-            LeftScroller.ChangeView(null, 0, null, true);
-            RightScroller.ChangeView(null, 0, null, true);
-        }
         App = app;
         NameText.Text = app.Name;
         DeveloperText.Text = $"开发者：{(app.Developer.Length > 0 ? app.Developer : "未填写")}";

@@ -11,7 +11,7 @@ public sealed class PictureException(string message, Exception? inner = null) : 
 public static class Picture
 {
     // 4K 全屏也够清楚；一篇最多 8 张，合计不过 128 MB。
-    private const int MaxWidth = 3840, MaxHeight = 4096, MaxPixels = 4_000_000;
+    private const double MaxWidth = 3840, MaxHeight = 4096, MaxPixels = 4_000_000;
 
     private const long MaxFileBytes = 100 * 1024 * 1024;
 
@@ -42,19 +42,32 @@ public static class Picture
     /// <summary>解码成能直接显示的位图，动图取第一帧，照片按拍摄方向摆正。</summary>
     /// <exception cref="PictureException">不是图片，或者大得离谱。</exception>
     /// <param name="remote">网上来的图卡得更紧。</param>
-    public static async Task<SoftwareBitmap> Decode(byte[] data, bool remote)
+    public static Task<SoftwareBitmap> Decode(byte[] data, bool remote) =>
+        Decode(data, remote ? 8192u : 30_000u, remote ? 20_000_000L : 100_000_000L, (width, height) => Math.Min(Math.Sqrt(MaxPixels / (width * height)), Math.Min(MaxWidth / width, MaxHeight / height)));
+
+    /// <summary>铺满一块区域的背景图：比它大的缩到刚好盖满。手机照片原样解开要占上百 MB。</summary>
+    /// <exception cref="PictureException">不是图片。</exception>
+    public static Task<SoftwareBitmap> DecodeToCover(byte[] data, int width, int height) => Decode(data, uint.MaxValue, long.MaxValue, (w, h) => Math.Max(width / w, height / h));
+
+    /// <summary>同上，只算长边要解码到多少像素；给不经 <see cref="SoftwareBitmap"/> 解码的地方用。</summary>
+    public static async Task<double> LongestToCover(byte[] data, int width, int height)
     {
-        var (longest, pixels) = remote ? (8192u, 20_000_000L) : (30_000u, 100_000_000L);
+        using var stream = new MemoryStream(data, writable: false).AsRandomAccessStream();
+        var decoder = await BitmapDecoder.CreateAsync(stream);
+        double w = decoder.OrientedPixelWidth, h = decoder.OrientedPixelHeight;
+        return Math.Ceiling(Math.Max(w, h) * Math.Min(1, Math.Max(width / w, height / h)));
+    }
+
+    /// <param name="scaleFor">摆正以后的宽和高要缩到几倍；大于 1 的不放大。</param>
+    private static async Task<SoftwareBitmap> Decode(byte[] data, uint longest, long pixels, Func<double, double, double> scaleFor)
+    {
         try
         {
             using var stream = new MemoryStream(data, writable: false).AsRandomAccessStream();
             var decoder = await BitmapDecoder.CreateAsync(stream);
             uint width = decoder.PixelWidth, height = decoder.PixelHeight;
             if (width == 0 || height == 0 || width > longest || height > longest || (long)width * height > pixels) throw new PictureException("无法读取图片");
-            var turned = decoder.OrientedPixelWidth != width;
-            var scale = Math.Min(Math.Min(1, Math.Sqrt((double)MaxPixels / ((long)width * height))), turned
-                ? Math.Min((double)MaxWidth / height, (double)MaxHeight / width)
-                : Math.Min((double)MaxWidth / width, (double)MaxHeight / height));
+            var scale = Math.Min(1, scaleFor(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight));
             var transform = new BitmapTransform { InterpolationMode = BitmapInterpolationMode.Fant, ScaledWidth = Scaled(width), ScaledHeight = Scaled(height) };
             return await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb);
 

@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace DJCat.App.Credits;
 
 /// <summary>特别鸣谢。名单照 Pro 5，说明有两处由作者另写，加上 Pro 6 用到的开源组件；许可证全文在 <c>Assets/licenses.txt</c>。</summary>
-public sealed partial class CreditsPage : UserControl, IReleasable
+public sealed partial class CreditsPage : Page, IReleasable
 {
     private sealed record Link(string Text, string Icon, string Url)
     {

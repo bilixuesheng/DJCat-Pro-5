@@ -29,6 +29,7 @@ public abstract partial class DisplayWindow : Window
     private readonly PersonalizationSettings _personalization;
     private readonly StageWindow _stage;
     private readonly Bindings _bindings = new();
+    private readonly Backdrop _backdrop = new();
     private readonly Grid _root = new(), _mover = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, _clipper = new();
     private readonly Morph _morph;
 
@@ -68,6 +69,7 @@ public abstract partial class DisplayWindow : Window
         {
             _bindings.Dispose();
             _stage.Dispose();
+            Memory.LetGo(this);
         };
 
         _bindings.Watch(display.BackgroundMode, _ => Restyle());
@@ -141,7 +143,7 @@ public abstract partial class DisplayWindow : Window
         if (look == Look.Button) return new FloatingButtonFace(colors);
         var windowed = look == Look.Windowed;
         CurrentBody = CreateBody(windowed, CurrentBody);
-        var face = new DisplayFace(windowed, CurrentBody, _display, AlwaysBlack) { Width = box.Width, Height = box.Height };
+        var face = new DisplayFace(windowed, CurrentBody, _display, _backdrop, AlwaysBlack) { Width = box.Width, Height = box.Height };
         AddButtons(face);
         if (windowed) face.AddButton("FULL_SCREEN", "全屏", () => Change(Look.Full, BoxOf(Look.Full)));
         else face.AddButton("COPY", "窗口化", () => Change(Look.Windowed, BoxOf(Look.Windowed)));
