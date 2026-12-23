@@ -14,7 +14,7 @@ using var watchdog = new Timer(_ =>
     Console.WriteLine($"超过 {clock.Elapsed.TotalSeconds:F0} 秒没做完");
     Report();
     Environment.Exit(2);
-}, null, TimeSpan.FromSeconds(what == "data" ? 300 : 150), // 查内存漏在哪要先存一份转储
+}, null, TimeSpan.FromSeconds(what is "data" or "leak" ? 300 : 150), // 查内存漏在哪要先存一份转储
     Timeout.InfiniteTimeSpan);
 try
 {

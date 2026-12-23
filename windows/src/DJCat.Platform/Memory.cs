@@ -49,7 +49,7 @@ public readonly record struct Memory(long WorkingSet, long Private)
     public static unsafe void Trim(Memory before)
     {
         // WinUI 收到终结器的放手以后，要等界面线程有空才真放，之后它拿着的才能再收，所以隔一会儿再来一遍。
-        for (var i = 0; i < 2 || i < 8 && Left().Length > 0; i++)
+        for (var i = 0; i < 2 || i < (Environment.GetEnvironmentVariable("DJCAT_LEAK") == "rest" ? 40 : 8) && Left().Length > 0; i++)
         {
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
             GC.WaitForPendingFinalizers();

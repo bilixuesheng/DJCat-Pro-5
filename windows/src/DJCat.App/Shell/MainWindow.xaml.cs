@@ -302,12 +302,15 @@ public sealed partial class MainWindow : Window
         }
         PageHost.Content = null;
         SystemBackdrop = null;
-        if (Environment.GetEnvironmentVariable("DJCAT_LEAK") == "content")
+        var leak = Environment.GetEnvironmentVariable("DJCAT_LEAK");
+        if (leak == "defer")
         {
             SetTitleBar(null);
             Content = null;
+            Later.Do(TimeSpan.FromMilliseconds(500), Close);
         }
-        Close();
+        else Close();
+        if (leak == "window") new Window().Close();
         Memory.LetGo(this);
     }
 }
