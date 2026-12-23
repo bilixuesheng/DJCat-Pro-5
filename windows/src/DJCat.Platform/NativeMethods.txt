@@ -32,6 +32,7 @@ GetSystemMetrics
 NOTIFYICON_VERSION_4
 TRACK_POPUP_MENU_FLAGS
 GetDpiForMonitor
+GetSystemMetricsForDpi
 
 // 展示窗口
 SetWindowSubclass

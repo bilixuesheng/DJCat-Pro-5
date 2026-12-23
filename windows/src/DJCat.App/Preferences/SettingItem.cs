@@ -54,13 +54,16 @@ internal abstract record SettingBlock;
 internal sealed record SettingHeading(string Text) : SettingBlock;
 internal sealed record SettingGroup(SettingItem[] Items) : SettingBlock;
 
-/// <summary>一张 Setting Card。<paramref name="Control"/> 建右边的控件，用到时才调；<paramref name="Details"/> 建展开后的内容。</summary>
-internal sealed record SettingItem(string Icon, string Title, string Description, Func<Bindings, FrameworkElement> Control, Func<Bindings, FrameworkElement>? Details = null)
+/// <summary>一张 Setting Card。<paramref name="Control"/> 建右边的控件，用到时才调，没有就是 null；<paramref name="Details"/> 建展开后的内容。</summary>
+internal sealed record SettingItem(string Icon, string Title, string Description, Func<Bindings, FrameworkElement>? Control, Func<Bindings, FrameworkElement>? Details = null)
 {
     private Func<bool> _isShown = () => true;
 
     /// <summary>说明会变的卡片：接过写说明的办法，自己写。</summary>
     public Action<Bindings, Action<string>>? Describe { get; init; }
+
+    /// <summary>卡片下面的几个选项，各占一行，和卡片一样用分割线隔开；只在 Linked Setting Cards 里用。</summary>
+    public Func<Bindings, IEnumerable<FrameworkElement>>? Options { get; init; }
 
     private Action<Bindings, Action> _watch = (_, _) => { };
 

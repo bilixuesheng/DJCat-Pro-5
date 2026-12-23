@@ -18,6 +18,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
 
 namespace DJCat.App.Shell;
@@ -28,8 +29,8 @@ public sealed partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly Setting<string> _geometry;
     private readonly Bindings _bindings = new();
-    private readonly Dictionary<string, UIElement> _pages = []; // 第一次打开时才建，之后留着
-    private UIElement? _page;
+    private readonly Dictionary<string, FrameworkElement> _pages = []; // 第一次打开时才建，之后留着
+    private FrameworkElement? _page;
 
     internal MainWindow(Services services)
     {
@@ -76,7 +77,7 @@ public sealed partial class MainWindow : Window
         HideToTray();
     }
 
-    /// <summary>回到上次的位置；上次的屏幕不在了就在主屏幕正中。设置里存的是逻辑像素，与 Pro 5 相同。</summary>
+    /// <summary>回到上次的位置；上次的屏幕不在了就在主屏幕正中。设置里存的是看得见的那一块，单位是逻辑像素，与 Pro 5 相同。</summary>
     private void Place()
     {
         var saved = _geometry.Value.Split(',').Select(part => int.TryParse(part, out var n) ? n : 0).ToArray();
@@ -88,12 +89,12 @@ public sealed partial class MainWindow : Window
             if (found is not null) (screen, size, at) = (found, new(w, h), new(x, y));
         }
         var scale = WindowScale.OfMonitor(Win32Interop.GetMonitorFromDisplayId(screen.DisplayId));
-        if (AppWindow.Presenter is OverlappedPresenter presenter) (presenter.PreferredMinimumWidth, presenter.PreferredMinimumHeight) = ((int)(700 * scale), (int)(400 * scale));
+        var edge = WindowScale.HiddenEdge(scale);
+        if (AppWindow.Presenter is OverlappedPresenter presenter) (presenter.PreferredMinimumWidth, presenter.PreferredMinimumHeight) = ((int)(700 * scale) + 2 * edge, (int)(400 * scale) + edge);
         var area = screen.WorkArea;
         int width = Math.Min((int)(size.Width * scale), area.Width), height = Math.Min((int)(size.Height * scale), area.Height);
-        AppWindow.MoveAndResize(at is { } p
-            ? new((int)(p.X * scale), (int)(p.Y * scale), width, height)
-            : new(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2, width, height));
+        var (left, top) = at is { } p ? ((int)(p.X * scale), (int)(p.Y * scale)) : (area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2);
+        AppWindow.MoveAndResize(new(left - edge, top, width + 2 * edge, height + edge));
     }
 
     /// <summary>右上角的系统按钮默认跟系统的深浅，这里跟软件的。</summary>
@@ -104,8 +105,9 @@ public sealed partial class MainWindow : Window
     {
         if (AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored }) return;
         var scale = Root.XamlRoot.RasterizationScale;
+        var edge = WindowScale.HiddenEdge(scale);
         int Logical(int pixels) => (int)Math.Round(pixels / scale);
-        _geometry.Value = $"{Logical(AppWindow.Position.X)},{Logical(AppWindow.Position.Y)},{Logical(AppWindow.Size.Width)},{Logical(AppWindow.Size.Height)}";
+        _geometry.Value = $"{Logical(AppWindow.Position.X + edge)},{Logical(AppWindow.Position.Y)},{Logical(AppWindow.Size.Width - 2 * edge)},{Logical(AppWindow.Size.Height - edge)}";
     }
 
     /// <summary>编辑器里点了「投送」。</summary>
@@ -152,9 +154,9 @@ public sealed partial class MainWindow : Window
 
     private void Show(string name)
     {
-        if (!_pages.TryGetValue(name, out var page)) PageHost.Children.Add(_pages[name] = page = CreatePage(name));
+        if (!_pages.TryGetValue(name, out var page)) _pages[name] = page = CreatePage(name);
         if (_page == page) return;
-        if (_page is { } old) Motion.Drill(old, page);
+        PageHost.Show(page, _page is null ? null : new DrillInNavigationTransitionInfo());
         _page = page;
         SearchBox.Text = "";
         SearchBox.Visibility = page is StorePage ? Visibility.Visible : Visibility.Collapsed;
@@ -197,7 +199,7 @@ public sealed partial class MainWindow : Window
 
     private void OnSearch(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e) => (_page as StorePage)?.Search(SearchBox.Text);
 
-    private UIElement CreatePage(string name)
+    private FrameworkElement CreatePage(string name)
     {
         switch (name)
         {

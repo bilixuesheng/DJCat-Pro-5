@@ -29,14 +29,19 @@ internal static partial class TimersProbe
         Thread.Sleep(3000);
         Check("走秒时时间不挪位置", Rect(window) == full && Text(window) != before, $"{before} {full} → {Text(window)} {Rect(window)}");
         Check("时间在屏幕正中", Math.Abs(full.Left + full.Width / 2 - Screen.Width / 2.0) < 2 && full.Height > 150, $"{full}");
+        // 数字的上下位置照 Pro 5 的算法：标题和时间按 1.33 倍字号占行高，剩下的空白分成四份，上面一份、中间一份、下面两份。
+        double height = System.Windows.SystemParameters.WorkArea.Height, title = Math.Floor(height / 14), size = Math.Floor(height * 9 / 40);
+        var baseline = 20 + (height - 40 - 1.33 * (title + size)) / 2 + 1.33 * title + 1.079 * size;
+        var digits = Digits(new(0, 0, Screen.Width, height));
+        Check("数字和 Pro 5 一样高低", Math.Abs(digits.Bottom - baseline) < 5, $"数字的底边在 {digits.Bottom}，应该在 {baseline:F0}");
         Press("窗口化");
         ui.Save("clock-windowed");
         Check("窗口化是一小条", Rect(window) is { Height: < 130, Width: < 570 }, $"{Rect(window)}");
-        Press("最小化");
-        ui.Save("clock-button");
-        var work = System.Windows.SystemParameters.WorkArea;
-        Input.Click((int)work.Right - 120, (int)work.Bottom - 120);
-        Thread.Sleep(900);
+        var close = Target.Find(window, "关闭", ControlType.Button).Current.BoundingRectangle; // 离卡片右边和下边各 12
+        double cardTop = close.Bottom + 12 - 190, small = Math.Floor(190 * 9 / 20.0), line = 12 + (190 - 12 - 56 - 1.33 * small) / 2 + 1.079 * small;
+        digits = Digits(new(close.Right + 14 - 600, cardTop + 2, 596, 130));
+        Check("窗口化时数字也和 Pro 5 一样高低", Math.Abs(digits.Bottom - cardTop - line) < 4, $"数字的底边离卡片顶 {digits.Bottom - cardTop}，应该是 {line:F0}");
+        Check("时钟不能最小化", Ui.Buttons(window) is var names && !names.Contains("最小化") && names.Contains("关闭"), string.Join(" ", names));
         Press("关闭");
         ui.Save("clock-close");
         Confirm(target, "关闭");
@@ -46,14 +51,25 @@ internal static partial class TimersProbe
         ui.Tap("考试倒计时", ControlType.Button);
         Thread.Sleep(500);
         ui.Save("editor");
-        ui.Pick("时", "0 时");
+        Pick("1时0分0秒", 0, 0, 0, "picker");
         ui.Tap("开始倒计时");
         ui.Find("倒计时时长不能为 0，请先设置时长。");
         ui.Save("editor-zero");
         ui.Tap("确定");
         ui.Type("倒计时标题", "数学考试还剩");
         ui.Type("结束时标题", "请停止答题");
-        ui.Pick("秒", "40 秒");
+        // 手指往上推两格多一点，停下时正好是一格。
+        OpenPicker("0时0分0秒");
+        var (x, y) = Ui.Center(Column("分"));
+        Touch.Drag(x, y + 40, x, y - 50);
+        Thread.Sleep(900);
+        ui.Save("picker-swiped");
+        var swiped = Value("分");
+        Check("手指能拨动，停在整格上", swiped is 1 or 2, $"{swiped}");
+        Confirm(target, "取消");
+        Thread.Sleep(500);
+        Check("点 ✕ 不改", ui.Exists("倒计时时长：0时0分0秒"));
+        Pick("0时0分0秒", 0, 0, 40);
         ui.Save("editor-filled");
         ui.Tap("开始倒计时");
         window = Open("考试倒计时");
@@ -97,6 +113,31 @@ internal static partial class TimersProbe
         var log = target.Log();
         Check("日志里没有错误", !log.Contains("| ERROR"), log);
         Console.WriteLine(string.Join("\n", log.Split('\n').Where(l => l.Contains("网络校时"))));
+
+        AutomationElement Column(string unit) => Target.Wait($"“{unit}”那一列", () => target.Windows().Select(w => AutomationElement.FromHandle(w.Handle).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, unit), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Spinner)))).FirstOrDefault(found => found is not null));
+
+        double Value(string unit) => ((RangeValuePattern)Column(unit).GetCurrentPattern(RangeValuePattern.Pattern)).Current.Value;
+
+        void OpenPicker(string now)
+        {
+            var button = ui.Find($"倒计时时长：{now}", ControlType.Button);
+            ui.Tap($"倒计时时长：{now}", ControlType.Button);
+            var (row, face) = (Middle(Column("时").Current.BoundingRectangle), Middle(button.Current.BoundingRectangle));
+            Check("选中的那一行盖在按钮上", Math.Abs(row - face) < 6, $"那一行在 {row}，按钮在 {face}");
+            Thread.Sleep(500);
+        }
+
+        void Pick(string now, int hours, int minutes, int seconds, string? shot = null)
+        {
+            OpenPicker(now);
+            if (shot is not null) ui.Save(shot);
+            foreach (var (unit, value) in new[] { ("时", hours), ("分", minutes), ("秒", seconds) }) ((RangeValuePattern)Column(unit).GetCurrentPattern(RangeValuePattern.Pattern)).SetValue(value);
+            Thread.Sleep(900);
+            if (shot is not null) ui.Save(shot + "-set");
+            Confirm(target, "确定");
+            Thread.Sleep(500);
+            Check("点 ✓ 就是选的时间", ui.Exists($"倒计时时长：{hours}时{minutes}分{seconds}秒"));
+        }
 
         nint Open(string title)
         {
@@ -151,6 +192,24 @@ internal static partial class TimersProbe
     private static string Text(nint window) => Times(window).FirstOrDefault("");
 
     private static System.Windows.Rect Rect(nint window) => Clocks(window).First().Current.BoundingRectangle;
+
+    private static double Middle(System.Windows.Rect rect) => rect.Top + rect.Height / 2;
+
+    /// <summary>黑底上最下面的那行大字占的地方，按画出来的像素量；角落按钮比它矮，不算。</summary>
+    private static System.Windows.Rect Digits(System.Windows.Rect area)
+    {
+        var shot = Screen.Capture();
+        var (top, found) = (-1, default(System.Windows.Rect));
+        for (var y = (int)area.Top; y <= (int)area.Bottom; y++)
+        {
+            var isInk = y < (int)area.Bottom && Enumerable.Range((int)area.Left, (int)area.Width).Any(x => shot[x, y] is { R: > 200, G: > 200, B: > 200 });
+            if (isInk && top < 0) top = y;
+            if (isInk || top < 0) continue;
+            if (y - top > 40) found = new(area.Left, top, area.Width, y - top);
+            top = -1;
+        }
+        return found;
+    }
 
     private static TimeSpan Moment(string text) => TimeSpan.ParseExact(text, "c", CultureInfo.InvariantCulture);
 

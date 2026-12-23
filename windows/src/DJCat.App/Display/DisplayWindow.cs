@@ -2,6 +2,7 @@ using System.Diagnostics;
 using DJCat.App.Shell;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Display;
+using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using DJCat.Core.Theming;
 using DJCat.Platform;
@@ -362,12 +363,20 @@ public abstract partial class DisplayWindow : Window
             ShouldConstrainToRootBounds = false,
             Content = new StackPanel
             {
-                Spacing = 12, MaxWidth = 320,
+                Orientation = Orientation.Horizontal, Spacing = 12,
                 Children =
                 {
-                    new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
-                    new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, ok } },
+                    new FontIcon { Glyph = IconLibrary.Glyph("QUESTION"), FontSize = 18, Style = (Style)Application.Current.Resources["LibraryIconStyle"], VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 1, 0, 0) },
+                    new StackPanel
+                    {
+                        Spacing = 12, MaxWidth = 320,
+                        Children =
+                        {
+                            new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
+                            new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, ok } },
+                        },
+                    },
                 },
             },
         };

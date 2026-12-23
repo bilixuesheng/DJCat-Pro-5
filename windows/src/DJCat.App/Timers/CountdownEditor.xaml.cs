@@ -13,7 +13,7 @@ public sealed partial class CountdownEditor : UserControl, IReleasable
 {
     private static readonly CountdownPlan s_untouched = new(CountdownPlan.DefaultTitle, CountdownPlan.DefaultEndTitle, 3600, true);
     private readonly TextBox _title = Line("倒计时标题", CountdownPlan.DefaultTitle), _endTitle = Line("结束时标题", CountdownPlan.DefaultEndTitle);
-    private readonly TimeBoxes _length = new() { Time = TimeSpan.FromSeconds(s_untouched.Seconds) };
+    private readonly SecondsTimePicker _length = new("倒计时时长") { Time = TimeSpan.FromSeconds(s_untouched.Seconds) };
     private readonly ToggleSwitch _voice = new() { IsOn = true, OnContent = "", OffContent = "", MinWidth = 0, Margin = new(0, 0, -12, 0) };
 
     internal CountdownEditor()

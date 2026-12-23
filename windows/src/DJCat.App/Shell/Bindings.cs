@@ -39,7 +39,7 @@ internal sealed partial class Bindings : IDisposable
     /// <summary>现在看不看得见：自己和外面各层都没藏，窗口也开着。</summary>
     public static bool IsVisible(FrameworkElement element)
     {
-        if (element.XamlRoot is not { IsHostVisible: true }) return false;
+        if (!element.IsLoaded || element.XamlRoot is not { IsHostVisible: true }) return false;
         for (DependencyObject? e = element; e is not null; e = VisualTreeHelper.GetParent(e))
             if (e is UIElement { Visibility: Visibility.Collapsed }) return false;
         return true;

@@ -96,7 +96,7 @@ internal static partial class PasteProbe
         ui.Type("ContentInput", "第一行\n第二行\n第三行");
         Thread.Sleep(300);
         var line = ((TextPattern)ui.Find("ContentInput", ControlType.Edit).GetCurrentPattern(TextPattern.Pattern)).DocumentRange.FindText("第二行", false, false).GetBoundingRectangles()[0];
-        DragFrom(new DataObject(DataFormats.FileDrop, new[] { blue }), (int)line.Right + 300, (int)(line.Top + line.Height / 2), () => ui.Save("dragging"));
+        DragFrom(blue, (int)line.Right + 300, (int)(line.Top + line.Height / 2), () => ui.Save("dragging"));
         Target.Wait("拖进来的图", () => ShortNames().IsMatch(Text(ui)));
         Check("插在松手的那一行后面", Regex.IsMatch(Text(ui), @"^第一行\n第二行\n!\[\]\(粘贴图片/[\d-]+\.png\)\n第三行$"), Text(ui));
         ui.Bring();
@@ -158,23 +158,12 @@ internal static partial class PasteProbe
         Clipboard.SetDataObject(data, copy: true);
     });
 
-    /// <summary>从左上角的一个小窗口里把东西拖到屏幕上的这一点。</summary>
-    private static void DragFrom(DataObject data, int x, int y, Action halfway)
+    /// <summary>从左上角的一个小窗口里把文件拖到屏幕上的这一点。小窗口在另一个普通权限的进程里，和从资源管理器里拖一样。</summary>
+    private static void DragFrom(string file, int x, int y, Action halfway)
     {
-        using var ready = new ManualResetEventSlim();
-        System.Windows.Threading.Dispatcher? dispatcher = null;
-        var source = new Thread(() =>
-        {
-            var window = new Window { Title = "拖动", Left = 0, Top = 0, Width = 200, Height = 200, Topmost = true, WindowStyle = WindowStyle.None, Content = new Border { Background = Brushes.Gold } };
-            window.MouseLeftButtonDown += (_, _) => DragDrop.DoDragDrop(window, data, DragDropEffects.Copy);
-            window.ContentRendered += (_, _) => ready.Set();
-            window.Show();
-            dispatcher = window.Dispatcher;
-            System.Windows.Threading.Dispatcher.Run();
-        });
-        source.SetApartmentState(ApartmentState.STA);
-        source.Start();
-        ready.Wait();
+        using var source = Ordinary.Start(Environment.ProcessPath!, ["drag-source", file]);
+        Target.Wait("拖动的小窗口", () => Desk.Find(DragTitle) != 0);
+        Thread.Sleep(800);
         Input.Move(100, 100);
         Input.Nudge();
         Thread.Sleep(100);
@@ -185,11 +174,33 @@ internal static partial class PasteProbe
             Input.Move(100 + (x - 100) * i / 20, 100 + (y - 100) * i / 20);
         }
         Thread.Sleep(300);
+        Input.Nudge();
         halfway();
         Input.Up();
-        Thread.Sleep(500);
-        dispatcher!.InvokeShutdown();
-        source.Join();
+        if (!source.WaitForExit(5000)) source.Kill();
+        Console.WriteLine($"拖动的结果：{(source.HasExited ? (DragDropEffects)source.ExitCode : "没有结束")}");
+    }
+
+    private const string DragTitle = "探测：拖动";
+
+    /// <summary>开一个小窗口，按住它就开始拖这些文件；松手后退出，退出码是对方收下的方式。</summary>
+    public static int OfferDrag(string[] files)
+    {
+        var effects = DragDropEffects.None;
+        var thread = new Thread(() =>
+        {
+            var window = new Window { Title = DragTitle, Left = 0, Top = 0, Width = 200, Height = 200, Topmost = true, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Content = new Border { Background = Brushes.Gold } };
+            window.MouseLeftButtonDown += (_, _) =>
+            {
+                effects = DragDrop.DoDragDrop(window, new DataObject(DataFormats.FileDrop, files), DragDropEffects.Copy);
+                window.Close();
+            };
+            window.ShowDialog();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        return (int)effects;
     }
 
     /// <summary>剪贴板里的 HTML 要带一段头，写明各部分从第几个字节开始。</summary>

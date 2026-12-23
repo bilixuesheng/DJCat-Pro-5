@@ -106,6 +106,9 @@ internal sealed class Ui(Target target, string shots, string prefix)
         catch (Exception e) when (e is IOException or JsonException) { return null; }
     }
 
+    /// <summary>窗口里全部按钮的名字。</summary>
+    public static List<string> Buttons(nint window) => [.. AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>().Select(b => b.Current.Name)];
+
     public static (int X, int Y) Center(AutomationElement element)
     {
         var r = element.Current.BoundingRectangle;

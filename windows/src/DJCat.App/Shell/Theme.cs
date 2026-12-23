@@ -15,6 +15,7 @@ public sealed class Theme
         ("AccentFillColorDefaultBrush", (p, dark) => p.Primary(dark)),
         ("AccentFillColorSecondaryBrush", (p, dark) => p.Primary(dark)),
         ("AccentFillColorTertiaryBrush", (p, dark) => p.Primary(dark)),
+        ("AccentAAFillColorDefaultBrush", (p, dark) => p.Primary(dark)), // 时间选择器选中的那一行
         ("AccentTextFillColorPrimaryBrush", (p, dark) => dark ? p.Light3 : p.Dark2),
         ("AccentTextFillColorSecondaryBrush", (p, dark) => dark ? p.Light3 : p.Dark3),
         ("AccentTextFillColorTertiaryBrush", (p, dark) => dark ? p.Light2 : p.Dark1),

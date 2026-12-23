@@ -1,6 +1,7 @@
 using DJCat.App.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace DJCat.App.Preferences;
 
@@ -17,22 +18,21 @@ public sealed partial class SettingsPage : UserControl, IReleasable
     {
         InitializeComponent();
         _current = root;
-        Show(root, 0);
+        Show(root);
     }
 
     internal void Open(SettingSection section)
     {
         if (section == _current) return;
-        Show(section, section.Route.Contains(_current) ? Motion.Step : -Motion.Step);
+        Show(section, Navigation.Slide(isForward: section.Route.Contains(_current)));
     }
 
-    private void Show(SettingSection section, float travel)
+    private void Show(SettingSection section, NavigationTransitionInfo? transition = null)
     {
-        if (!_views.TryGetValue(section, out var view)) Stage.Children.Add(_views[section] = view = Build(section));
-        var from = _views[_current];
+        if (!_views.TryGetValue(section, out var view)) _views[section] = view = Build(section);
         _current = section;
         Crumbs.ItemsSource = section.Route.Select(s => s.Title).ToList();
-        if (from != view) Motion.Slide(from, view, travel);
+        Stage.Show(view, transition);
         NotifyShown();
     }
 
@@ -60,12 +60,20 @@ public sealed partial class SettingsPage : UserControl, IReleasable
         var stack = new StackPanel();
         foreach (var item in group.Items)
         {
-            var row = new Border { Child = SettingCard.For(item, _bindings) };
-            if (stack.Children.Count > 0) row.Style = (Style)Application.Current.Resources["CardDividerStyle"];
-            void Refresh() => row.Visibility = item.IsShown ? Visibility.Visible : Visibility.Collapsed;
+            List<Border> rows = [new() { Child = SettingCard.For(item, _bindings) }];
+            foreach (var option in item.Options?.Invoke(_bindings) ?? []) rows.Add(new() { Child = option, Padding = new(48, 4, 16, 4) }); // 与上面的标题对齐
+            foreach (var row in rows)
+            {
+                if (stack.Children.Count > 0) row.Style = (Style)Application.Current.Resources["CardDividerStyle"];
+                stack.Children.Add(row);
+            }
             Refresh();
             item.Watch(_bindings, Refresh);
-            stack.Children.Add(row);
+
+            void Refresh()
+            {
+                foreach (var row in rows) row.Visibility = item.IsShown ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
         return new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = stack };
     }

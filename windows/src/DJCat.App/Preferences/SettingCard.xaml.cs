@@ -9,7 +9,7 @@ namespace DJCat.App.Preferences;
 /// <summary>Setting Card 的内容：图标、标题、说明和右边的控件。标题放不下时省略，说明放不下时换行。底板由外面给。</summary>
 public sealed partial class SettingCard : UserControl
 {
-    public SettingCard(string icon, string title, string description, FrameworkElement side)
+    public SettingCard(string icon, string title, string description, FrameworkElement? side)
     {
         InitializeComponent();
         Icon.Glyph = IconLibrary.Glyph(icon);
@@ -32,7 +32,7 @@ public sealed partial class SettingCard : UserControl
 
     internal static FrameworkElement For(SettingItem item, Bindings bindings)
     {
-        var card = new SettingCard(item.Icon, item.Title, item.Description, item.Control(bindings));
+        var card = new SettingCard(item.Icon, item.Title, item.Description, item.Control?.Invoke(bindings));
         item.Describe?.Invoke(bindings, text => card.DescriptionText.Text = text);
         if (item.Details is null) return card;
         card.Margin = new(-16, 0, 0, 0); // 展开卡片的表头自带 16 的左边距，抵掉才和别的卡片对齐

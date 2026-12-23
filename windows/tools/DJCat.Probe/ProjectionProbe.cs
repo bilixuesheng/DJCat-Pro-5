@@ -16,7 +16,6 @@ internal static class ProjectionProbe
     {
         var wide = Path.Combine(target.Data, "宽 图.png");
         Directory.CreateDirectory(Path.Combine(target.Data, "粘贴图片"));
-        Paint(Path.Combine(target.Data, "粘贴图片", "小图.png"), 300, 200, Small);
         Paint(wide, 3000, 500, Wide);
         Configure(target, new() { ["ThemeMode"] = "Light", ["ThemeColorPreset"] = "系统蓝" }, new() { ["MarkdownEnabled"] = true, ["RestoreAtStartup"] = true, ["ConfirmBeforeClose"] = false });
         var content = $"""
@@ -57,6 +56,7 @@ internal static class ProjectionProbe
 
         var ui = new Ui(target, shots, "projection");
         ui.Start();
+        Paint(Path.Combine(target.Data, "粘贴图片", "小图.png"), 300, 200, Small); // 启动时会清掉没有投送用着的，所以现在才放
         ui.Tap("全屏投送", ControlType.Button);
         ui.Tap("导入");
         ui.Tap("中午作业模板");

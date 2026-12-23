@@ -3,6 +3,7 @@ using DJCat.Core.AppStore;
 using DJCat.Core.Home;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
 
 namespace DJCat.App.Store;
@@ -14,20 +15,28 @@ public sealed partial class StorePage : UserControl, IReleasable
 {
     private readonly StoreSession _session;
     private readonly AppDetail _detail;
+    private readonly Frame _levels = new(), _lists = new() { IsNavigationStackEnabled = false }; // 目录和详情两级；「已安装」和「全部应用」
     private CardGrid _grid = new(); // 「全部应用」眼下的这一页
     private string _search = "";
     private int _page;
-    private bool _isRecommended = true, _isFilling, _isDetailOpen;
+    private bool _isInstalled = true, _isRecommended = true, _isFilling, _isDetailOpen;
 
     internal StorePage(StoreSession session)
     {
         _session = session;
         InitializeComponent();
         UpdatesIcon.Glyph = RefreshIcon.Glyph = IconLibrary.Glyph("SYNC");
-        AllHost.Children.Add(_grid);
-        _detail = new(session) { Visibility = Visibility.Collapsed };
+        // 都写在 XAML 里的一页上看得清楚，这里再各自放进会动的框里。
+        Catalog.Children.Remove(InstalledScroller);
+        Catalog.Children.Remove(AllScroller);
+        Grid.SetRow(_lists, 2);
+        Catalog.Children.Add(_lists);
+        Content = _levels;
+        _levels.Show(Catalog);
+        _lists.Show(InstalledScroller);
+        Turner.Show(_grid);
+        _detail = new(session);
         _detail.Left += LeaveDetail;
-        Host.Children.Add(_detail);
         Tabs.SelectedItem = InstalledTab;
         Categories.SelectedItem = RecommendedItem;
         UpdatesButton.Click += async (_, _) => await session.Load(report: true);
@@ -110,16 +119,7 @@ public sealed partial class StorePage : UserControl, IReleasable
         _page = Math.Min(_page, pages - 1);
         StoreApp[] shown = _isRecommended ? listed : [.. listed.Skip(_page * StoreListing.PageSize).Take(StoreListing.PageSize)];
 
-        var old = _grid;
-        double? pagerWas = Pager.Visibility == Visibility.Visible ? Pager.ActualOffset.Y : null;
-        if (turn != 0)
-        {
-            // 旧的一页挪到不占地方的一层里滑走，下面的分页条马上按新的一页摆。
-            old.Width = old.ActualWidth;
-            AllHost.Children.Remove(old);
-            Leaving.Children.Add(old);
-            AllHost.Children.Add(_grid = new());
-        }
+        if (turn != 0) Turner.Show(_grid = new(), Navigation.Slide(isForward: turn > 0));
         Fill(_grid, shown, isInstalledList: false);
         _isFilling = true;
         (Pager.NumberOfPages, Pager.SelectedPageIndex) = (pages, _page);
@@ -128,8 +128,6 @@ public sealed partial class StorePage : UserControl, IReleasable
         ExplainEmpty(shown.Length == 0);
         if (turn == 0) return;
 
-        Motion.Aside(old, _grid, turn, () => Leaving.Children.Remove(old));
-        if (pagerWas is { } y && pages > 1) Motion.Glide(Pager, (float)(y - Pager.ActualOffset.Y));
         // 分类栏已经滚过去了才滚回来，新的一页从头看起；还看得见就不动。
         if (Categories.TransformToVisual(AllScroller).TransformPoint(new Point()).Y is < 0 and var above) AllScroller.ChangeView(null, AllScroller.VerticalOffset + above, null);
     }
@@ -171,16 +169,15 @@ public sealed partial class StorePage : UserControl, IReleasable
 
     private void OnTab(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
     {
-        var isInstalled = Tabs.SelectedItem == InstalledTab;
-        UpdatesButton.Visibility = Shown(isInstalled);
-        var (from, to) = isInstalled ? (AllScroller, InstalledScroller) : (InstalledScroller, AllScroller);
-        if (to is { Visibility: Visibility.Visible, IsHitTestVisible: true }) return; // 本来就在这一边
-        Motion.Aside(from, to, isInstalled ? -1 : 1);
+        if (_isInstalled == (Tabs.SelectedItem == InstalledTab)) return; // 构造时选上第一项也会来
+        _isInstalled = !_isInstalled;
+        UpdatesButton.Visibility = Shown(_isInstalled);
+        _lists.Show(_isInstalled ? InstalledScroller : AllScroller, Navigation.Slide(isForward: !_isInstalled));
     }
 
     private void OnCategory(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
     {
-        if (_isRecommended == (Categories.SelectedItem == RecommendedItem)) return; // 构造时选上第一项也会来
+        if (_isRecommended == (Categories.SelectedItem == RecommendedItem)) return;
         (_isRecommended, _page) = (!_isRecommended, 0);
         FillAll(_isRecommended ? -1 : 1);
     }
@@ -198,14 +195,14 @@ public sealed partial class StorePage : UserControl, IReleasable
         _detail.Show(app);
         if (_isDetailOpen) return;
         _isDetailOpen = true;
-        Motion.Drill(Catalog, _detail);
+        _levels.Show(_detail, new DrillInNavigationTransitionInfo());
     }
 
     private void LeaveDetail()
     {
         if (!_isDetailOpen) return;
         _isDetailOpen = false;
-        Motion.Drill(_detail, Catalog);
+        _levels.GoBack(new DrillInNavigationTransitionInfo());
     }
 
     private static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;

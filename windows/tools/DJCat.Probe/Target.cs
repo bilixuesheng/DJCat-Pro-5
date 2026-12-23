@@ -18,9 +18,15 @@ internal sealed class Target(string exe) : IDisposable
     /// <summary>电教猫连哪个服务端；平时哪里都连不上，不碰线上的。</summary>
     public string Server { get; set; } = "http://127.0.0.1:9";
 
+    /// <summary>
+    /// 像普通用户那样启动。CI 上的账号是管理员，启动的程序也是，而 WinUI 的拖放在管理员权限下不能用
+    /// （https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.uielement.startdragasync）。
+    /// </summary>
+    public bool IsOrdinary { get; init; }
+
     public void Start(params string[] arguments) => Process = Launch(arguments);
 
-    public Process Launch(params string[] arguments) => Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments)
+    public Process Launch(params string[] arguments) => IsOrdinary ? Ordinary.Start(Path.GetFullPath(exe), arguments, Server) : Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments)
     {
         UseShellExecute = false,
         Environment = { ["DJCATAI_API_BASE_URL"] = Server },

@@ -14,6 +14,6 @@
                 <x:Double x:Key="BreadcrumbBarChevronFontSize">16</x:Double>
             </BreadcrumbBar.Resources>
         </BreadcrumbBar>
-        <Grid x:Name="Stage" Grid.Row="1" />
+        <Frame x:Name="Stage" Grid.Row="1" IsNavigationStackEnabled="False" />
     </Grid>
 </UserControl>

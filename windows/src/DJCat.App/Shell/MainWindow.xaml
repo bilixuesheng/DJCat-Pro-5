@@ -54,7 +54,7 @@
                 </RadioButton>
             </StackPanel>
             <Border Grid.Column="1" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
-                <Grid x:Name="PageHost" />
+                <Frame x:Name="PageHost" IsNavigationStackEnabled="False" />
             </Border>
         </Grid>
         <StackPanel x:Name="Notices" Grid.Row="1" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" MaxWidth="480" />

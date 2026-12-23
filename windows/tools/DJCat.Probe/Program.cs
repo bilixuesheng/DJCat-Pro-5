@@ -4,9 +4,10 @@ using DJCat.Probe;
 // 用法：DJCat.Probe <shell|settings|home|display|projection|paste|timers|data|store> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
+if (args is ["drag-source", .. var files]) return PasteProbe.OfferDrag(files); // 它自己启动的那一份
 var (what, exe, shots) = (args[0], args[1], args[2]);
 Directory.CreateDirectory(shots);
-using var target = new Target(exe);
+using var target = new Target(exe) { IsOrdinary = what == "paste" };
 // 卡死时也要留下截图和日志，不能等 CI 掐掉。
 using var watchdog = new Timer(_ =>
 {

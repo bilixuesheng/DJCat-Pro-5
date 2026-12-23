@@ -32,3 +32,12 @@ TOUCH_MASK_CONTACTAREA
 GetPixel
 SetWindowPos
 WM_COMMAND
+DwmGetWindowAttribute
+OpenProcessToken
+DuplicateTokenEx
+SetTokenInformation
+CreateProcessAsUser
+ConvertStringSidToSid
+GetCurrentProcess
+CloseHandle
+TOKEN_MANDATORY_LABEL

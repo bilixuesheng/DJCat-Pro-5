@@ -43,7 +43,7 @@ internal static class TimeCards
         bindings.Follow(s.OffsetEnabled, on => Show(bell.Column, on));
         bindings.Watch(s.Offset, _ => Refresh());
         bindings.Shown += Refresh;
-        Refresh();
+        row.Loaded += (_, _) => Refresh(); // 换页时先离开再回来，中间那一秒可能停了
         return row;
 
         (StackPanel Column, TimeText Time) Add(string name)
@@ -142,16 +142,14 @@ internal static class TimeCards
         void Refresh() => box.Value = read();
     });
 
-    private static SettingItem Exemptions(TimeSettings s) => new("REMOVE_FROM", "不偏移", "勾上的仍按校准时间执行", bindings =>
+    private static SettingItem Exemptions(TimeSettings s) => new("REMOVE_FROM", "不偏移", "勾上的仍按校准时间执行", null)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        var boxes = ScheduledTaskKind.All.Select(kind => (Kind: kind, Box: new CheckBox { Content = kind.Name, MinWidth = 0 })).ToArray();
-        foreach (var (_, box) in boxes)
+        Options = bindings =>
         {
-            row.Children.Add(box);
-            box.Click += (_, _) => s.OffsetExemptions.Value = new(boxes.Where(b => b.Box.IsChecked is true).Select(b => b.Kind.Key));
-        }
-        bindings.Follow(s.OffsetExemptions, exempt => { foreach (var (kind, box) in boxes) box.IsChecked = exempt.Contains(kind.Key); });
-        return row;
-    });
+            var boxes = ScheduledTaskKind.All.Select(kind => (Kind: kind, Box: new CheckBox { Content = kind.Name, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 36 })).ToArray();
+            foreach (var (_, box) in boxes) box.Click += (_, _) => s.OffsetExemptions.Value = new(boxes.Where(b => b.Box.IsChecked is true).Select(b => b.Kind.Key));
+            bindings.Follow(s.OffsetExemptions, exempt => { foreach (var (kind, box) in boxes) box.IsChecked = exempt.Contains(kind.Key); });
+            return boxes.Select(b => b.Box);
+        },
+    };
 }

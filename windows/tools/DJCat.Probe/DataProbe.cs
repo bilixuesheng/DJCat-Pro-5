@@ -21,7 +21,7 @@ internal static class DataProbe
             File.WriteAllBytes(path, new byte[300_000]);
             if (path.EndsWith(".log")) File.SetLastWriteTimeUtc(path, new(2020, 1, 1));
         }
-        File.WriteAllText(target.SettingsFile, $$$"""{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}, "Banner": {"BannerImagePath": {{{System.Text.Json.JsonSerializer.Serialize(kept)}}}}}""");
+        File.WriteAllText(target.SettingsFile, $$$"""{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}, "Banner": {"BannerImagePath": {{{System.Text.Json.JsonSerializer.Serialize(kept)}}} }, "Broadcast": {"LastBroadcast": {"title": "旧", "content": "![](粘贴图片/a.png)", "isMarkdown": true, "active": false} } }""");
         var ui = new Ui(target, shots, "data");
         ui.Start();
 
