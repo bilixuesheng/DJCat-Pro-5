@@ -180,11 +180,25 @@ public sealed class SettingsTests : IDisposable
             AssertClose((string)item["primary"]!, palette.Primary(dark));
             AssertClose((string)item["darker"]!, dark ? palette.Light1 : palette.Dark2);
         }
+    }
 
-        static void AssertClose(string expected, Argb actual)
+    [Fact]
+    public void CloseButtonColorsMatchPro5()
+    {
+        foreach (var item in Golden.Load("settings")["closeButtons"]!.AsArray())
         {
-            Assert.True(Argb.TryParse(expected, out var e));
-            Assert.True(Math.Abs(e.R - actual.R) <= 1 && Math.Abs(e.G - actual.G) <= 1 && Math.Abs(e.B - actual.B) <= 1, $"{expected} != {actual}");
+            Assert.True(Argb.TryParse((string?)item!["color"], out var color));
+            var colors = CloseButtonColors.From(color);
+            AssertClose((string)item["hover"]!, colors.Hover);
+            AssertClose((string)item["pressed"]!, colors.Pressed);
+            AssertClose((string)item["foreground"]!, colors.Foreground);
+            Assert.Equal((string?)item["edge"], colors.Edge?.ToString());
         }
+    }
+
+    private static void AssertClose(string expected, Argb actual)
+    {
+        Assert.True(Argb.TryParse(expected, out var e));
+        Assert.True(Math.Abs(e.R - actual.R) <= 1 && Math.Abs(e.G - actual.G) <= 1 && Math.Abs(e.B - actual.B) <= 1, $"{expected} != {actual}");
     }
 }

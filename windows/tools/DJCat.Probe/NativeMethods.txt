@@ -23,3 +23,10 @@ DwmFlush
 WM_APP
 WM_CONTEXTMENU
 WM_CLOSE
+InitializeTouchInjection
+InjectTouchInput
+POINTER_TOUCH_INFO
+ChangeDisplaySettings
+DEVMODEW
+TOUCH_MASK_CONTACTAREA
+GetPixel

@@ -34,6 +34,22 @@ internal static unsafe class Screen
     public static int Width => PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSCREEN);
     public static int Height => PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSCREEN);
 
+    /// <summary>换分辨率；这台机器不支持就算了。</summary>
+    public static void TryResize(int width, int height)
+    {
+        var mode = new DEVMODEW { dmSize = (ushort)sizeof(DEVMODEW), dmPelsWidth = (uint)width, dmPelsHeight = (uint)height, dmFields = DEVMODE_FIELD_FLAGS.DM_PELSWIDTH | DEVMODE_FIELD_FLAGS.DM_PELSHEIGHT };
+        Console.WriteLine($"换成 {width} × {height}：{PInvoke.ChangeDisplaySettings(&mode, 0)}");
+        Thread.Sleep(1500);
+    }
+
+    public static (byte R, byte G, byte B) Pixel(int x, int y)
+    {
+        var screen = PInvoke.GetDC(HWND.Null);
+        var color = PInvoke.GetPixel(screen, x, y).Value;
+        _ = PInvoke.ReleaseDC(HWND.Null, screen);
+        return ((byte)color, (byte)(color >> 8), (byte)(color >> 16));
+    }
+
     public static Shot Capture()
     {
         int w = Width, h = Height;

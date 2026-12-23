@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Display.DisplayFace"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    HorizontalAlignment="Left"
+    VerticalAlignment="Top">
+    <Grid>
+        <Border x:Name="Base" Background="{ThemeResource ProjectionBackgroundBrush}" />
+        <Border x:Name="Backdrop" />
+        <ContentPresenter x:Name="Body" />
+        <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="12" Margin="12" VerticalAlignment="Bottom" />
+        <Border x:Name="Edge" BorderBrush="#808080" BorderThickness="1" IsHitTestVisible="False" />
+    </Grid>
+</UserControl>

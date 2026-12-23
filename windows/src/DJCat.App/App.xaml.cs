@@ -1,3 +1,4 @@
+using DJCat.App.Projection;
 using DJCat.App.Shell;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Settings;
@@ -21,6 +22,7 @@ public partial class App : Application
     private Theme _theme = null!;
     private TrayIcon _tray = null!;
     private MainWindow? _window;
+    private ProjectionWindow? _projection;
     private bool _started;
 
     public App(DataFolder folder, SingleInstance instance, bool silent)
@@ -73,11 +75,36 @@ public partial class App : Application
 
     private static string Name(string custom) => custom.Trim() is { Length: > 0 } name ? name : Program.Name;
 
-    private void ShowMainWindow() => (_window ??= new MainWindow(Settings, _theme)).Open();
+    private void ShowMainWindow()
+    {
+        if (_window is null)
+        {
+            _window = new MainWindow(Settings, _theme);
+            _window.ProjectionRequested += Project;
+        }
+        _window.Open();
+    }
+
+    private void Project(string title, string content)
+    {
+        if (_projection is not null) return;
+        Settings.Projection.Title.Value = title;
+        _projection = new ProjectionWindow(title, content, Settings, _theme);
+        _projection.Closed += (_, _) => _projection = null;
+        _projection.EditRequested += ShowMainWindow;
+        _projection.Dismissed += () =>
+        {
+            _window?.ClearContent();
+            if (Settings.Projection.ShowMainWindowAfterClose.Value) ShowMainWindow();
+        };
+        _projection.Start();
+        _window?.HideToTray();
+    }
 
     private void Quit()
     {
         _tray.Dispose();
+        _projection?.Close();
         _window?.CloseForGood();
         try { _file.Dispose(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("退出时设置没能存盘", e); }

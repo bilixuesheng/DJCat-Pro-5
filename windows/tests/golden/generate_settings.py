@@ -18,6 +18,7 @@ from qfluentwidgets import ConfigItem, Theme, qconfig  # noqa: E402
 from qfluentwidgets.common.style_sheet import ThemeColor  # noqa: E402
 
 from app.config import cfg as module  # noqa: E402
+from app.view.components.window_background import closeButtonColors  # noqa: E402
 
 cfg = module.cfg
 DROPPED_GROUPS = {"Experimental", "QFluentWidgets"}
@@ -77,6 +78,19 @@ def palettes():
             }
 
 
+def closeColors():
+    for rgb in ((49, 101, 49), (76, 194, 255), (0, 0, 0), (255, 255, 255), (200, 30, 90), (128, 128, 128), (255, 185, 0)):
+        cfg.themeColor.value = QColor(*rgb)
+        colors = closeButtonColors()
+        yield {
+            "color": "#%02x%02x%02x" % rgb,
+            "hover": colors.hover.name(),
+            "pressed": colors.pressed.name(),
+            "foreground": colors.foreground.name(),
+            "edge": colors.edge.name(QColor.NameFormat.HexArgb) if colors.edge is not None else None,
+        }
+
+
 schema = sorted(
     ({"group": i.group, "name": i.name, "default": i.serializer.serialize(i.defaultValue)} for i in items()),
     key=lambda x: (x["group"], x["name"]),
@@ -89,7 +103,7 @@ cases = [
 ]
 target = Path(__file__).with_name("settings.json")
 target.write_text(
-    json.dumps({"schema": schema, "cases": cases, "palettes": list(palettes())}, ensure_ascii=False, indent=1) + "\n",
+    json.dumps({"schema": schema, "cases": cases, "palettes": list(palettes()), "closeButtons": list(closeColors())}, ensure_ascii=False, indent=1) + "\n",
     encoding="utf-8",
 )
 print(len(schema), "settings,", len(cases), "cases")

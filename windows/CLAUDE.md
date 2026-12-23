@@ -1,0 +1,27 @@
+# 电教猫 Pro 6
+
+用 C#、.NET 10 和 WinUI 3 重写的客户端。为什么重写见 `docs/adr/0018-rewrite-client-in-winui.md`，领域术语见根目录 `CONTEXT.md`。功能、布局和流程与 Pro 5 相同；行为拿不准时以 `app/` 里的 Pro 5 为准，但不照搬它为了绕开 Qt 而做的事。
+
+## 结构
+
+| 项目 | 内容 |
+|---|---|
+| `src/DJCat.Core` | 不碰 Windows 和界面的规则：设置、配色、展示窗口的几何。能在任何系统上测试 |
+| `src/DJCat.Platform` | 不含 XAML 的 Windows 适配：单实例、托盘、展示窗口的舞台。Win32 声明由 CsWin32 从 `NativeMethods.txt` 生成 |
+| `src/DJCat.App` | WinUI 3 界面和组合根（`App.xaml.cs`） |
+| `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由 `generate_settings.py` 跑 Pro 5 的代码得出 |
+| `tools/DJCat.Probe` | 在 CI 的 Windows 上操作打包好的程序：截图、录下每次过渡逐帧检查、量按下到变样的时间 |
+
+版本号只写在 `VERSION`。
+
+## 检查
+
+在 `windows/` 下：`dotnet test tests/DJCat.Core.Tests`；`./check.sh` 在 Linux 上核对界面代码（WinUI 的 XAML 编译器只能在 Windows 上跑，它用 `tools/xamlstub.py` 生成等价声明）；真正的编译和探测看 `.github/workflows/windows.yml`，截图在 `shots-*` 产物里。
+
+## 规则
+
+- **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。
+- **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
+- **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。
+- **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
+- 主题色只经 `Shell/Theme.cs` 设置；界面用系统的 `Accent*` 和 `*FillColor*` 资源，不写死颜色。

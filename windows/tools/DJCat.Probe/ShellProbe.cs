@@ -84,9 +84,12 @@ internal static class ShellProbe
         static unsafe nint Tray() => (nint)PInvoke.FindWindow("DJCatPro6Tray", null).Value;
     }
 
+    /// <summary>不对的先记下来，接着往下查：一次跑完能看到所有问题。</summary>
     public static void Check(string what, bool ok, string detail = "")
     {
-        if (!ok) throw new ProbeFailed($"{what}：不对。{detail}");
-        Console.WriteLine($"{what}：通过");
+        if (!ok) Failures.Add(what);
+        Console.WriteLine(ok ? $"{what}：通过" : $"{what}：不对。{detail}");
     }
+
+    public static List<string> Failures { get; } = [];
 }

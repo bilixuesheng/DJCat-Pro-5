@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
     {
         _geometry = settings.Software.Geometry;
         InitializeComponent();
+        TitleInput.Text = settings.Projection.Title.Value;
         Place();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
@@ -41,8 +42,7 @@ public sealed partial class MainWindow : Window
         {
             if (_closing) return;
             e.Cancel = true; // 关闭只是藏起来
-            Remember();
-            AppWindow.Hide();
+            HideToTray();
         };
     }
 
@@ -76,6 +76,19 @@ public sealed partial class MainWindow : Window
         var scale = Root.XamlRoot.RasterizationScale;
         int Logical(int pixels) => (int)Math.Round(pixels / scale);
         _geometry.Value = $"{Logical(AppWindow.Position.X)},{Logical(AppWindow.Position.Y)},{Logical(AppWindow.Size.Width)},{Logical(AppWindow.Size.Height)}";
+    }
+
+    /// <summary>要投送的标题和正文。</summary>
+    internal event Action<string, string>? ProjectionRequested;
+
+    private void OnProject(object sender, RoutedEventArgs e) => ProjectionRequested?.Invoke(TitleInput.Text, ContentInput.Text.ReplaceLineEndings("\n"));
+
+    internal void ClearContent() => ContentInput.Text = "";
+
+    internal void HideToTray()
+    {
+        Remember();
+        AppWindow.Hide();
     }
 
     /// <summary>显示并带到最前面。</summary>
