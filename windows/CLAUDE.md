@@ -22,7 +22,7 @@
 
 - **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。
 - **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
-- **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。元素上的动画用 `UIElement.StartAnimation`，不要再开 `SetIsTranslationEnabled`：开了以后 `CenterPoint`、`Scale` 这些属性一碰就报错。
+- **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。元素上的动画用 `UIElement.StartAnimation`，或者全用 `ElementCompositionPreview.GetElementVisual` 拿到的 Visual；同一个元素只能选一套，取过 Visual 或开过 `SetIsTranslationEnabled` 以后，`CenterPoint`、`Scale`、`Translation` 这些属性一碰就报错。要 `Compositor` 用 `CompositionTarget.GetCompositorForCurrentThread()`。
 - **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
 - **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
 - **主页有哪些卡片只问 `HomeBoard`。** 做完一项功能，把它的 Default Home Card 加进 `App.xaml.cs` 里的那一组，没做完的不出现；设置里认不出的卡片留着原来的位置。

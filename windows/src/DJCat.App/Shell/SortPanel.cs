@@ -1,4 +1,3 @@
-using System.Numerics;
 using DJCat.Core.Home;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
@@ -21,6 +20,7 @@ public sealed partial class SortPanel : Panel
     private readonly HashSet<UIElement> _settled = [];
     private readonly Border _hole = new() { Style = (Style)Application.Current.Resources["SortHoleStyle"], Visibility = Visibility.Collapsed };
     private readonly ImplicitAnimationCollection _glide;
+    private readonly Vector3KeyFrameAnimation _land; // 松手后落进格子
     private ScrollViewer? _scroller;
     private UIElement? _held; // 正拖着的
     private UIElement? _lifted; // 最后拖过的，松手后还在往格子里落，先不放回下面
@@ -32,12 +32,16 @@ public sealed partial class SortPanel : Panel
     public SortPanel()
     {
         Children.Add(_hole);
-        var compositor = ElementCompositionPreview.GetElementVisual(this).Compositor;
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
         var move = compositor.CreateVector3KeyFrameAnimation();
-        move.InsertExpressionKeyFrame(1, "this.FinalValue", compositor.CreateCubicBezierEasingFunction(new(0.215f, 0.61f), new(0.355f, 1)));
+        var ease = compositor.CreateCubicBezierEasingFunction(new(0.215f, 0.61f), new(0.355f, 1));
+        move.InsertExpressionKeyFrame(1, "this.FinalValue", ease);
         (move.Target, move.Duration) = ("Offset", TimeSpan.FromMilliseconds(180));
         _glide = compositor.CreateImplicitAnimationCollection();
         _glide["Offset"] = move;
+        _land = compositor.CreateVector3KeyFrameAnimation();
+        _land.InsertKeyFrame(1, default, ease);
+        _land.Duration = move.Duration;
         Unloaded += (_, _) => Release();
     }
 
@@ -62,7 +66,11 @@ public sealed partial class SortPanel : Panel
             Children.Remove(gone);
             _settled.Remove(gone);
         }
-        foreach (var added in items.Except(_items).ToList()) Children.Add(added);
+        foreach (var added in items.Except(_items).ToList())
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(added, true);
+            Children.Add(added);
+        }
         _items.Clear();
         _items.AddRange(items);
         FollowOrder();
@@ -131,8 +139,9 @@ public sealed partial class SortPanel : Panel
         _before = Order();
         _ticked = TimeSpan.Zero;
         Canvas.SetZIndex(item, 1);
-        ElementCompositionPreview.GetElementVisual(item).ImplicitAnimations = null; // 跟手的这一项换格子时不能再滑
-        item.TranslationTransition = null;
+        var visual = ElementCompositionPreview.GetElementVisual(item);
+        visual.ImplicitAnimations = null; // 跟手的这一项换格子时不能再滑
+        visual.StopAnimation("Translation");
         _hole.Visibility = Visibility.Visible;
         InvalidateArrange();
         CompositionTarget.Rendering += Tick;
@@ -153,7 +162,7 @@ public sealed partial class SortPanel : Panel
             _items.Insert(index = target, item);
             InvalidateArrange();
         }
-        item.Translation = new Vector3((float)(x - slots[index].X), (float)(y - slots[index].Y), 0);
+        ElementCompositionPreview.GetElementVisual(item).Properties.InsertVector3("Translation", new((float)(x - slots[index].X), (float)(y - slots[index].Y), 0));
     }
 
     /// <summary>指针停在滚动区上下边缘附近时滚动，越靠边越快。</summary>
@@ -174,9 +183,9 @@ public sealed partial class SortPanel : Panel
         _held = null;
         CompositionTarget.Rendering -= Tick;
         _hole.Visibility = Visibility.Collapsed;
-        item.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
-        item.Translation = default;
-        ElementCompositionPreview.GetElementVisual(item).ImplicitAnimations = _glide;
+        var visual = ElementCompositionPreview.GetElementVisual(item);
+        visual.StartAnimation("Translation", _land);
+        visual.ImplicitAnimations = _glide;
         FollowOrder();
         if (Order() != _before) Sorted?.Invoke();
     }

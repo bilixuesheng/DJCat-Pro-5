@@ -29,8 +29,8 @@ internal static class ShellProbe
         var shot = Screen.Capture();
         shot.Save(Path.Combine(shots, "shell-dark.png"));
         var rect = target.Windows().First(w => w.Handle == window).Rect;
-        var inside = shot[Math.Clamp((rect.left + rect.right) / 2, 0, shot.Width - 1), Math.Clamp((rect.top + rect.bottom) / 2, 0, shot.Height - 1)];
-        Check("深色主题", inside.R < 80 && inside.G < 80 && inside.B < 80, $"窗口中间是 {inside}");
+        var inside = shot[Math.Clamp(rect.left + 20, 0, shot.Width - 1), Math.Clamp((rect.top + rect.bottom) / 2, 0, shot.Height - 1)]; // 侧边栏
+        Check("深色主题", inside.R < 80 && inside.G < 80 && inside.B < 80, $"侧边栏是 {inside}");
 
         OpenAgain(target);
         Check("再次打开不另开窗口", target.Windows().Count == 1, $"{target.Windows().Count} 个窗口");

@@ -24,7 +24,7 @@ public sealed partial class Banner : Grid
     internal Banner(BannerSettings settings, Bindings bindings)
     {
         _settings = settings;
-        var compositor = ElementCompositionPreview.GetElementVisual(this).Compositor;
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
         var fade = compositor.CreateLinearGradientBrush();
         (fade.StartPoint, fade.EndPoint) = (Vector2.Zero, Vector2.UnitY);
         fade.ColorStops.Add(compositor.CreateColorGradientStop(0.6f, Microsoft.UI.Colors.White));

@@ -22,6 +22,7 @@ internal static class HomeProbe
         File.WriteAllText(target.SettingsFile, new JsonObject
         {
             ["Personalization"] = new JsonObject { ["ThemeMode"] = "Light", ["ThemeColorPreset"] = "系统蓝", ["BackgroundEffect"] = "None" },
+            ["Software"] = new JsonObject { ["Geometry"] = "300,60,1100,900" },
             ["HomePage"] = new JsonObject
             {
                 ["SchemaVersion"] = 3,

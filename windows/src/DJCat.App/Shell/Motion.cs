@@ -1,7 +1,7 @@
 using System.Numerics;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
 
 namespace DJCat.App.Shell;
 
@@ -36,7 +36,7 @@ internal static class Motion
         to.IsHitTestVisible = true;
         to.UpdateLayout(); // 第一次露面的先排好版，动画从第一帧就是完整的画面
         from.IsHitTestVisible = false; // 正在离开的不再接手指；途中又换回来时上面会还原
-        var compositor = ElementCompositionPreview.GetElementVisual(to).Compositor;
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
         var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
         animate(compositor, from, false);
         animate(compositor, to, true);
