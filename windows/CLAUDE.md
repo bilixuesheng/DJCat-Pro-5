@@ -18,6 +18,19 @@
 
 在 `windows/` 下：`dotnet test tests/DJCat.Core.Tests`；`./check.sh` 在 Linux 上核对界面代码（WinUI 的 XAML 编译器只能在 Windows 上跑，它用 `tools/xamlstub.py` 生成等价声明）；真正的编译和探测看 `.github/workflows/windows.yml`，截图在 `shots-*` 产物里。
 
+## 接着做
+
+- **做到哪了看 GitHub Issues。** 规格书是 [#106](https://github.com/bilixuesheng/DJCat-Pro-5/issues/106)，#107–#134 是拆开的任务，关掉的就是做完的。每个任务写着先要做完哪几个，从前置都做完的、编号最小的开始。开工前也看一眼有没有开着的 PR，上一批可能还没合并。
+- **一次做一批。** 做完一两个任务就提交、推送、开一个 PR（写上 `Closes #…`），CI 全绿就合并，再把 `DJCat-Pro-6-win-x64` 产物的位置告诉作者，说清楚哪些没在真机上试过。作者不一定有空马上测，不用等，接着做下一批。没推送的提交会随云端容器一起消失，长的任务做到一半也先推。
+- **每项功能连同探测一起做。** `tools/DJCat.Probe` 每种模式管一块（在 `Program.cs` 里登记，在 `windows.yml` 的矩阵里加一行）；CI 上看 `shots-*` 截图，不只看有没有报错。
+- **发预览版要作者开口。** 第一次发之前，作者还要确认宝塔脚本会跳过 GitHub 上标为预发布的版本。
+- **不做的：** Pro 5 开发人员选项里只为 Qt 准备的四项和「显示帧率」。
+- **以后要补的小事：**
+  - 展示窗口的背景图没有按屏幕大小解码（Pro 5 的 `fitToScreens`）。
+  - 换了 App Font 以后，`TimeText` 的数字格宽和行高要跟着算（#126）。
+  - 启动时向 `/register` 报到（Last Seen）跟 #114 一起做，「关于」里的「检查更新」跟 #131 一起做。
+  - 设置里控制 Pro 6 更新的文字照 Pro 5 叫「C# 通道」。
+
 ## 规则
 
 - **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。
