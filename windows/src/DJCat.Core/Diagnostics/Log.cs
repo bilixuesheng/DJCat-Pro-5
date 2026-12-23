@@ -4,16 +4,13 @@ using System.Text;
 namespace DJCat.Core.Diagnostics;
 
 /// <summary>
-/// 按天一份的日志，写在 App Data Directory 的 <c>Log</c> 里，文件名和 Pro 5 相同，保留 14 天。
+/// 按天一份的日志，文件见 <see cref="LogFiles"/>。
 /// 由一个后台线程落盘；没有 <see cref="Open"/> 之前写的先攒着。写不进去就丢掉，日志不能让程序出错。
 /// </summary>
 public static class Log
 {
-    public static readonly TimeSpan Retention = TimeSpan.FromDays(14);
-    private const string Pattern = "djcatpro日志_*.log";
-
     private static readonly BlockingCollection<(DateTime Time, string Line)> Queue = [];
-    private static string? _folder;
+    private static LogFiles _files = null!;
     private static Thread? _writer;
 
     public static void Info(string message) => Add("INFO", message, null);
@@ -28,10 +25,9 @@ public static class Log
         catch (InvalidOperationException) { } // 正好在退出
     }
 
-    public static void Open(string folder)
+    public static void Open(LogFiles files)
     {
-        _folder = folder;
-        RemoveExpired(folder, DateTime.UtcNow);
+        _files = files;
         _writer = new Thread(Write) { IsBackground = true, Name = "Log" };
         _writer.Start();
     }
@@ -43,20 +39,9 @@ public static class Log
         _writer?.Join(TimeSpan.FromSeconds(2));
     }
 
-    public static string PathFor(string folder, DateTime day) => Path.Combine(folder, $"djcatpro日志_{day:yyyy-MM-dd}.log");
-
-    public static void RemoveExpired(string folder, DateTime utcNow)
-    {
-        if (!Directory.Exists(folder)) return;
-        foreach (var path in Directory.EnumerateFiles(folder, Pattern))
-        {
-            try { if (File.GetLastWriteTimeUtc(path) <= utcNow - Retention) File.Delete(path); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
-    }
-
     private static void Write()
     {
+        _files.Adopt();
         foreach (var (time, line) in Queue.GetConsumingEnumerable())
         {
             var text = new StringBuilder(line);
@@ -75,10 +60,15 @@ public static class Log
 
     private static void Append(DateTime day, string text)
     {
+        var path = _files.PathFor(day);
         try
         {
-            Directory.CreateDirectory(_folder!);
-            File.AppendAllText(PathFor(_folder!, day), text);
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                _files.RemoveExpired(DateTime.UtcNow); // 每天写第一条时清一次，开着不关的电脑也清得到
+            }
+            File.AppendAllText(path, text);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }

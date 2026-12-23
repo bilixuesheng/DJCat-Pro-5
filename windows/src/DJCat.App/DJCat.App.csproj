@@ -37,9 +37,10 @@
   <ItemGroup>
     <!-- 窗口标题栏和托盘图标直接从程序旁边读文件。 -->
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
-    <!-- 横幅的预设图和倒计时的提示音与 Pro 5 共用一份。 -->
+    <!-- 横幅的预设图、倒计时的提示音和鸣谢里的头像与 Pro 5 共用一份。 -->
     <Content Include="..\..\..\app\assets\home.png;..\..\..\app\assets\luoxiaoheimiao*.jpg" Link="Assets\Banner\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\15.wav;..\..\..\app\assets\end.wav" Link="Assets\Sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\app\assets\support\*" Link="Assets\Support\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

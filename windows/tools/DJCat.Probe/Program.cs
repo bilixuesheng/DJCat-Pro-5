@@ -1,7 +1,7 @@
 using System.IO;
 using DJCat.Probe;
 
-// 用法：DJCat.Probe <shell|settings|home|display|projection|timers> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection|timers|data> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var (what, exe, shots) = (args[0], args[1], args[2]);
@@ -16,31 +16,19 @@ using var watchdog = new Timer(_ =>
 }, null, TimeSpan.FromSeconds(150), Timeout.InfiniteTimeSpan);
 try
 {
-    switch (what)
+    Action<Target, string> run = what switch
     {
-        case "shell": ShellProbe.Run(target, shots); break;
-        case "settings":
-            Screen.TryResize(1920, 1080);
-            SettingsProbe.Run(target, shots);
-            break;
-        case "home":
-            Screen.TryResize(1920, 1080);
-            HomeProbe.Run(target, shots);
-            break;
-        case "display":
-            Screen.TryResize(1920, 1080);
-            DisplayProbe.Run(target, shots);
-            break;
-        case "projection":
-            Screen.TryResize(1920, 1080);
-            ProjectionProbe.Run(target, shots);
-            break;
-        case "timers":
-            Screen.TryResize(1920, 1080);
-            TimersProbe.Run(target, shots);
-            break;
-        default: throw new ProbeFailed($"不认识的探测：{what}");
-    }
+        "shell" => ShellProbe.Run,
+        "settings" => SettingsProbe.Run,
+        "home" => HomeProbe.Run,
+        "display" => DisplayProbe.Run,
+        "projection" => ProjectionProbe.Run,
+        "timers" => TimersProbe.Run,
+        "data" => DataProbe.Run,
+        _ => throw new ProbeFailed($"不认识的探测：{what}"),
+    };
+    if (what != "shell") Screen.TryResize(1920, 1080);
+    run(target, shots);
     if (ShellProbe.Failures.Count > 0) throw new ProbeFailed(string.Join("、", ShellProbe.Failures));
     return 0;
 }

@@ -18,6 +18,14 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(1200);
     }
 
+    /// <summary>再运行一次程序，让藏着的主窗口出来。</summary>
+    public void Reopen()
+    {
+        target.Launch().WaitForExit();
+        Window = Target.Wait("主窗口", target.MainWindow, 30);
+        Thread.Sleep(1200);
+    }
+
     public void Save(string name)
     {
         Thread.Sleep(500);

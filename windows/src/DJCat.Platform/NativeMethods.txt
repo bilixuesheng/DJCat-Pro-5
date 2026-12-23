@@ -74,3 +74,6 @@ BITMAP
 
 // 提示音
 PlaySound
+
+// 机器标识
+UuidCreateSequential

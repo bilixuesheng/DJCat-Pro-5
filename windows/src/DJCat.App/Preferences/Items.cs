@@ -60,6 +60,14 @@ internal static class Items
         return box;
     });
 
+    /// <summary>右边一个按钮；<paramref name="click"/> 拿到它，好在它的窗口里开对话框。</summary>
+    public static SettingItem Button(string icon, string title, string description, string text, Action<Button> click) => new(icon, title, description, _ =>
+    {
+        var button = new Button { Content = text };
+        button.Click += (_, _) => click(button);
+        return button;
+    });
+
     public static SettingItem Color(string icon, string title, string description, Setting<Argb> setting) => new(icon, title, description, bindings =>
     {
         var swatch = Swatch(setting.Value);

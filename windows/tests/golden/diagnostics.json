@@ -1,0 +1,104 @@
+{
+ "app": "C:\\Tools\\DJCat Pro",
+ "home": "C:\\Users\\stu",
+ "scrub": [
+  {
+   "text": "[Errno 2] No such file: 'C:\\\\Users\\\\stu\\\\a.png'",
+   "scrubbed": "[Errno 2] No such file: '~\\\\a.png'"
+  },
+  {
+   "text": "Qt: C:/Users/stu/b.png; log: c:\\users\\STU\\c.log",
+   "scrubbed": "Qt: ~/b.png; log: ~\\c.log"
+  },
+  {
+   "text": "program: 'C:\\\\Tools\\\\DJCat Pro\\\\DJCatPro\\\\UserConfig.json' C:/tools/djcat pro/app/a.py",
+   "scrubbed": "program: 'DJCatPro\\\\UserConfig.json' app/a.py"
+  },
+  {
+   "text": "C:\\Users\\student\\a.png",
+   "scrubbed": "C:\\Users\\student\\a.png"
+  },
+  {
+   "text": "C:\\Users\\stu",
+   "scrubbed": "~"
+  },
+  {
+   "text": "\"C:\\Users\\stu\" 'C:\\Users\\stu' C:\\Users\\stu 后面",
+   "scrubbed": "\"~\" '~' ~ 后面"
+  },
+  {
+   "text": "C:\\Tools\\DJCat Pro",
+   "scrubbed": "C:\\Tools\\DJCat Pro"
+  },
+  {
+   "text": "没有路径",
+   "scrubbed": "没有路径"
+  }
+ ],
+ "from": "/data/user/DJCatPro",
+ "to": "/data/program/DJCatPro",
+ "settings": {
+  "AppStore": {
+   "InstallLocation": "/data/user/DJCatPro/Program",
+   "Relocation": {}
+  },
+  "HomePage": {
+   "PinnedApplicationCards": [
+    {
+     "icon_path": "/data/user/DJCatPro/AppStoreCache/图标.png",
+     "id": 7,
+     "url": "https://a/data/user/DJCatPro"
+    }
+   ]
+  },
+  "Broadcast": {
+   "Title": "/data/user/DJCatPro",
+   "LastBroadcast": {
+    "content": "说一说 /data/user/DJCatPro/a",
+    "active": true,
+    "other": null
+   }
+  },
+  "Banner": {
+   "BannerImagePath": "/data/user/DJCatPro2/a.png",
+   "BannerBrightness": 100,
+   "Offset": 1.5
+  },
+  "Personalization": {
+   "ApplicationIconPath": "/elsewhere/a.ico",
+   "Empty": ""
+  }
+ },
+ "rebased": {
+  "AppStore": {
+   "InstallLocation": "/data/program/DJCatPro/Program",
+   "Relocation": {}
+  },
+  "HomePage": {
+   "PinnedApplicationCards": [
+    {
+     "icon_path": "/data/program/DJCatPro/AppStoreCache/图标.png",
+     "id": 7,
+     "url": "https://a/data/user/DJCatPro"
+    }
+   ]
+  },
+  "Broadcast": {
+   "Title": "/data/program/DJCatPro",
+   "LastBroadcast": {
+    "content": "说一说 /data/user/DJCatPro/a",
+    "active": true,
+    "other": null
+   }
+  },
+  "Banner": {
+   "BannerImagePath": "/data/user/DJCatPro2/a.png",
+   "BannerBrightness": 100,
+   "Offset": 1.5
+  },
+  "Personalization": {
+   "ApplicationIconPath": "/elsewhere/a.ico",
+   "Empty": ""
+  }
+ }
+}

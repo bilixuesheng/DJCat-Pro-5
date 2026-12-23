@@ -9,10 +9,11 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App.Timers;
 
 /// <summary>设定一场考试倒计时。填的内容不存盘，软件开着期间一直留着。</summary>
-public sealed partial class CountdownEditor : UserControl
+public sealed partial class CountdownEditor : UserControl, IReleasable
 {
+    private static readonly CountdownPlan s_untouched = new(CountdownPlan.DefaultTitle, CountdownPlan.DefaultEndTitle, 3600, true);
     private readonly TextBox _title = Line("倒计时标题", CountdownPlan.DefaultTitle), _endTitle = Line("结束时标题", CountdownPlan.DefaultEndTitle);
-    private readonly TimeBoxes _length = new() { Time = TimeSpan.FromHours(1) };
+    private readonly TimeBoxes _length = new() { Time = TimeSpan.FromSeconds(s_untouched.Seconds) };
     private readonly ToggleSwitch _voice = new() { IsOn = true, OnContent = "", OffContent = "", MinWidth = 0, Margin = new(0, 0, -12, 0) };
 
     internal CountdownEditor()
@@ -28,6 +29,13 @@ public sealed partial class CountdownEditor : UserControl
         void Add(string icon, string title, string description, FrameworkElement control) =>
             Cards.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = new SettingCard(icon, title, description, control) });
     }
+
+    /// <summary>填的内容只在这里有，改过就留着。</summary>
+    bool IReleasable.CanRelease => Plan == s_untouched;
+
+    public void Dispose() { }
+
+    private CountdownPlan Plan => new(Or(_title.Text, CountdownPlan.DefaultTitle), Or(_endTitle.Text, CountdownPlan.DefaultEndTitle), (int)_length.Time.TotalSeconds, _voice.IsOn);
 
     /// <summary>点了「开始倒计时」。</summary>
     internal event Action<CountdownPlan>? Submitted;
@@ -46,7 +54,8 @@ public sealed partial class CountdownEditor : UserControl
 
     private async void OnStart(object sender, RoutedEventArgs e)
     {
-        if (_length.Time == TimeSpan.Zero)
+        var plan = Plan;
+        if (plan.Seconds == 0)
         {
             await new ContentDialog
             {
@@ -55,7 +64,7 @@ public sealed partial class CountdownEditor : UserControl
             }.ShowAsync();
             return;
         }
-        Submitted?.Invoke(new(Or(_title.Text, CountdownPlan.DefaultTitle), Or(_endTitle.Text, CountdownPlan.DefaultEndTitle), (int)_length.Time.TotalSeconds, _voice.IsOn));
+        Submitted?.Invoke(plan);
     }
 
     private static string Or(string text, string fallback) => text.Trim() is { Length: > 0 } written ? written : fallback;

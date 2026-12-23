@@ -1,3 +1,4 @@
+using DJCat.App.Credits;
 using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
@@ -23,9 +24,9 @@ public sealed partial class MainWindow : Window
     private readonly Services _services;
     private readonly AppSettings _settings;
     private readonly Setting<string> _geometry;
+    private readonly Bindings _bindings = new();
     private readonly Dictionary<string, UIElement> _pages = []; // 第一次打开时才建，之后留着
     private UIElement? _page;
-    private bool _closing;
 
     internal MainWindow(Services services)
     {
@@ -34,15 +35,15 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         var pages = ElementCompositionPreview.GetElementVisual(PageHost);
         pages.Clip = pages.Compositor.CreateInsetClip(); // 推移的页面不画到侧边栏上
-        (HomeIcon.Glyph, SettingsIcon.Glyph) = (IconLibrary.Glyph("HOME"), IconLibrary.Glyph("SETTING"));
+        (HomeIcon.Glyph, CreditsIcon.Glyph, SettingsIcon.Glyph) = (IconLibrary.Glyph("HOME"), IconLibrary.Glyph("HEART"), IconLibrary.Glyph("SETTING"));
         HomeItem.IsChecked = true;
         Place();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico"));
         services.Theme.Follow(Root);
-        settings.Personalization.WindowTitle.Follow(text => Title = TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Name);
-        settings.Personalization.BackgroundEffect.Follow(effect =>
+        _bindings.Follow(settings.Personalization.WindowTitle, text => Title = TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Name);
+        _bindings.Follow(settings.Personalization.BackgroundEffect, effect =>
         {
             SystemBackdrop = effect switch
             {
@@ -53,14 +54,20 @@ public sealed partial class MainWindow : Window
             };
             Backplate.Visibility = SystemBackdrop is null ? Visibility.Visible : Visibility.Collapsed;
         });
+        _bindings.Follow(settings.Personalization.ShowCreditsPage, on =>
+        {
+            CreditsItem.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (!on && CreditsItem.IsChecked == true) GoHome();
+        });
         Root.ActualThemeChanged += (_, _) => TintCaptionButtons();
         TintCaptionButtons();
-        AppWindow.Closing += (_, e) =>
-        {
-            if (_closing) return;
-            e.Cancel = true; // 关闭只是藏起来
-            HideToTray();
-        };
+        AppWindow.Closing += OnClosing;
+    }
+
+    private void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
+    {
+        e.Cancel = true; // 关闭只是藏起来
+        HideToTray();
     }
 
     /// <summary>回到上次的位置；上次的屏幕不在了就在主屏幕正中。设置里存的是逻辑像素，与 Pro 5 相同。</summary>
@@ -121,11 +128,11 @@ public sealed partial class MainWindow : Window
 
     internal void GoHome() => HomeItem.IsChecked = true;
 
-    private const string HomePageName = "主页", SettingsPageName = "设置", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟";
+    private const string HomePageName = "主页", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟";
 
-    private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : SettingsPageName);
+    private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : ReferenceEquals(sender, CreditsItem) ? CreditsPageName : SettingsPageName);
 
-    /// <summary>从主页卡片进来的页面不属于侧边栏的哪一项，两项都不选；点「主页」就回去。</summary>
+    /// <summary>从主页卡片进来的页面不属于侧边栏的哪一项，都不选；点「主页」就回去。</summary>
     private void OpenCard(string card)
     {
         if (card == ClockCard)
@@ -133,7 +140,7 @@ public sealed partial class MainWindow : Window
             ClockRequested?.Invoke();
             return;
         }
-        HomeItem.IsChecked = false;
+        HomeItem.IsChecked = CreditsItem.IsChecked = SettingsItem.IsChecked = false;
         Show(card);
     }
 
@@ -155,7 +162,9 @@ public sealed partial class MainWindow : Window
                 home.Opened += OpenCard;
                 return home;
             case SettingsPageName:
-                return new SettingsPage(SettingTree.Build(_settings, _services.Clock, _services.Sync));
+                return new SettingsPage(SettingTree.Build(_services, Notify));
+            case CreditsPageName:
+                return new CreditsPage();
             case ProjectionPage:
                 var editor = new ProjectionEditor(_settings.Projection);
                 editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
@@ -172,9 +181,12 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>右下角的一条提示，过几秒自己收起。</summary>
-    internal void Notify(InfoBarSeverity severity, string title, string message, int seconds = 5)
+    internal void Notify(InfoBarSeverity severity, string title, string message, int seconds = 5) => Notify(severity, title, message, seconds, null);
+
+    /// <param name="button">提示里的按钮。</param>
+    internal void Notify(InfoBarSeverity severity, string title, string message, int seconds, Button? button)
     {
-        var bar = new InfoBar { Severity = severity, Title = title, Message = message, IsOpen = true };
+        var bar = new InfoBar { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true };
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
         var timer = DispatcherQueue.CreateTimer();
@@ -199,10 +211,18 @@ public sealed partial class MainWindow : Window
         (_page as SettingsPage)?.NotifyShown();
     }
 
+    /// <summary>藏着的时候可以整个关掉，下次打开再建：没有开着的对话框，页面也都说不会丢东西。</summary>
+    internal bool CanRelease => !AppWindow.IsVisible && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count == 0 && _pages.Values.All(p => p is IReleasable { CanRelease: true });
+
     public void CloseForGood()
     {
         if (AppWindow.IsVisible) Remember();
-        _closing = true;
+        AppWindow.Closing -= OnClosing; // 不断开的话它一直拿着这个窗口，关了也放不掉
         Close();
+        _bindings.Dispose();
+        foreach (var page in _pages.Values) (page as IDisposable)?.Dispose();
     }
 }
+
+/// <summary>弹一条提示，几秒后收起。</summary>
+internal delegate void Notice(InfoBarSeverity severity, string title, string message, int seconds = 5);

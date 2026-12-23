@@ -41,7 +41,8 @@ public static class ActionRunner
         }
     }
 
-    private static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+    /// <summary>用系统默认的程序打开网址、文件或文件夹。</summary>
+    public static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
 
     private static Process Start(HomeAction action)
     {

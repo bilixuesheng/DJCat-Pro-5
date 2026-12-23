@@ -12,7 +12,7 @@ namespace DJCat.Core.Settings;
 /// </summary>
 public sealed class SettingsFile : IDisposable
 {
-    private static readonly JsonSerializerOptions Format = new()
+    internal static readonly JsonSerializerOptions Format = new()
     {
         WriteIndented = true, IndentSize = 4, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };

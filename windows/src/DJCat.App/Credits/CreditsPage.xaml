@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Credits.CreditsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel x:Name="Groups" Margin="30,20,30,36" Spacing="16">
+            <TextBlock Text="特别鸣谢" Style="{StaticResource TitleTextBlockStyle}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

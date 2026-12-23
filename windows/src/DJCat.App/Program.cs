@@ -1,3 +1,5 @@
+using System.Reflection;
+using DJCat.Core;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Storage;
 using DJCat.Platform;
@@ -10,6 +12,13 @@ namespace DJCat.App;
 public static class Program
 {
     public const string Name = "电教猫 Pro 6";
+    public static string Version { get; } = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    internal static string LocalAppData { get; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    internal static ErrorReports? Errors { get; private set; }
+
+    /// <summary>退出时把数据搬到这里，换成另一种存储模式。</summary>
+    internal static string? MoveDataTo { get; set; }
 
     [STAThread]
     private static void Main(string[] args)
@@ -21,8 +30,14 @@ public static class Program
             e.SetObserved();
         };
 
-        var folder = DataFolder.Locate(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-        Log.Open(folder.Logs);
+        var folder = DataFolder.Locate(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), LocalAppData);
+        Log.Open(new LogFiles(folder));
+        Errors = new ErrorReports(folder.App, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Version, () => MachineIdentity.Id,
+#if DEBUG
+            null);
+#else
+            ServerApi.At("error-reports"));
+#endif
         LeaveProgramFolder();
 
         using var instance = SingleInstance.TryStart();
@@ -33,15 +48,22 @@ public static class Program
             return;
         }
 
-        Log.Info($"{Name} {typeof(Program).Assembly.GetName().Version} 启动，{Environment.OSVersion.VersionString}，数据在 {folder.Root}");
+        Log.Info($"{Name} {Version} 启动，{Environment.OSVersion.VersionString}，数据在 {folder.Root}");
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App(folder, instance, silent: args.Contains("--silence"));
         });
-        Log.Info("退出");
-        Log.Close();
+        Log.Info(MoveDataTo is null ? "退出" : $"退出，数据搬到 {MoveDataTo}");
+        Log.Close(); // 日志也在要搬的文件夹里，开着就搬不动
+        if (MoveDataTo is null) return;
+        try { StorageMigration.Run(folder, MoveDataTo); }
+        catch (Exception e)
+        {
+            Errors.Report(e);
+            NativeDialog.Error(Name, $"没能切换配置存储模式，数据仍在原来的位置：\n\n{e.Message}");
+        }
     }
 
     /// <summary>
@@ -65,6 +87,7 @@ public static class Program
     {
         Log.Error("无法继续运行", e);
         Log.Close();
+        Errors?.Report(e); // 用户看消息框的时候发
         NativeDialog.Error(Name, $"{Name}遇到错误，需要关闭：\n\n{e.Message}\n\n详细信息已写进数据目录的 Log 文件夹。");
         Environment.Exit(1);
     }

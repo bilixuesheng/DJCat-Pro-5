@@ -32,6 +32,12 @@
                 </RadioButton>
             </StackPanel>
             <StackPanel Margin="4" Spacing="4" VerticalAlignment="Bottom">
+                <RadioButton x:Name="CreditsItem" Style="{StaticResource RailItemStyle}" AutomationProperties.Name="特别鸣谢" Checked="OnRailItem">
+                    <StackPanel Spacing="4">
+                        <FontIcon x:Name="CreditsIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />
+                        <TextBlock Text="特别鸣谢" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </RadioButton>
                 <RadioButton x:Name="SettingsItem" Style="{StaticResource RailItemStyle}" AutomationProperties.Name="设置" Checked="OnRailItem">
                     <StackPanel Spacing="4">
                         <FontIcon x:Name="SettingsIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />

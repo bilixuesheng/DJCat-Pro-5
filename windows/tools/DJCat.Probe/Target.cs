@@ -18,7 +18,11 @@ internal sealed class Target(string exe) : IDisposable
 
     public void Start(params string[] arguments) => Process = Launch(arguments);
 
-    public Process Launch(params string[] arguments) => Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments) { UseShellExecute = false })!;
+    public Process Launch(params string[] arguments) => Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments)
+    {
+        UseShellExecute = false,
+        Environment = { ["DJCATAI_API_BASE_URL"] = "http://127.0.0.1:9" }, // 不碰线上的服务端
+    })!;
 
     /// <summary>这个进程现在看得见的顶层窗口。</summary>
     public unsafe IReadOnlyList<(nint Handle, string Title, RECT Rect)> Windows()

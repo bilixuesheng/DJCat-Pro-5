@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App.Home;
 
 /// <summary>主页：横幅和常用功能卡片。卡片有哪些、怎么排在 <see cref="HomeBoard"/> 里，这里只画和编辑。</summary>
-public sealed partial class HomePage : UserControl
+public sealed partial class HomePage : UserControl, IReleasable
 {
     private readonly HomeBoard _board;
     private readonly CardRunner _runner;
@@ -27,6 +27,14 @@ public sealed partial class HomePage : UserControl
         Cards.Sorted += () => _board.Arrange(Cards.Items.Cast<HomeCardView>().Select(v => v.Card.Key).ToArray());
         board.Changed += Refresh;
         Refresh();
+    }
+
+    bool IReleasable.CanRelease => true;
+
+    public void Dispose()
+    {
+        _board.Changed -= Refresh;
+        _bindings.Dispose();
     }
 
     /// <summary>点了一张 Default Home Card。</summary>
@@ -52,7 +60,7 @@ public sealed partial class HomePage : UserControl
     private async void Open(HomeCard card)
     {
         if (_board.Custom(card.Key) is not { } custom) Opened?.Invoke(card.Key);
-        else if (!_runner.IsRunning(custom.Id) || await Ask("卡片正在运行", "是否再运行一遍该卡片的动作？", "运行")) _runner.Start(custom.Id);
+        else if (!_runner.IsRunning(custom.Id) || await Dialogs.Ask(this, "卡片正在运行", "是否再运行一遍该卡片的动作？", "运行")) _runner.Start(custom.Id);
     }
 
     private void OnEdit(object sender, RoutedEventArgs e)
@@ -93,7 +101,7 @@ public sealed partial class HomePage : UserControl
     {
         if (card.Source == HomeCardSource.Custom)
         {
-            if (!await Ask("删除主页卡片", $"确定删除“{card.Title}”吗？", "删除")) return;
+            if (!await Dialogs.Ask(this, "删除主页卡片", $"确定删除“{card.Title}”吗？", "删除")) return;
             _runner.Cancel(_board.Custom(card.Key)?.Id ?? "");
         }
         _board.Remove(card.Key);
@@ -106,10 +114,4 @@ public sealed partial class HomePage : UserControl
         try { File.Delete(path); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Core.Diagnostics.Log.Warn($"旧图标删不掉：{path}", e); }
     }
-
-    private async Task<bool> Ask(string title, string text, string yes) => await new ContentDialog
-    {
-        XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
-        Title = title, Content = text, PrimaryButtonText = yes, CloseButtonText = "取消", DefaultButton = ContentDialogButton.Primary,
-    }.ShowAsync() == ContentDialogResult.Primary;
 }

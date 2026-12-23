@@ -17,6 +17,9 @@ public sealed record DataFolder(string App, string Root, bool IsPortable)
     /// <summary>文件夹名就是正文里 Pasted Image 短名字的前缀，改名会让已有的投送找不到图。</summary>
     public string PastedImages => Path.Combine(Root, "粘贴图片");
 
+    /// <summary>第一次运行，想建在程序旁边却没有权限，只好放进用户目录。</summary>
+    public bool PortableRefused { get; init; }
+
     /// <param name="app">程序所在的文件夹（APP_DIR）。</param>
     /// <param name="localAppData">当前用户的 <c>%LOCALAPPDATA%</c>。</param>
     public static DataFolder Locate(string app, string localAppData)
@@ -32,7 +35,10 @@ public sealed record DataFolder(string App, string Root, bool IsPortable)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Directory.CreateDirectory(user);
-            return new(app, user, false);
+            return new(app, user, false) { PortableRefused = true };
         }
     }
+
+    /// <summary>切换存储模式以后数据在哪里：安装版换到程序旁边，便携版换到用户目录。</summary>
+    public string Other(string localAppData) => Path.Combine(IsPortable ? localAppData : App, Name);
 }

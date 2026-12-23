@@ -7,7 +7,7 @@ namespace DJCat.App.Preferences;
 /// <summary>
 /// 设置页：一棵 Setting Section 树，一次看一级，进入和返回时推移。每一级第一次打开时才建，建好后留着，所以各自记得滚到了哪里。
 /// </summary>
-public sealed partial class SettingsPage : UserControl, IDisposable
+public sealed partial class SettingsPage : UserControl, IReleasable
 {
     private readonly Bindings _bindings = new();
     private readonly Dictionary<SettingSection, ScrollViewer> _views = [];
@@ -70,5 +70,6 @@ public sealed partial class SettingsPage : UserControl, IDisposable
         return new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = stack };
     }
 
+    bool IReleasable.CanRelease => true; // 改了就已经存了
     public void Dispose() => _bindings.Dispose();
 }

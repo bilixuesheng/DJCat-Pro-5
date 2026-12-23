@@ -3,6 +3,7 @@ using DJCat.App.Display;
 using DJCat.App.Projection;
 using DJCat.App.Shell;
 using DJCat.App.Timers;
+using DJCat.Core;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 using DJCat.Core.Projection;
@@ -17,7 +18,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, Housekeeping Keeper);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
@@ -31,6 +32,7 @@ public partial class App : Application
     private SettingsFile _file = null!;
     private Services _services = null!;
     private TrayIcon _tray = null!;
+    private MemoryRelease _memory = null!;
     private MainWindow? _window;
     private readonly Dictionary<Type, DisplayWindow> _displays = []; // 开着的展示窗口，每种至多一扇
     private bool _started;
@@ -43,7 +45,10 @@ public partial class App : Application
             if (!_started) return; // 还没起来就出错，交给 Program 说明后结束
             e.Handled = true;
             Log.Error("未处理的程序异常", e.Exception);
-            _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", e.Exception.Message, 10);
+            Program.Errors!.Report(e.Exception);
+            var logs = new Button { Content = "打开日志目录" };
+            logs.Click += (_, _) => _services.Keeper.OpenLogs();
+            _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", "报错会在联网时自动发给开发者。", 8, logs);
         };
         InitializeComponent();
     }
@@ -67,7 +72,7 @@ public partial class App : Application
 
         var clock = new Clock(Settings.Time, TimeProvider.System);
         var board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送", "考试倒计时", "全屏时钟" }); // 做好一项加一项
-        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board));
+        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), new Housekeeping(_folder, Quit));
         _services.Sync.Start();
         _services.Runner.Failed += failures =>
         {
@@ -86,12 +91,42 @@ public partial class App : Application
                 case 2: Quit(); break;
             }
         };
+        Settings.Software.AutoRun.Changed += RunAtLogin.Set; // 改不动注册表时照未处理的异常办：记日志、上报、提示
+
+        _memory = Memory();
         _instance.WhenOpenedAgain(() => _queue.TryEnqueue(ShowMainWindow));
 
         _started = true;
         // 上次投送着就断电或被关掉了：设了要恢复就接着投，主窗口先不出来。
         if (new ProjectionRecord(Settings.Projection).Unfinished() is { } unfinished) Project(unfinished);
         else if (!_silent) ShowMainWindow();
+        if (_silent) _memory.StartedSilently();
+        if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
+    }
+
+    private MemoryRelease Memory()
+    {
+        var timer = _queue.CreateTimer();
+        timer.IsRepeating = false;
+        // 探测不等十分钟，用环境变量把每次等待都换成几秒。
+        TimeSpan? soon = int.TryParse(Environment.GetEnvironmentVariable("DJCAT_RELEASE_SECONDS"), out var seconds) ? TimeSpan.FromSeconds(seconds) : null;
+        var before = Platform.Memory.Now;
+        var memory = new MemoryRelease(() =>
+        {
+            before = Platform.Memory.Now;
+            if (_window is null) return true;
+            if (!_window.CanRelease) return false;
+            CloseWindow();
+            return true;
+        }, () => _displays.Count > 0, () => _queue.TryEnqueue(DispatcherQueuePriority.Low, () => Task.Run(() => Platform.Memory.Trim(before))), after =>
+        {
+            timer.Stop();
+            if (after is null) return;
+            timer.Interval = soon ?? after.Value;
+            timer.Start();
+        });
+        timer.Tick += (_, _) => memory.Tick();
+        return memory;
     }
 
     private static string Name(string custom) => custom.Trim() is { Length: > 0 } name ? name : Program.Name;
@@ -104,6 +139,7 @@ public partial class App : Application
             _window.ProjectionRequested += Project;
             _window.CountdownRequested += plan => Display(new CountdownWindow(plan, Settings, _services.Theme), Settings.Countdown);
             _window.ClockRequested += () => Display(new ClockWindow(_services.Clock, Settings, _services.Theme), Settings.Clock, Settings.Clock.StartWindowed.Value);
+            _window.AppWindow.Changed += (window, e) => { if (e.DidVisibilityChange && _window is not null) _memory.WindowChanged(window.IsVisible); };
         }
         _window.Open();
     }
@@ -146,13 +182,20 @@ public partial class App : Application
         _window?.HideToTray();
     }
 
+    private void CloseWindow()
+    {
+        var window = _window;
+        _window = null;
+        window?.CloseForGood();
+    }
+
     private void Quit()
     {
         _tray.Dispose();
         _services.Sync.Stop();
         _services.Runner.Shutdown();
         foreach (var window in _displays.Values.ToList()) window.Close();
-        _window?.CloseForGood();
+        CloseWindow();
         try { _file.Dispose(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("退出时设置没能存盘", e); }
         Exit();

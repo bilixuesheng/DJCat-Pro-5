@@ -1,0 +1,111 @@
+using System.IO;
+using System.Windows.Automation;
+using Microsoft.Win32;
+using static DJCat.Probe.ShellProbe;
+
+namespace DJCat.Probe;
+
+/// <summary>设置 › 应用（开机启动、缓存、存储模式）、关于和特别鸣谢，以及主窗口藏起来以后交还内存。</summary>
+internal static class DataProbe
+{
+    private const string RunKey = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static void Run(Target target, string shots)
+    {
+        Environment.SetEnvironmentVariable("DJCAT_RELEASE_SECONDS", "3"); // 藏进托盘三秒就交还内存
+        var user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DJCatPro");
+        string oldLog = Path.Combine(target.Data, "Log", "djcatpro日志_2020-01-01.log"), legacy = Path.Combine(target.Folder, "Log", "djcatpro日志_2020-01-02.log"), image = Path.Combine(target.Data, "AppStoreCache", "a.png"), kept = Path.Combine(target.Data, "粘贴图片", "a.png");
+        foreach (var path in (string[])[oldLog, legacy, image, kept])
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, new byte[300_000]);
+            if (path.EndsWith(".log")) File.SetLastWriteTimeUtc(path, new(2020, 1, 1));
+        }
+        File.WriteAllText(target.SettingsFile, $$$"""{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}, "Banner": {"BannerImagePath": {{{System.Text.Json.JsonSerializer.Serialize(kept)}}}}}""");
+        var ui = new Ui(target, shots, "data");
+        ui.Start();
+
+        ui.Tap("特别鸣谢");
+        ui.Save("credits");
+        Check("鸣谢里有 Pro 6 的组件", ui.Exists("Markdig") && ui.Exists("晓游ChR"));
+        ui.Tap("设置");
+        ui.Tap("个性化", ControlType.Button);
+        ui.Tap("外观", ControlType.Button);
+        Flip("显示特别鸣谢入口");
+        Target.Wait("鸣谢入口收起", () => !ui.Exists("特别鸣谢"));
+        ui.Tap("设置", ControlType.Button); // 面包屑
+        Thread.Sleep(400);
+        ui.Scroll(100);
+        ui.Tap("关于", ControlType.Button);
+        ui.Save("about");
+        ui.Tap("设置", ControlType.Button);
+        Thread.Sleep(400);
+        ui.Tap("应用", ControlType.Button);
+        ui.Save("software");
+
+        Flip("开机启动");
+        Check("开机启动写进注册表", Registry.GetValue(RunKey, "DJCatPro5", null) is string command && command.EndsWith("djcat.exe\" --silence", StringComparison.OrdinalIgnoreCase), $"{Registry.GetValue(RunKey, "DJCatPro5", null)}");
+        Flip("开机启动");
+        Check("关掉就删掉", Registry.GetValue(RunKey, "DJCatPro5", null) is null);
+
+        Check("过期的日志启动时就清了，旧位置的搬进来", !File.Exists(oldLog) && !File.Exists(legacy));
+        Check("缓存大小是那张图片", ui.Exists("293.0 KB"));
+        ui.Tap("清除缓存", ControlType.Button);
+        Thread.Sleep(600);
+        ui.Save("clear");
+        ui.Tap("清除", ControlType.Button);
+        ui.Find("0 B");
+        ui.Save("cleared");
+        Check("只清缓存，不碰粘贴的图片", !File.Exists(image) && File.Exists(kept));
+
+        // 藏起来以后主窗口整个关掉，再打开是新建的；反复几次内存不越攒越多。
+        List<long> memory = [];
+        for (var i = 0; i < 4; i++)
+        {
+            var count = Trims();
+            Input.Click(Right() - 20, Top() + 20); // 右上角的关闭
+            Target.Wait("藏进托盘", () => target.MainWindow() == 0);
+            Target.Wait("交还内存", () => Trims() > count, 20);
+            target.Process.Refresh();
+            memory.Add(target.Process.PrivateMemorySize64 >> 20);
+            Console.WriteLine($"第 {i + 1} 次藏起来：工作集 {target.Process.WorkingSet64 >> 20} MB，专用 {memory[^1]} MB");
+            ui.Reopen();
+            ui.Tap("设置");
+            ui.Tap("应用", ControlType.Button);
+        }
+        ui.Save("reopened");
+        Check("反复开关不涨内存", memory[^1] < memory[0] + 15, string.Join(" ", memory));
+
+        Switch("切换到安装版");
+        Check("数据搬进用户目录", File.Exists(Path.Combine(user, "UserConfig.json")) && File.Exists(Path.Combine(user, "粘贴图片", "a.png")) && !Directory.Exists(target.Data) && Directory.Exists(target.Data + ".bak"));
+        Check("设置里的路径跟着换", File.ReadAllText(Path.Combine(user, "UserConfig.json")).Contains(System.Text.Json.JsonSerializer.Serialize(Path.Combine(user, "粘贴图片", "a.png"))));
+        ui.Start();
+        ui.Tap("设置");
+        ui.Tap("应用", ControlType.Button);
+        ui.Save("installed");
+        Switch("切换到便携版");
+        Check("数据搬回程序旁边", File.Exists(target.SettingsFile));
+        ui.Start();
+        Check("再打开还是好的", ui.Exists("主页"));
+        var log = target.Log();
+        Check("日志里没有错误", !log.Contains("| ERROR"), log);
+
+        void Flip(string name)
+        {
+            ((TogglePattern)ui.Find(name, ControlType.Button).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+            Thread.Sleep(500);
+        }
+
+        void Switch(string button)
+        {
+            ui.Tap(button, ControlType.Button);
+            Thread.Sleep(600);
+            ui.Tap("确定", ControlType.Button);
+            if (!target.Process.WaitForExit(20_000)) throw new ProbeFailed($"{button}以后没有退出");
+        }
+
+        int Trims() => target.Log().Split("交还内存").Length - 1;
+        int Right() => target.Windows().First(w => w.Handle == ui.Window).Rect.right;
+        int Top() => target.Windows().First(w => w.Handle == ui.Window).Rect.top;
+    }
+}

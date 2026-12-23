@@ -1,3 +1,4 @@
+using DJCat.App.Shell;
 using DJCat.Core.Home;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
@@ -7,8 +8,9 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App.Projection;
 
 /// <summary>写要投送的标题和正文。标题记在设置里，下次还在；正文投送完就清空，要找回来用「导入」。</summary>
-public sealed partial class ProjectionEditor : UserControl
+public sealed partial class ProjectionEditor : UserControl, IReleasable
 {
+    private readonly Bindings _bindings = new();
     private readonly ProjectionSettings _settings;
 
     internal ProjectionEditor(ProjectionSettings settings)
@@ -17,12 +19,21 @@ public sealed partial class ProjectionEditor : UserControl
         _settings = settings;
         (BackIcon.Glyph, ImportIcon.Glyph, ProjectIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("DOCUMENT"), IconLibrary.Glyph("SEND"));
         TitleInput.Text = settings.Title.Value;
-        settings.MarkdownEnabled.Follow(on =>
+        _bindings.Follow(settings.MarkdownEnabled, on =>
         {
             MarkdownBox.IsChecked = on;
             ContentInput.PlaceholderText = on ? "支持 Markdown 语法" : "在此输入要投送的正文";
         });
         MarkdownBox.Click += (_, _) => settings.MarkdownEnabled.Value = MarkdownBox.IsChecked is true;
+    }
+
+    /// <summary>没有写了还没投送的正文；标题存在设置里。</summary>
+    bool IReleasable.CanRelease => Written.Trim().Length == 0;
+
+    public void Dispose()
+    {
+        SaveTitle();
+        _bindings.Dispose();
     }
 
     /// <summary>点了「投送」。</summary>
@@ -50,12 +61,7 @@ public sealed partial class ProjectionEditor : UserControl
     {
         if (Written.Trim().Length > 0)
         {
-            var ask = new ContentDialog
-            {
-                XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
-                Title = "未投送内容", Content = "您还有内容未投送，是否退出？", PrimaryButtonText = "退出", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close,
-            };
-            if (await ask.ShowAsync() != ContentDialogResult.Primary) return;
+            if (!await Dialogs.Ask(this, "未投送内容", "您还有内容未投送，是否退出？", "退出")) return;
         }
         SaveTitle();
         ClearContent();
