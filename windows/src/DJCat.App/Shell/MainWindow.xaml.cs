@@ -319,13 +319,10 @@ public sealed partial class MainWindow : Window
         PageHost.Content = null;
         SystemBackdrop = null;
         // 拆空了再关：窗口对象有时要晚一轮才放掉，页面和图片不用陪着它。
-        if (Environment.GetEnvironmentVariable("DJCAT_LEAK") != "nostrip")
-        {
-            SetTitleBar(null);
-            Content = null;
-            _pages.Clear();
-            _page = null;
-        }
+        SetTitleBar(null);
+        Content = null;
+        _pages.Clear();
+        _page = null;
         Close();
         Memory.LetGo(this);
     }

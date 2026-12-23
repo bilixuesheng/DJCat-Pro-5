@@ -38,11 +38,13 @@ public sealed class Speaker(string bells, EdgeSpeech edge)
             ended.PlaybackSession.Position = TimeSpan.Zero;
             ended.Play();
         };
-        player.MediaFailed += (_, e) => done.TrySetException(new InvalidOperationException(e.Error switch
+        player.MediaFailed += (_, e) =>
         {
-            MediaPlayerError.SourceNotSupported or MediaPlayerError.DecodingError => "这个文件放不了，请换成 mp3 或 wav。",
-            _ => $"系统放不出声音，请检查音箱或耳机（0x{e.ExtendedErrorCode.HResult:X8}）。",
-        }));
+            var code = (uint)(e.ExtendedErrorCode?.HResult ?? 0);
+            done.TrySetException(new InvalidOperationException(code is >= 0xC00D36FA and <= 0xC00D36FD || e.Error is not (MediaPlayerError.SourceNotSupported or MediaPlayerError.DecodingError)
+                ? $"系统放不出声音，请检查音箱或耳机（0x{code:X8}）。" // 那几个是没有声音设备、设备被占用或拔掉了、声音服务没开
+                : $"这个文件放不了，请换成 mp3 或 wav（0x{code:X8}）。"));
+        };
         using var stopped = cancel.Register(() => done.TrySetCanceled(cancel));
         player.Source = source;
         player.Play();

@@ -40,8 +40,11 @@ internal static class TourProbe
                 Window("主页-新建卡片");
                 ui.Tap("选择图标", ControlType.Button);
                 Window("主页-选择图标");
-                Input.Key(VIRTUAL_KEY.VK_ESCAPE);
-                Thread.Sleep(600);
+                for (var i = 0; i < 2; i++) // 先回到新建卡片，再关掉
+                {
+                    Input.Key(VIRTUAL_KEY.VK_ESCAPE);
+                    Thread.Sleep(600);
+                }
                 ui.Tap("完成调整", ControlType.Button);
                 ui.Scroll(100);
                 Window("主页-下半");

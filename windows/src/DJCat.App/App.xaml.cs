@@ -219,7 +219,7 @@ public partial class App : Application
             {
                 if (!e.DidVisibilityChange || _window is null) return;
                 _memory.WindowChanged(window.IsVisible);
-                if (!window.IsVisible && Environment.GetEnvironmentVariable("DJCAT_LEAK") != "nogc") Platform.Memory.Collect(); // 不等到关窗口那时：开着时收过一遍，关掉的窗口才一次就放得掉
+                if (!window.IsVisible) Platform.Memory.Collect(); // 不等到关窗口那时：开着时收过一遍，关掉的窗口才一次就放得掉
             };
         }
         _window.Open();

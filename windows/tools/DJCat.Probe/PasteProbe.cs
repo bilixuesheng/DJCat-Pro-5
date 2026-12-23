@@ -177,7 +177,8 @@ internal static partial class PasteProbe
         Input.Nudge();
         halfway();
         Input.Up();
-        if (!source.WaitForExit(5000)) source.Kill();
+        for (var i = 0; i < 10 && !source.WaitForExit(500); i++) Input.Nudge(); // 拖动只在来了鼠标消息时才看松没松手
+        if (!source.HasExited) source.Kill();
         Console.WriteLine($"拖动的结果：{(source.HasExited ? (DragDropEffects)source.ExitCode : "没有结束")}");
     }
 

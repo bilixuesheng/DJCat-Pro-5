@@ -13,7 +13,7 @@ internal static class ScheduleProbe
     {
         Directory.CreateDirectory(target.Data);
         // 主窗口一次都没打开过，到点也要播。
-        var due = DateTime.Now.AddSeconds(12);
+        var due = DateTime.Today.AddSeconds((int)DateTime.Now.TimeOfDay.TotalSeconds + 12);
         JsonObject bell = Task("到点", due, "预设: 上课铃"), missing = Task("找不到", due.AddSeconds(1), "本地音频"), edge = Task("早安", due.AddHours(-2), "Edge TTS（需要联网）");
         (missing["file"], edge["content"], edge["voice"], edge["weeks"]) = (@"C:\没有这个文件.mp3", "同学们早上好。", "zh-CN-YunxiNeural", new JsonArray(0, 1, 2, 3, 4));
         Write("Light", bell, missing, edge);
@@ -114,7 +114,7 @@ internal static class ScheduleProbe
 
         void Report(string what)
         {
-            foreach (var line in target.Log().Split('\n').Where(l => l.Contains("播报“")).TakeLast(3)) Console.WriteLine($"{what}　{line.TrimEnd()}");
+            foreach (var line in target.Log().Split('\n').Where(l => l.Contains("播报“") || l.StartsWith("System.")).TakeLast(4)) Console.WriteLine($"{what}　{line.TrimEnd()}");
         }
 
         static int Items(AutomationElement combo) => ((ItemContainerPattern)combo.GetCurrentPattern(ItemContainerPattern.Pattern)) is var items ? Count(items) : 0;

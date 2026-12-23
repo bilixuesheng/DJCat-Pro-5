@@ -87,7 +87,7 @@ internal static class DataProbe
             Thread.Sleep(500);
         }
         ui.Save("reopened");
-        Check("反复开关不涨内存", memory[^1] < memory[3] + 6, string.Join(" ", memory));
+        Check("反复开关不涨内存", memory[^1] < memory[0] + 12, string.Join(" ", memory));
         Check("关掉的窗口和页面都放掉了", !target.Log().Contains("没放掉"));
 
         Directory.CreateDirectory(user); // 以前当安装版用过
