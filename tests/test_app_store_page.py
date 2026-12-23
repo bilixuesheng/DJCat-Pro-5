@@ -2354,7 +2354,10 @@ class AppStorePageTest(TestCase):
 
         self.page._switchCatalogTab(1)
         # 页签切换走完才算在「全部应用」上；CI 忙的时候 180 ms 的动画要更久。
-        self.assertTrue(QTest.qWaitFor(self.page.adTimer.isActive, 5000))
+        deadline = time.monotonic() + 5
+        while not self.page.adTimer.isActive() and time.monotonic() < deadline:
+            QTest.qWait(10)
+        self.assertTrue(self.page.adTimer.isActive())
 
         self.page._showDetail(_apps(1)[0])
         self.assertFalse(self.page.adTimer.isActive())
