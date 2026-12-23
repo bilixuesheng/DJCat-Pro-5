@@ -1,7 +1,7 @@
 using System.IO;
 using DJCat.Probe;
 
-// 用法：DJCat.Probe <shell|settings|display> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var (what, exe, shots) = (args[0], args[1], args[2]);
@@ -22,6 +22,10 @@ try
         case "settings":
             Screen.TryResize(1920, 1080);
             SettingsProbe.Run(target, shots);
+            break;
+        case "home":
+            Screen.TryResize(1920, 1080);
+            HomeProbe.Run(target, shots);
             break;
         case "display":
             Screen.TryResize(1920, 1080);

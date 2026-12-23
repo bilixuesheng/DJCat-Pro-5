@@ -6,11 +6,15 @@
     <Grid Padding="24" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBox x:Name="TitleInput" PlaceholderText="标题" />
-        <TextBox x:Name="ContentInput" Grid.Row="1" PlaceholderText="正文" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" />
-        <Button x:Name="ProjectButton" Grid.Row="2" Content="投送" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="OnProject" />
+        <Button x:Name="BackButton" Width="40" Height="36" Padding="0" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" Click="OnBack">
+            <FontIcon x:Name="BackIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+        </Button>
+        <TextBox x:Name="TitleInput" Grid.Row="1" PlaceholderText="标题" />
+        <TextBox x:Name="ContentInput" Grid.Row="2" PlaceholderText="正文" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        <Button x:Name="ProjectButton" Grid.Row="3" Content="投送" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="OnProject" />
     </Grid>
 </UserControl>

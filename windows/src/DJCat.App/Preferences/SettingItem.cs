@@ -63,11 +63,15 @@ internal sealed record SettingItem(string Icon, string Title, string Description
     /// <summary>现在该不该出现。藏着的不参与搜索。</summary>
     public bool IsShown => _isShown();
 
-    /// <summary>只在这一项是这些值时出现。</summary>
+    /// <summary>只在这一项是这些值时出现；写了几个就要都满足。</summary>
     public SettingItem When<T>(Setting<T> setting, Func<T, bool> shown) => this with
     {
-        _isShown = () => shown(setting.Value),
-        _watch = (bindings, refresh) => bindings.Watch(setting, _ => refresh()),
+        _isShown = () => _isShown() && shown(setting.Value),
+        _watch = (bindings, refresh) =>
+        {
+            _watch(bindings, refresh);
+            bindings.Watch(setting, _ => refresh());
+        },
     };
 
     /// <summary>该不该出现可能变了的时候通知。</summary>

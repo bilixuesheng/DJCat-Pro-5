@@ -24,13 +24,31 @@ internal static class Items
         return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { state, toggle } };
     });
 
-    public static SettingItem Choice<T>(string icon, string title, string description, Setting<T> setting, params (T Value, string Text)[] options) => new(icon, title, description, bindings =>
+    public static SettingItem Choice<T>(string icon, string title, string description, Setting<T> setting, params (T Value, string Text)[] options) => Choice(icon, title, description, setting, _ => { }, options);
+
+    /// <param name="picked">在这张卡片上选了另一项之后。</param>
+    public static SettingItem Choice<T>(string icon, string title, string description, Setting<T> setting, Action<T> picked, params (T Value, string Text)[] options) => new(icon, title, description, bindings =>
     {
         var box = new ComboBox { MinWidth = 140, ItemsSource = options.Select(o => o.Text).ToList() };
         AutomationProperties.SetName(box, title);
         bindings.Follow(setting, value => box.SelectedIndex = Array.FindIndex(options, o => EqualityComparer<T>.Default.Equals(o.Value, value)));
-        box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) setting.Value = options[box.SelectedIndex].Value; };
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedIndex < 0 || options[box.SelectedIndex].Value is var value && EqualityComparer<T>.Default.Equals(value, setting.Value)) return;
+            setting.Value = value;
+            picked(value);
+        };
         return box;
+    });
+
+    public static SettingItem Percent(string icon, string title, string description, Setting<int> setting) => new(icon, title, description, bindings =>
+    {
+        var number = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 32, TextAlignment = TextAlignment.Right };
+        var slider = new Slider { Width = 200, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(slider, title);
+        bindings.Follow(setting, value => (slider.Value, number.Text) = (value, value.ToString()));
+        slider.ValueChanged += (_, e) => setting.Value = (int)Math.Round(e.NewValue);
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { number, slider } };
     });
 
     public static SettingItem Text(string icon, string title, string description, Setting<string> setting, string placeholder) => new(icon, title, description, bindings =>

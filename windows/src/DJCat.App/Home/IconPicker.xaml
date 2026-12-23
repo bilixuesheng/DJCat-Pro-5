@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Home.IconPicker"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:DJCat.App.Home">
+    <Grid RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="SourceBox" MinWidth="180" AutomationProperties.Name="图标来源" SelectionChanged="OnSource">
+                <x:String>图标库</x:String>
+                <x:String>图片文件</x:String>
+                <x:String>ICO / EXE / DLL</x:String>
+            </ComboBox>
+            <TextBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索图标名称" TextChanged="OnSearch" />
+            <Button x:Name="BrowseButton" Grid.Column="1" Content="选择文件" Click="OnBrowse" />
+        </Grid>
+        <Border Grid.Row="1" Style="{StaticResource CardPlateStyle}" Padding="16,12">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon x:Name="PreviewGlyph" Style="{StaticResource LibraryIconStyle}" FontSize="40" />
+                <Image x:Name="PreviewImage" Width="40" Height="40" />
+                <TextBlock x:Name="PreviewName" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </Border>
+        <GridView x:Name="Choices" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnChoice">
+            <GridView.ItemTemplate>
+                <DataTemplate x:DataType="local:IconChoice">
+                    <Grid Width="48" Height="48" AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}">
+                        <FontIcon Style="{StaticResource LibraryIconStyle}" Glyph="{x:Bind Glyph}" FontSize="22" />
+                        <Image Source="{x:Bind Picture}" Width="32" Height="32" />
+                    </Grid>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+        </GridView>
+    </Grid>
+</UserControl>

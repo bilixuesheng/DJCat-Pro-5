@@ -43,6 +43,6 @@
                 <Grid x:Name="PageHost" />
             </Border>
         </Grid>
-        <InfoBar x:Name="ErrorBar" Grid.Row="1" Severity="Error" Title="软件可能遇到异常" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="24" MaxWidth="480" />
+        <StackPanel x:Name="Notices" Grid.Row="1" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" MaxWidth="480" />
     </Grid>
 </Window>

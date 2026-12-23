@@ -1,3 +1,4 @@
+using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
 using DJCat.Core.Home;
@@ -7,6 +8,7 @@ using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
@@ -17,13 +19,16 @@ public sealed partial class MainWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly Setting<string> _geometry;
-    private readonly Dictionary<object, UIElement> _pages = []; // 第一次打开时才建，之后留着
+    private readonly HomeBoard _board;
+    private readonly CardRunner _runner;
+    private readonly string _icons;
+    private readonly Dictionary<string, UIElement> _pages = []; // 第一次打开时才建，之后留着
     private UIElement? _page;
     private bool _closing;
 
-    public MainWindow(AppSettings settings, Theme theme)
+    internal MainWindow(AppSettings settings, Theme theme, HomeBoard board, CardRunner runner, string icons)
     {
-        (_settings, _geometry) = (settings, settings.Software.Geometry);
+        (_settings, _geometry, _board, _runner, _icons) = (settings, settings.Software.Geometry, board, runner, icons);
         InitializeComponent();
         var pages = ElementCompositionPreview.GetElementVisual(PageHost);
         pages.Clip = pages.Compositor.CreateInsetClip(); // 推移的页面不画到侧边栏上
@@ -91,21 +96,57 @@ public sealed partial class MainWindow : Window
     /// <summary>要投送的标题和正文。</summary>
     internal event Action<string, string>? ProjectionRequested;
 
-    internal void ClearContent() => (_pages.GetValueOrDefault(HomeItem) as ProjectionEditor)?.ClearContent();
+    internal void ClearContent() => (_pages.GetValueOrDefault(ProjectionPage) as ProjectionEditor)?.ClearContent();
 
-    private void OnRailItem(object sender, RoutedEventArgs e)
+    private const string HomePageName = "主页", SettingsPageName = "设置", ProjectionPage = "全屏投送";
+
+    private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : SettingsPageName);
+
+    /// <summary>从主页卡片进来的页面不属于侧边栏的哪一项，两项都不选；点「主页」就回去。</summary>
+    private void OpenCard(string card)
     {
-        if (!_pages.TryGetValue(sender, out var page)) PageHost.Children.Add(_pages[sender] = page = CreatePage(sender));
+        HomeItem.IsChecked = false;
+        Show(card);
+    }
+
+    private void Show(string name)
+    {
+        if (!_pages.TryGetValue(name, out var page)) PageHost.Children.Add(_pages[name] = page = CreatePage(name));
+        if (_page == page) return;
         if (_page is { } old) Motion.Drill(old, page);
         _page = page;
     }
 
-    private UIElement CreatePage(object item)
+    private UIElement CreatePage(string name)
     {
-        if (ReferenceEquals(item, SettingsItem)) return new SettingsPage(SettingTree.Build(_settings));
-        var editor = new ProjectionEditor(_settings.Projection.Title.Value); // 正式的主页做好后换掉
-        editor.Submitted += (title, content) => ProjectionRequested?.Invoke(title, content);
-        return editor;
+        switch (name)
+        {
+            case HomePageName:
+                var home = new HomePage(_settings.Banner, _board, _runner, _icons);
+                home.Opened += OpenCard;
+                return home;
+            case SettingsPageName:
+                return new SettingsPage(SettingTree.Build(_settings));
+            case ProjectionPage:
+                var editor = new ProjectionEditor(_settings.Projection.Title.Value);
+                editor.Submitted += (title, content) => ProjectionRequested?.Invoke(title, content);
+                editor.Left += () => HomeItem.IsChecked = true;
+                return editor;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(name), name, null);
+        }
+    }
+
+    /// <summary>右下角的一条提示，过几秒自己收起。</summary>
+    internal void Notify(InfoBarSeverity severity, string title, string message, int seconds = 5)
+    {
+        var bar = new InfoBar { Severity = severity, Title = title, Message = message, IsOpen = true };
+        bar.Closed += (_, _) => Notices.Children.Remove(bar);
+        Notices.Children.Add(bar);
+        var timer = DispatcherQueue.CreateTimer();
+        (timer.Interval, timer.IsRepeating) = (TimeSpan.FromSeconds(seconds), false);
+        timer.Tick += (_, _) => bar.IsOpen = false;
+        timer.Start();
     }
 
     internal void HideToTray()
@@ -121,12 +162,6 @@ public sealed partial class MainWindow : Window
         AppWindow.Show();
         Activate();
         AppWindow.MoveInZOrderAtTop();
-    }
-
-    public void ReportError(Exception e)
-    {
-        ErrorBar.Message = e.Message;
-        ErrorBar.IsOpen = true;
     }
 
     public void CloseForGood()

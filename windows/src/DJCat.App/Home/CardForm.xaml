@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Home.CardForm"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Spacing="12" Padding="0,0,16,8">
+            <TextBlock Text="设置卡片的显示信息，以及点击后依次执行的动作。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            <TextBox x:Name="TitleBox" Header="标题" PlaceholderText="例如：打开课程表" MaxLength="40" />
+            <TextBox x:Name="DescriptionBox" Header="简介" PlaceholderText="简短说明卡片用途" MaxLength="120" />
+            <Border Style="{StaticResource CardPlateStyle}" Padding="16,12">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ContentPresenter x:Name="IconHost" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="卡片图标" />
+                        <TextBlock Text="选择一个容易识别的图标" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="选择图标" VerticalAlignment="Center" Click="OnPickIcon" />
+                </Grid>
+            </Border>
+            <TextBlock Text="动作列表" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
+            <ContentPresenter x:Name="ActionsHost" HorizontalContentAlignment="Stretch" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

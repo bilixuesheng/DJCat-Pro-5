@@ -14,8 +14,9 @@ internal static class SettingTree
     {
         var root = new SettingSection("设置");
         AddProjection(root, settings.Projection);
-        var personalization = root.Add(new("个性化", "BRUSH", "外观"));
+        var personalization = root.Add(new("个性化", "BRUSH", "外观和主页横幅"));
         AddAppearance(personalization, settings.Personalization);
+        AddBanner(personalization, settings.Banner);
         return root;
     }
 
@@ -52,6 +53,19 @@ internal static class SettingTree
                 (BackgroundEffect.Acrylic, "Acrylic"), (BackgroundEffect.Mica, "Mica"), (BackgroundEffect.MicaAlt, "MicaAlt"), (BackgroundEffect.Aero, "Aero"), (BackgroundEffect.None, "None")),
             Items.Toggle("BACK_TO_WINDOW", "窗口过渡动画", "全屏投送、考试倒计时和全屏时钟在全屏、窗口化和收起之间切换时播放动画", s.WindowTransition),
             Items.Text("APPLICATION", "自定义窗口标题", "设置主窗口标题，留空时使用默认标题", s.WindowTitle, Program.Name));
+
+    private static void AddBanner(SettingSection personalization, BannerSettings s) =>
+        personalization.Add(new SettingSection("主页横幅", "PHOTO", "主页横幅的显示、图片、亮度和缩放")).Linked(
+            Items.Toggle("PHOTO", "显示主页横幅", "在主页顶部显示海报横幅", s.ShowBanner),
+            Items.Choice("IMAGE_EXPORT", "主页图片来源", "选择使用预设图片还是自定义图片", s.Image, image =>
+                {
+                    // 每张预设图配着合适的缩放方式，选了它就一起换。
+                    if (image != BannerImage.Custom) s.Scale.Value = image == BannerImage.LuoXiaohei2 ? ImageScale.CoverBottom : ImageScale.CoverMiddle;
+                },
+                (BannerImage.School, "预设: 树人门"), (BannerImage.LuoXiaohei, "预设: 罗小黑"), (BannerImage.LuoXiaohei2, "预设: 罗小黑（2）"), (BannerImage.LuoXiaohei3, "预设: 罗小黑（3）"), (BannerImage.Custom, "自定义")).When(s.ShowBanner, on => on),
+            Items.Image("自定义主页图片", "选择本地图片", s.ImagePath, () => s.Image.Value = BannerImage.Custom).When(s.ShowBanner, on => on).When(s.Image, image => image == BannerImage.Custom),
+            Items.Choice("ZOOM_IN", "横幅缩放模式", "调节背景图片的对齐和铺满方式", s.Scale, Scales).When(s.ShowBanner, on => on),
+            Items.Percent("BRIGHTNESS", "主页横幅亮度", "调节横幅背景图片的亮度", s.Brightness).When(s.ShowBanner, on => on));
 
     /// <summary>三种预设加自定义。没选过自定义颜色时点「自定义」就去选一个，取消了什么都不变。</summary>
     private static SettingItem ThemeColor(PersonalizationSettings s)

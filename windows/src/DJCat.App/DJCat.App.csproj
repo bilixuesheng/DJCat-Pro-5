@@ -37,6 +37,8 @@
   <ItemGroup>
     <!-- 窗口标题栏和托盘图标直接从程序旁边读文件。 -->
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 横幅的预设图与 Pro 5 共用一份。 -->
+    <Content Include="..\..\..\app\assets\home.png;..\..\..\app\assets\luoxiaoheimiao*.jpg" Link="Assets\Banner\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

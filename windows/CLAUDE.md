@@ -6,10 +6,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| `src/DJCat.Core` | 不碰 Windows 和界面的规则：设置、配色、展示窗口的几何。能在任何系统上测试 |
-| `src/DJCat.Platform` | 不含 XAML 的 Windows 适配：单实例、托盘、展示窗口的舞台。Win32 声明由 CsWin32 从 `NativeMethods.txt` 生成 |
+| `src/DJCat.Core` | 不碰 Windows 和界面的规则：设置、配色、展示窗口的几何、主页卡片和 Home Action（`Home/`）。能在任何系统上测试 |
+| `src/DJCat.Platform` | 不含 XAML 的 Windows 适配：单实例、托盘、展示窗口的舞台、执行 Home Action、换壁纸、从文件里取图标。Win32 声明由 CsWin32 从 `NativeMethods.txt` 生成 |
 | `src/DJCat.App` | WinUI 3 界面和组合根（`App.xaml.cs`） |
-| `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由 `generate_settings.py` 跑 Pro 5 的代码得出 |
+| `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由同一文件夹里的 `generate_*.py` 跑 Pro 5 的代码得出 |
 | `tools/DJCat.Probe` | 在 CI 的 Windows 上操作打包好的程序：截图、录下每次过渡逐帧检查、量按下到变样的时间 |
 
 版本号只写在 `VERSION`。
@@ -22,8 +22,10 @@
 
 - **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。
 - **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
-- **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。
+- **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。元素上的动画用 `UIElement.StartAnimation`，不要再开 `SetIsTranslationEnabled`：开了以后 `CenterPoint`、`Scale` 这些属性一碰就报错。
 - **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
 - **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
+- **主页有哪些卡片只问 `HomeBoard`。** 做完一项功能，把它的 Default Home Card 加进 `App.xaml.cs` 里的那一组，没做完的不出现；设置里认不出的卡片留着原来的位置。
+- **拖动排序用 `Shell/SortPanel.cs`**，占哪个格子的规则在 `SortSlots`（与 Pro 5 相同）；**对话框里还要再选东西用 `Shell/PagedDialog.cs` 往里换一页**，WinUI 一次只许开一个对话框。
 - **图标用 Pro 5 的那一套。** `Assets/icons.ttf` 和 `IconLibrary` 由 `tools/make_icons.py` 生成，按名字取；主页卡片存的也是这些名字。
 - 主题色只经 `Shell/Theme.cs` 设置；界面用系统的 `Accent*` 和 `*FillColor*` 资源，不写死颜色。

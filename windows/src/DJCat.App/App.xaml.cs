@@ -1,11 +1,14 @@
+using DJCat.App.Home;
 using DJCat.App.Projection;
 using DJCat.App.Shell;
 using DJCat.Core.Diagnostics;
+using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using DJCat.Core.Storage;
 using DJCat.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace DJCat.App;
 
@@ -21,6 +24,8 @@ public partial class App : Application
     private SettingsFile _file = null!;
     private Theme _theme = null!;
     private TrayIcon _tray = null!;
+    private HomeBoard _board = null!;
+    private CardRunner _runner = null!;
     private MainWindow? _window;
     private ProjectionWindow? _projection;
     private bool _started;
@@ -33,7 +38,7 @@ public partial class App : Application
             if (!_started) return; // 还没起来就出错，交给 Program 说明后结束
             e.Handled = true;
             Log.Error("未处理的程序异常", e.Exception);
-            _window?.ReportError(e.Exception);
+            _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", e.Exception.Message, 10);
         };
         InitializeComponent();
     }
@@ -55,6 +60,14 @@ public partial class App : Application
         Settings = new AppSettings(_file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
         SettingsMigration.Run(Settings);
         _theme = new Theme(Settings.Personalization);
+
+        _board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送" }); // 做好一项加一项
+        _runner = new CardRunner(_board);
+        _runner.Failed += failures =>
+        {
+            ShowMainWindow();
+            _window!.Notify(InfoBarSeverity.Error, "卡片执行完成但有失败动作", string.Join("；", failures));
+        };
 
         _tray = new TrayIcon(Path.Combine(_folder.App, "Assets", "logo.ico"), Name(Settings.Personalization.TrayTooltip.Value));
         Settings.Personalization.TrayTooltip.Changed += text => _tray.Tooltip = Name(text);
@@ -79,7 +92,7 @@ public partial class App : Application
     {
         if (_window is null)
         {
-            _window = new MainWindow(Settings, _theme);
+            _window = new MainWindow(Settings, _theme, _board, _runner, _folder.HomeCardIcons);
             _window.ProjectionRequested += Project;
         }
         _window.Open();
@@ -104,6 +117,7 @@ public partial class App : Application
     private void Quit()
     {
         _tray.Dispose();
+        _runner.Shutdown();
         _projection?.Close();
         _window?.CloseForGood();
         try { _file.Dispose(); }
