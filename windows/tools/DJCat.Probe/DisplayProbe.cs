@@ -35,7 +35,8 @@ internal static class DisplayProbe
         Set(Target.Find(main, "ContentInput"), text);
         Thread.Sleep(500);
         Screen.Capture().Save(Path.Combine(shots, "editor.png"));
-        ((InvokePattern)Target.Find(main, "ProjectButton").GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        var project = Target.Find(main, "ProjectButton").Current.BoundingRectangle; // 真的点一下：经 Invoke 时程序里抛的错不进它的日志
+        Input.Click((int)(project.Left + project.Width / 2), (int)(project.Top + project.Height / 2));
         var window = Target.Wait("投送窗口", () => target.Windows().FirstOrDefault(w => w.Title == "投送").Handle, 15);
         Thread.Sleep(1500);
 

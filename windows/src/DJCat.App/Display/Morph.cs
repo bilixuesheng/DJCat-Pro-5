@@ -40,6 +40,7 @@ internal sealed class Morph
         _compositor = _clipper.Compositor;
         _m = _compositor.CreatePropertySet();
         _m.InsertScalar("T", 1);
+        Insert(default, default); // 表达式用到的值要先在，否则一启动就报参数错误
         _move = Expression($"Vector3({X}, {Y}, 0)", "Translation");
 
         _clip = _compositor.CreateRectangleClip();
