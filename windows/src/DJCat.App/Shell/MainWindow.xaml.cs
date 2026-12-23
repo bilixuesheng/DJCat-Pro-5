@@ -1,9 +1,13 @@
+using DJCat.App.Preferences;
+using DJCat.App.Projection;
+using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using DJCat.Platform;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
@@ -11,14 +15,20 @@ namespace DJCat.App.Shell;
 
 public sealed partial class MainWindow : Window
 {
+    private readonly AppSettings _settings;
     private readonly Setting<string> _geometry;
+    private readonly Dictionary<object, UIElement> _pages = []; // 第一次打开时才建，之后留着
+    private UIElement? _page;
     private bool _closing;
 
     public MainWindow(AppSettings settings, Theme theme)
     {
-        _geometry = settings.Software.Geometry;
+        (_settings, _geometry) = (settings, settings.Software.Geometry);
         InitializeComponent();
-        TitleInput.Text = settings.Projection.Title.Value;
+        var pages = ElementCompositionPreview.GetElementVisual(PageHost);
+        pages.Clip = pages.Compositor.CreateInsetClip(); // 推移的页面不画到侧边栏上
+        (HomeIcon.Glyph, SettingsIcon.Glyph) = (IconLibrary.Glyph("HOME"), IconLibrary.Glyph("SETTING"));
+        HomeItem.IsChecked = true;
         Place();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
@@ -81,9 +91,22 @@ public sealed partial class MainWindow : Window
     /// <summary>要投送的标题和正文。</summary>
     internal event Action<string, string>? ProjectionRequested;
 
-    private void OnProject(object sender, RoutedEventArgs e) => ProjectionRequested?.Invoke(TitleInput.Text, ContentInput.Text.ReplaceLineEndings("\n"));
+    internal void ClearContent() => (_pages.GetValueOrDefault(HomeItem) as ProjectionEditor)?.ClearContent();
 
-    internal void ClearContent() => ContentInput.Text = "";
+    private void OnRailItem(object sender, RoutedEventArgs e)
+    {
+        if (!_pages.TryGetValue(sender, out var page)) PageHost.Children.Add(_pages[sender] = page = CreatePage(sender));
+        if (_page is { } old) Motion.Drill(old, page);
+        _page = page;
+    }
+
+    private UIElement CreatePage(object item)
+    {
+        if (ReferenceEquals(item, SettingsItem)) return new SettingsPage(SettingTree.Build(_settings));
+        var editor = new ProjectionEditor(_settings.Projection.Title.Value); // 正式的主页做好后换掉
+        editor.Submitted += (title, content) => ProjectionRequested?.Invoke(title, content);
+        return editor;
+    }
 
     internal void HideToTray()
     {

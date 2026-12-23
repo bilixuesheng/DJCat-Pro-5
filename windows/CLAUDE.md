@@ -24,4 +24,6 @@
 - **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
 - **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。
 - **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
+- **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
+- **图标用 Pro 5 的那一套。** `Assets/icons.ttf` 和 `IconLibrary` 由 `tools/make_icons.py` 生成，按名字取；主页卡片存的也是这些名字。
 - 主题色只经 `Shell/Theme.cs` 设置；界面用系统的 `Accent*` 和 `*FillColor*` 资源，不写死颜色。

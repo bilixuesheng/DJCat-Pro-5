@@ -27,13 +27,14 @@ public abstract partial class DisplayWindow : Window
     private readonly DisplaySettings _display;
     private readonly PersonalizationSettings _personalization;
     private readonly StageWindow _stage;
+    private readonly Bindings _bindings = new();
     private readonly Grid _root = new(), _mover = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, _clipper = new();
     private readonly Morph _morph;
 
     private Look _look, _beforeButton;
     private Box _box, _boxBeforeButton;
     private FrameworkElement? _face;
-    private bool _busy, _hovered, _started;
+    private bool _busy, _hovered, _started, _stale;
     private Drag? _drag;
     private Flyout? _confirm;
 
@@ -62,7 +63,19 @@ public abstract partial class DisplayWindow : Window
         _mover.PointerCaptureLost += (_, _) => EndDrag();
         _mover.PointerEntered += (_, _) => Hover(true);
         _mover.PointerExited += (_, _) => Hover(false);
-        Closed += (_, _) => _stage.Dispose();
+        Closed += (_, _) =>
+        {
+            _bindings.Dispose();
+            _stage.Dispose();
+        };
+
+        _bindings.Watch(display.BackgroundMode, _ => Restyle());
+        _bindings.Watch(display.BackgroundColor, _ => Restyle());
+        _bindings.Watch(display.BackgroundImagePath, _ => Restyle());
+        _bindings.Watch(display.BackgroundScale, _ => Restyle());
+        _bindings.Watch(display.ActionButtonPosition, _ => Restyle());
+        _bindings.Watch(personalization.ThemeColorPreset, _ => Restyle());
+        _bindings.Watch(personalization.CustomThemeColor, _ => Restyle());
     }
 
     /// <summary>用户点了关闭并确认过。窗口随后关掉。</summary>
@@ -183,7 +196,16 @@ public abstract partial class DisplayWindow : Window
         {
             _root.IsHitTestVisible = true;
             _busy = false;
+            if (_stale) Restyle();
         }
+    }
+
+    /// <summary>开着的时候改了背景、颜色或按钮位置：照新的设置重建这张面。</summary>
+    private void Restyle()
+    {
+        if (!_started) return;
+        _stale = _busy; // 过渡途中不换，走完再说
+        if (!_busy) Place(_look, CreateFace(_look, _box));
     }
 
     /// <summary>停在这种样子上：只剩这一张面，窗口按卡片的形状裁。</summary>

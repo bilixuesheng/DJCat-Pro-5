@@ -30,3 +30,4 @@ ChangeDisplaySettings
 DEVMODEW
 TOUCH_MASK_CONTACTAREA
 GetPixel
+SetWindowPos
