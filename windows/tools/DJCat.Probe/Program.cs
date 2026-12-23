@@ -1,7 +1,7 @@
 using System.IO;
 using DJCat.Probe;
 
-// 用法：DJCat.Probe <shell|settings|home|display|projection|timers|data|store> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|timers|data|store> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var (what, exe, shots) = (args[0], args[1], args[2]);
@@ -23,6 +23,7 @@ try
         "home" => HomeProbe.Run,
         "display" => DisplayProbe.Run,
         "projection" => ProjectionProbe.Run,
+        "paste" => PasteProbe.Run,
         "timers" => TimersProbe.Run,
         "data" => DataProbe.Run,
         "store" => StoreProbe.Run,

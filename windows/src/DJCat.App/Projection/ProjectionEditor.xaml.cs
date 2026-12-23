@@ -1,9 +1,12 @@
+using DJCat.App.Preferences;
 using DJCat.App.Shell;
 using DJCat.Core.Home;
+using DJCat.Core.Markdown;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace DJCat.App.Projection;
 
@@ -12,19 +15,22 @@ public sealed partial class ProjectionEditor : UserControl, IReleasable
 {
     private readonly Bindings _bindings = new();
     private readonly ProjectionSettings _settings;
+    private readonly ContentPaster _paster;
 
-    internal ProjectionEditor(ProjectionSettings settings)
+    internal ProjectionEditor(ProjectionSettings settings, PastedImages images)
     {
         InitializeComponent();
         _settings = settings;
-        (BackIcon.Glyph, ImportIcon.Glyph, ProjectIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("DOCUMENT"), IconLibrary.Glyph("SEND"));
+        (BackIcon.Glyph, ImportIcon.Glyph, PasteIcon.Glyph, PictureIcon.Glyph, ProjectIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("DOCUMENT"), IconLibrary.Glyph("PASTE"), IconLibrary.Glyph("PHOTO"), IconLibrary.Glyph("SEND"));
         TitleInput.Text = settings.Title.Value;
         _bindings.Follow(settings.MarkdownEnabled, on =>
         {
             MarkdownBox.IsChecked = on;
+            PictureButton.IsEnabled = on;
             ContentInput.PlaceholderText = on ? "支持 Markdown 语法" : "在此输入要投送的正文";
         });
         MarkdownBox.Click += (_, _) => settings.MarkdownEnabled.Value = MarkdownBox.IsChecked is true;
+        _paster = new(ContentInput, DropArea, images, () => settings.MarkdownEnabled.Value, hint => Hinted?.Invoke(hint));
     }
 
     /// <summary>没有写了还没投送的正文；标题存在设置里。</summary>
@@ -41,6 +47,9 @@ public sealed partial class ProjectionEditor : UserControl, IReleasable
 
     /// <summary>点了「返回」。</summary>
     internal event Action? Left;
+
+    /// <summary>贴不了，要告诉用户为什么。</summary>
+    internal event Action<string>? Hinted;
 
     internal void ClearContent() => ContentInput.Text = "";
 
@@ -80,6 +89,20 @@ public sealed partial class ProjectionEditor : UserControl, IReleasable
             item.Click += (_, _) => Fill(snapshot!);
             ImportMenu.Items.Add(item);
         }
+    }
+
+    private void OnPaste(object sender, RoutedEventArgs e) => _paster.FromClipboard();
+
+    private async void OnInsertPictures(object sender, RoutedEventArgs e)
+    {
+        var files = await Items.Pick(PictureButton, async window =>
+        {
+            var picker = new FileOpenPicker(window);
+            foreach (var type in ImageAddress.Extensions) picker.FileTypeFilter.Add(type);
+            return await picker.PickMultipleFilesAsync();
+        });
+        if (files is { Count: > 0 }) _paster.InsertPictures(files.Select(file => file.Path));
+        ContentInput.Focus(FocusState.Programmatic);
     }
 
     private void OnProject(object sender, RoutedEventArgs e)

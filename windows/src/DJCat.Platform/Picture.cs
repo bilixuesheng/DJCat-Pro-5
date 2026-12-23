@@ -63,6 +63,35 @@ public static class Picture
         catch (Exception e) when (e is not (PictureException or OutOfMemoryException)) { throw new PictureException("无法读取图片", e); } // WIC 按坏法不同抛各种异常
     }
 
+    /// <summary>这是哪种图片（扩展名，带点）；不是图片、显示不了，或者不是投送认得的格式时是 null。</summary>
+    public static async Task<string?> Format(byte[] data)
+    {
+        if (SvgSize.Read(data) is not null) return ".svg";
+        try
+        {
+            using var _ = await Decode(data, remote: true);
+            using var stream = new MemoryStream(data, writable: false).AsRandomAccessStream();
+            return (await BitmapDecoder.CreateAsync(stream)).DecoderInformation.FileExtensions.Select(e => e.ToLowerInvariant()).FirstOrDefault(ImageAddress.Extensions.Contains);
+        }
+        catch (PictureException) { return null; }
+    }
+
+    /// <summary>把剪贴板里的截图存成 PNG。有的程序给的透明度全是 0，那不是真的看不见，按不透明存。</summary>
+    public static async Task SavePng(IRandomAccessStream picture, string path)
+    {
+        using var _ = picture;
+        var decoder = await BitmapDecoder.CreateAsync(picture);
+        var pixels = (await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, new BitmapTransform(), ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData();
+        var isOpaque = true;
+        for (var i = 3; i < pixels.Length && isOpaque; i += 4) isOpaque = pixels[i] == 0;
+        using var stream = new InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, isOpaque ? BitmapAlphaMode.Ignore : BitmapAlphaMode.Straight, decoder.OrientedPixelWidth, decoder.OrientedPixelHeight, 96, 96, pixels);
+        await encoder.FlushAsync();
+        await using var file = File.Create(path);
+        await stream.AsStreamForRead().CopyToAsync(file).ConfigureAwait(false);
+    }
+
     /// <summary>刚粘贴的图先写成同一文件夹里的 <c>.名字.tmp</c> 再改名；紧接着就投送时等它写完，不当成找不到。</summary>
     private static async Task WaitWhileWritten(string path, CancellationToken cancel)
     {

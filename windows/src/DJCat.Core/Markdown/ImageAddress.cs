@@ -26,6 +26,13 @@ public readonly partial record struct ImageAddress(ImagePlace Place, string Valu
         return path.Length > 0 && path[0] is not ('/' or '\\') && !path.Contains(':') ? new(ImagePlace.Local, Path.Join(root, path)) : new(ImagePlace.Unsupported, path);
     }
 
+    /// <summary>本机盘符上的图片文件，只看扩展名；网络共享、短名字和别的文件是 null。</summary>
+    public static string? LocalPicture(string source) =>
+        Parse(source, "") is { Place: ImagePlace.Local, Value: var path } && Drive().IsMatch(path) && Extensions.Contains(Path.GetExtension(path).ToLowerInvariant()) ? path : null;
+
+    /// <summary>粘贴和插入时认作图片的扩展名。</summary>
+    public static readonly IReadOnlyList<string> Extensions = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico", ".svg", ".tif", ".tiff"];
+
     /// <summary>给人看的名字：路径的最后一段。</summary>
     public string Name => Value.Split('?', '#')[0].TrimEnd('/', '\\').Split('/', '\\')[^1] is { Length: > 0 } name ? Uri.UnescapeDataString(name) : Value;
 

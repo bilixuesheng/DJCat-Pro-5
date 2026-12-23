@@ -166,14 +166,16 @@ internal static class ProjectionProbe
         File.WriteAllText(target.SettingsFile, root.ToJsonString());
     }
 
-    /// <summary>画面上这种颜色占的地方。</summary>
+    /// <summary>画面上这种颜色占的地方；连着不到二十个像素的是图标和字的边，不算。</summary>
     private static (int Left, int Top, int Width, int Height) Box(Shot shot, (byte R, byte G, byte B) color)
     {
         int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
         for (var y = 0; y < Screen.Height; y++)
-            for (var x = 0; x < Screen.Width; x++)
-                if (shot[x, y] is var p && Math.Abs(p.R - color.R) < 6 && Math.Abs(p.G - color.G) < 6 && Math.Abs(p.B - color.B) < 6)
-                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+            for (int x = 0, run = 0; x < Screen.Width; x++)
+            {
+                run = shot[x, y] is var p && Math.Abs(p.R - color.R) < 6 && Math.Abs(p.G - color.G) < 6 && Math.Abs(p.B - color.B) < 6 ? run + 1 : 0;
+                if (run >= 20) (left, top, right, bottom) = (Math.Min(left, x - run + 1), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+            }
         return right < 0 ? default : (left, top, right - left + 1, bottom - top + 1);
     }
 

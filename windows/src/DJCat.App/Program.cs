@@ -50,6 +50,8 @@ public static class Program
 
         Log.Info($"{Name} {Version} 启动，{Environment.OSVersion.VersionString}，数据在 {folder.Root}");
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        // 界面只有中文。不说明的话，非中文的 Windows 会给一部分汉字挑日文字体，同一个词里粗细不一。
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "zh-CN";
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));

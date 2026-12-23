@@ -214,8 +214,9 @@ public sealed partial class MainWindow : Window
             case CreditsPageName:
                 return new CreditsPage();
             case ProjectionPage:
-                var editor = new ProjectionEditor(_settings.Projection);
+                var editor = new ProjectionEditor(_settings.Projection, _services.Pasted);
                 editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
+                editor.Hinted += hint => Notify(InfoBarSeverity.Warning, "粘贴", hint, 3);
                 editor.Left += GoHome;
                 return editor;
             case CountdownPage:
@@ -247,13 +248,13 @@ public sealed partial class MainWindow : Window
     {
         if (_relocation is null)
         {
-            _relocation = new();
-            _relocation.Closed += (bar, _) =>
+            var toast = _relocation = new();
+            toast.Bar.Closed += (bar, _) =>
             {
                 Notices.Children.Remove(bar);
-                if (_relocation == bar) _relocation = null;
+                if (_relocation == toast) _relocation = null;
             };
-            Notices.Children.Add(_relocation);
+            Notices.Children.Add(toast.Bar);
         }
         _relocation.Show(notice);
         if (notice.Step == RelocationStep.Succeeded) _relocation = null; // 它自己收起；马上又搬一次的话另起一张

@@ -57,9 +57,20 @@ internal static class Touch
 
     public static void Tap(int x, int y)
     {
-        Down(x, y);
-        Thread.Sleep(60);
-        Up();
+        // 机器一卡，位置报晚了，系统就当手指已经不在，松开时报错，这一下也没点着：再点一次。
+        try { Once(); }
+        catch (ProbeFailed)
+        {
+            Thread.Sleep(300);
+            Once();
+        }
+
+        void Once()
+        {
+            Down(x, y);
+            Thread.Sleep(60);
+            Up();
+        }
     }
 
     public static void Drag(int x, int y, int toX, int toY, int milliseconds = 300)

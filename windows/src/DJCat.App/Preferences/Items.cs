@@ -101,7 +101,7 @@ internal static class Items
     public static Task<string?> PickFolder(Button button) => Pick(button, async window => (await new FolderPicker(window).PickSingleFolderAsync())?.Path);
 
     /// <summary>打开系统的选择窗口；开着时按钮按不动，不会开第二个。</summary>
-    private static async Task<string?> Pick(Button button, Func<WindowId, Task<string?>> open)
+    public static async Task<T?> Pick<T>(Button button, Func<WindowId, Task<T?>> open) where T : class
     {
         button.IsEnabled = false;
         try { return await open(button.XamlRoot.ContentIslandEnvironment.AppWindowId); }

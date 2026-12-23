@@ -17,6 +17,10 @@ Markdig —— BSD 2-Clause
   Copyright (c) 2016-2026, Alexandre Mutel. All rights reserved.
   https://github.com/xoofx/markdig
 
+AngleSharp —— MIT
+  Copyright 2013-2027, AngleSharp.
+  https://github.com/AngleSharp/AngleSharp
+
 ColorCode —— MIT
   Copyright (c) .NET Foundation and Contributors
   https://github.com/CommunityToolkit/ColorCode-Universal

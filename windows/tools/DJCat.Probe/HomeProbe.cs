@@ -149,7 +149,7 @@ internal static class HomeProbe
     }
 
     /// <summary>在系统的文件选择窗口里填路径，按回车。</summary>
-    private static void ChooseFile(Target target, Ui ui, string path)
+    internal static void ChooseFile(Target target, Ui ui, string path)
     {
         var dialog = Target.Wait("文件选择窗口", () => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(
                 new PropertyCondition(AutomationElement.ProcessIdProperty, target.Process.Id), new PropertyCondition(AutomationElement.ClassNameProperty, "#32770")))

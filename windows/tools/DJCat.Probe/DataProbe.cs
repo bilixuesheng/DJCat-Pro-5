@@ -58,9 +58,9 @@ internal static class DataProbe
         ui.Save("cleared");
         Check("只清缓存，不碰粘贴的图片", !File.Exists(image) && File.Exists(kept));
 
-        // 藏起来以后主窗口整个关掉，再打开是新建的；反复几次内存不越攒越多。
+        // 藏起来以后主窗口整个关掉，再打开是新建的；反复几次内存不越攒越多。前几次运行时自己还在涨，从第四次算起。
         List<long> memory = [];
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 9; i++)
         {
             var count = Trims();
             Input.Click(Right() - 20, Top() + 20); // 右上角的关闭
@@ -74,7 +74,7 @@ internal static class DataProbe
             ui.Tap("应用", ControlType.Button);
         }
         ui.Save("reopened");
-        Check("反复开关不涨内存", memory[^1] < memory[0] + 15, string.Join(" ", memory));
+        Check("反复开关不涨内存", memory[^1] < memory[3] + 6, string.Join(" ", memory));
 
         Switch("切换到安装版");
         Check("数据搬进用户目录", File.Exists(Path.Combine(user, "UserConfig.json")) && File.Exists(Path.Combine(user, "粘贴图片", "a.png")) && !Directory.Exists(target.Data) && Directory.Exists(target.Data + ".bak"));

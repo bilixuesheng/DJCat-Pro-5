@@ -8,6 +8,7 @@ using DJCat.Core;
 using DJCat.Core.AppStore;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
+using DJCat.Core.Markdown;
 using DJCat.Core.Network;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
@@ -21,7 +22,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, Housekeeping Keeper);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, Housekeeping Keeper);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
@@ -54,8 +55,6 @@ public partial class App : Application
             logs.Click += (_, _) => _services.Keeper.OpenLogs();
             _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", "报错会在联网时自动发给开发者。", 8, logs);
         };
-        // 界面只有中文。不说明的话，非中文的 Windows 会给一部分汉字挑日文字体，同一个词里粗细不一。
-        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "zh-CN";
         InitializeComponent();
     }
 
@@ -85,7 +84,7 @@ public partial class App : Application
         var store = new StoreSession(apps, location, new StoreApi(web, ServerApi.Root), images, Settings.HomePage.PinnedApplicationCards, _folder.AppStoreDownloads, messages);
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
-        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), Quit));
+        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), Quit));
         _services.Sync.Start();
         TidyStore(apps);
         _services.Runner.Failed += failures =>
@@ -115,6 +114,8 @@ public partial class App : Application
         if (new ProjectionRecord(Settings.Projection).Unfinished() is { } unfinished) Project(unfinished);
         else if (!_silent) ShowMainWindow();
         if (_silent) _memory.StartedSilently();
+        var (last, before) = (new ProjectionRecord(Settings.Projection).Last?.Content ?? "", DateTime.UtcNow);
+        Task.Run(() => _services.Pasted.Tidy(last, before)); // 出错只记日志
         if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
     }
 
