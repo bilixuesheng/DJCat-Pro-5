@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -41,9 +40,10 @@ public sealed class EdgeSpeechTests
     public async Task SpeakingCollectsTheSoundAndSurvivesAWrongClock()
     {
         using var server = new Server(refuseFirst: true);
-        var speech = new EdgeSpeech(new HttpClient(), new FakeTime(Now - TimeSpan.FromHours(3)), server.Address);
+        var now = DateTimeOffset.UtcNow; // Windows 总把真正的时间写进回应，假不了
+        var speech = new EdgeSpeech(new HttpClient(), new FakeTime(now - TimeSpan.FromHours(3)), server.Address);
         Assert.Equal("第一段第二段"u8.ToArray(), await speech.Synthesize("现在是<十二点>", "zh-CN-YunxiNeural", default));
-        Assert.Contains($"Sec-MS-GEC={EdgeSpeech.Pass(Now)}&", server.Asked[^1]);
+        Assert.True(server.Asked[^1].Contains(EdgeSpeech.Pass(now)) || server.Asked[^1].Contains(EdgeSpeech.Pass(DateTimeOffset.UtcNow)));
         Assert.Contains("<voice name='zh-CN-YunxiNeural'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>现在是&lt;十二点&gt;</prosody>", server.Heard);
         Assert.Contains("audio-24khz-48kbitrate-mono-mp3", server.Heard);
     }
@@ -95,7 +95,6 @@ public sealed class EdgeSpeechTests
                 if (refuseFirst && Asked.Count == 1)
                 {
                     context.Response.StatusCode = 403;
-                    context.Response.Headers["Date"] = Now.ToString("R", CultureInfo.InvariantCulture);
                     context.Response.Close();
                     continue;
                 }
