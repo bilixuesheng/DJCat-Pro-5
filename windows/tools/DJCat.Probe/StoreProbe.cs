@@ -14,7 +14,8 @@ internal static class StoreProbe
         target.Server = StoreServer.Address;
 
         // 本机装着旧版的画板，在自己选的安装位置里。
-        string programs = Directory.CreateTempSubdirectory("应用").FullName, board = Path.Combine(programs, "app1"), clock = Path.Combine(programs, "app2");
+        Directory.CreateDirectory(target.Data);
+        string programs = Path.Combine(Path.GetDirectoryName(target.Folder)!, "应用"), board = Path.Combine(programs, "app1"), clock = Path.Combine(programs, "app2");
         Directory.CreateDirectory(board);
         File.WriteAllBytes(Path.Combine(board, StoreServer.Program), StoreServer.Compile(Directory.CreateTempSubdirectory().FullName));
         File.WriteAllText(Path.Combine(board, ".djcat-app.json"), new JsonObject { ["id"] = 1, ["name"] = "画板", ["version"] = "1.0", ["install_dir"] = "app1", ["manifest_revision"] = 1, ["open_action"] = StoreServer.Launch(), ["presets"] = new JsonArray() }.ToJsonString());

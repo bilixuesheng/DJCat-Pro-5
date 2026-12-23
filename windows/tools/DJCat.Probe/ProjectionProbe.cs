@@ -10,7 +10,7 @@ namespace DJCat.Probe;
 /// <summary>投送编辑器和 Markdown 正文：导入、图片、切换样子、回去编辑、意外退出后恢复。</summary>
 internal static class ProjectionProbe
 {
-    private static readonly (byte R, byte G, byte B) Small = (200, 30, 180), Wide = (20, 60, 220);
+    private static readonly (byte R, byte G, byte B) Small = (200, 30, 180), Wide = (30, 150, 70); // 壁纸里没有的颜色
 
     public static void Run(Target target, string shots)
     {
@@ -76,7 +76,7 @@ internal static class ProjectionProbe
         ui.Save("editor");
         ui.Tap("ProjectButton");
         var window = Target.Wait("投送窗口", () => target.Windows().FirstOrDefault(w => w.Title == "投送").Handle);
-        Target.Wait("图片显示出来", () => Box(Screen.Capture(), Wide).Width > 0);
+        Target.Wait("图片显示出来", () => Screen.Capture() is var now && Box(now, Small).Width > 0 && Box(now, Wide).Width > 0);
         var full = Shot("full");
         Check("小图按原大显示", Box(full, Small) is { Width: 300, Height: 200 }, $"{Box(full, Small)}");
         Check("宽图缩到正文那么宽", Box(full, Wide) is { Width: > 1780 and < 1850 } w && Math.Abs(w.Height - w.Width / 6.0) < 2, $"{Box(full, Wide)}");
@@ -106,7 +106,7 @@ internal static class ProjectionProbe
         Configure(target, new() { ["ThemeMode"] = "Dark" }, []);
         target.Start();
         window = Target.Wait("恢复的投送", () => target.Windows().FirstOrDefault(w => w.Title == "投送").Handle, 30);
-        Target.Wait("图片显示出来", () => Box(Screen.Capture(), Wide).Width > 0);
+        Target.Wait("图片显示出来", () => Screen.Capture() is var now && Box(now, Small).Width > 0 && Box(now, Wide).Width > 0);
         Shot("restored");
         Check("恢复时主窗口不出来", target.MainWindow() == 0);
         for (var i = 1; i <= 3; i++)

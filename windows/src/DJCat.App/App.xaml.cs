@@ -54,6 +54,8 @@ public partial class App : Application
             logs.Click += (_, _) => _services.Keeper.OpenLogs();
             _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", "报错会在联网时自动发给开发者。", 8, logs);
         };
+        // 界面只有中文。不说明的话，非中文的 Windows 会给一部分汉字挑日文字体，同一个词里粗细不一。
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "zh-CN";
         InitializeComponent();
     }
 

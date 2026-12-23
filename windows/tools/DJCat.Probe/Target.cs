@@ -76,7 +76,7 @@ internal sealed class Target(string exe) : IDisposable
 
     public void Dispose()
     {
-        try { if (!Process.HasExited) Process.Kill(); }
+        try { if (Process?.HasExited == false) Process.Kill(); }
         catch (InvalidOperationException) { }
     }
 }

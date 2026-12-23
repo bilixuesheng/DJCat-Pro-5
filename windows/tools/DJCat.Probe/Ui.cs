@@ -38,6 +38,7 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public void Tap(string name, ControlType? type = null)
     {
+        Find(name, type); // 先等它出来再等画面停：刚打开的页面还在推移
         Settle();
         var (x, y) = Center(Find(name, type));
         Touch.Tap(x, y);
@@ -74,6 +75,11 @@ internal sealed class Ui(Target target, string shots, string prefix)
     {
         var combo = Find(box, ControlType.ComboBox);
         ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+        Thread.Sleep(300);
+        // 没滚到的选项还没有建出来，要先请下拉框找到它。
+        if (combo.TryGetCurrentPattern(ItemContainerPattern.Pattern, out var items)
+            && ((ItemContainerPattern)items).FindItemByProperty(null, AutomationElement.NameProperty, item) is { } hidden
+            && hidden.TryGetCurrentPattern(VirtualizedItemPattern.Pattern, out var made)) ((VirtualizedItemPattern)made).Realize();
         var option = Target.Wait($"选项“{item}”", () => combo.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, item))
             ?? AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, item), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))));
         ((SelectionItemPattern)option.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
