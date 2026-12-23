@@ -1,0 +1,517 @@
+{
+ "raw": [
+  {
+   "id": "a",
+   "title": " 课程表 ",
+   "description": "打开课程表",
+   "icon": {
+    "type": "fluent",
+    "name": "CALENDAR"
+   },
+   "actions": [
+    {
+     "id": "1",
+     "type": "url",
+     "target": " example.com "
+    },
+    {
+     "id": "1",
+     "type": "DELAY",
+     "seconds": "7"
+    }
+   ]
+  },
+  {
+   "id": "a",
+   "title": "同一个 ID",
+   "actions": [
+    {
+     "type": "path",
+     "target": "D:\\资料"
+    }
+   ]
+  },
+  {
+   "title": "没有 ID",
+   "icon": {
+    "type": "file",
+    "file": "C:/别处/cat.png"
+   },
+   "actions": [
+    {
+     "id": "x",
+     "type": "wallpaper",
+     "target": "a.png"
+    }
+   ]
+  },
+  {
+   "id": "b",
+   "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "description": "说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说",
+   "icon": {
+    "type": "fluent",
+    "name": "没有这个"
+   },
+   "actions": [
+    {
+     "id": "p",
+     "type": "program",
+     "target": "notepad.exe",
+     "arguments": "a b",
+     "working_dir": " C:\\ ",
+     "wait": true,
+     "extra": 1
+    }
+   ]
+  },
+  {
+   "id": "c",
+   "title": "命令",
+   "icon": "坏的",
+   "actions": [
+    {
+     "id": "s",
+     "type": "shell",
+     "command": "dir",
+     "show_console": true
+    }
+   ]
+  },
+  {
+   "id": "d",
+   "title": "等待的范围",
+   "actions": [
+    {
+     "id": "0",
+     "type": "delay",
+     "seconds": 0
+    },
+    {
+     "id": "1",
+     "type": "delay",
+     "seconds": 99999999
+    },
+    {
+     "id": "2",
+     "type": "delay",
+     "seconds": 3.9
+    },
+    {
+     "id": "3",
+     "type": "delay",
+     "seconds": "abc"
+    },
+    {
+     "id": "4",
+     "type": "delay",
+     "seconds": null
+    }
+   ]
+  },
+  {
+   "id": "e",
+   "title": "",
+   "actions": [
+    {
+     "id": "s",
+     "type": "delay"
+    }
+   ]
+  },
+  {
+   "id": "f",
+   "title": "没有动作",
+   "actions": [
+    {
+     "type": "以后才有的"
+    }
+   ]
+  },
+  "坏的",
+  {
+   "id": "g",
+   "title": "图片",
+   "icon": {
+    "type": "file",
+    "file": ""
+   },
+   "actions": [
+    {
+     "id": "s",
+     "type": "path"
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "id": "a",
+   "title": "课程表",
+   "description": "打开课程表",
+   "icon": {
+    "type": "fluent",
+    "name": "CALENDAR"
+   },
+   "actions": [
+    {
+     "id": "1",
+     "type": "url",
+     "target": "example.com"
+    },
+    {
+     "id": "?",
+     "type": "delay",
+     "seconds": 7
+    }
+   ]
+  },
+  {
+   "id": "?",
+   "title": "同一个 ID",
+   "description": "",
+   "icon": {
+    "type": "fluent",
+    "name": "APPLICATION"
+   },
+   "actions": [
+    {
+     "id": "?",
+     "type": "path",
+     "target": "D:\\资料"
+    }
+   ]
+  },
+  {
+   "id": "?",
+   "title": "没有 ID",
+   "description": "",
+   "icon": {
+    "type": "file",
+    "file": "cat.png"
+   },
+   "actions": [
+    {
+     "id": "x",
+     "type": "wallpaper",
+     "target": "a.png"
+    }
+   ]
+  },
+  {
+   "id": "b",
+   "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "description": "说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说",
+   "icon": {
+    "type": "fluent",
+    "name": "APPLICATION"
+   },
+   "actions": [
+    {
+     "id": "p",
+     "type": "program",
+     "target": "notepad.exe",
+     "arguments": "a b",
+     "working_dir": "C:\\",
+     "wait": true
+    }
+   ]
+  },
+  {
+   "id": "c",
+   "title": "命令",
+   "description": "",
+   "icon": {
+    "type": "fluent",
+    "name": "APPLICATION"
+   },
+   "actions": [
+    {
+     "id": "s",
+     "type": "shell",
+     "command": "dir",
+     "working_dir": "",
+     "wait": false,
+     "show_console": true
+    }
+   ]
+  },
+  {
+   "id": "d",
+   "title": "等待的范围",
+   "description": "",
+   "icon": {
+    "type": "fluent",
+    "name": "APPLICATION"
+   },
+   "actions": [
+    {
+     "id": "0",
+     "type": "delay",
+     "seconds": 1
+    },
+    {
+     "id": "1",
+     "type": "delay",
+     "seconds": 86400
+    },
+    {
+     "id": "2",
+     "type": "delay",
+     "seconds": 3
+    },
+    {
+     "id": "3",
+     "type": "delay",
+     "seconds": 1
+    },
+    {
+     "id": "4",
+     "type": "delay",
+     "seconds": 1
+    }
+   ]
+  },
+  {
+   "id": "g",
+   "title": "图片",
+   "description": "",
+   "icon": {
+    "type": "fluent",
+    "name": "APPLICATION"
+   },
+   "actions": [
+    {
+     "id": "s",
+     "type": "path",
+     "target": ""
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "action": {
+    "type": "program"
+   },
+   "problem": "请输入程序或命令"
+  },
+  {
+   "action": {
+    "type": "program",
+    "target": "a"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "shell"
+   },
+   "problem": "请输入 Shell 命令"
+  },
+  {
+   "action": {
+    "type": "shell",
+    "command": "a"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": ""
+   },
+   "problem": "请输入网页地址"
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "example.com"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "http://a"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "HTTPS://A/b?c"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "ftp://a"
+   },
+   "problem": "网页地址只支持 HTTP 或 HTTPS"
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "https://"
+   },
+   "problem": "网页地址只支持 HTTP 或 HTTPS"
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "https:///a"
+   },
+   "problem": "网页地址只支持 HTTP 或 HTTPS"
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "a?b=http://c"
+   },
+   "problem": "网页地址只支持 HTTP 或 HTTPS"
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "javascript:alert(1)"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "https://?a"
+   },
+   "problem": "网页地址只支持 HTTP 或 HTTPS"
+  },
+  {
+   "action": {
+    "type": "path"
+   },
+   "problem": "请输入本地文件或文件夹"
+  },
+  {
+   "action": {
+    "type": "path",
+    "target": "a"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "wallpaper"
+   },
+   "problem": "请选择壁纸图片"
+  },
+  {
+   "action": {
+    "type": "wallpaper",
+    "target": "a.JPG"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "wallpaper",
+    "target": "a.webp"
+   },
+   "problem": "壁纸只支持 JPG、PNG 或 BMP 图片"
+  },
+  {
+   "action": {
+    "type": "wallpaper",
+    "target": "a"
+   },
+   "problem": "壁纸只支持 JPG、PNG 或 BMP 图片"
+  },
+  {
+   "action": {
+    "type": "wallpaper",
+    "target": "a.b.bmp"
+   },
+   "problem": null
+  },
+  {
+   "action": {
+    "type": "delay"
+   },
+   "problem": null
+  }
+ ],
+ "arguments": [
+  {
+   "text": "",
+   "parts": []
+  },
+  {
+   "text": "  ",
+   "parts": []
+  },
+  {
+   "text": "a b  c",
+   "parts": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "text": "\"a b\" c",
+   "parts": [
+    "a b",
+    "c"
+   ]
+  },
+  {
+   "text": "x=\"a b\"",
+   "parts": [
+    "x=a b"
+   ]
+  },
+  {
+   "text": "\"D:\\资料\\\"",
+   "parts": [
+    "D:\\资料\\"
+   ]
+  },
+  {
+   "text": "\"\"\"a\"\"\"",
+   "parts": [
+    "\"a\""
+   ]
+  },
+  {
+   "text": "\"a\"\"b\"",
+   "parts": [
+    "ab"
+   ]
+  },
+  {
+   "text": "\"\" a",
+   "parts": [
+    "a"
+   ]
+  },
+  {
+   "text": "a\tb",
+   "parts": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "text": "--title=\"说 \"\"引号\"\" 吧\"",
+   "parts": [
+    "--title=说 引号 吧"
+   ]
+  },
+  {
+   "text": "\"没有收尾 的",
+   "parts": [
+    "没有收尾 的"
+   ]
+  }
+ ]
+}

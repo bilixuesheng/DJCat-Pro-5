@@ -1060,6 +1060,13 @@ class SettingPage(QWidget):
             "日志",
             "打开保存运行日志的文件夹",
         )
+        self.winUIPreviewCard = SwitchSettingCard(
+            FluentIcon.DEVELOPER_TOOLS,
+            "接收 WinUI 预览体验版的更新",
+            "预览体验版是用 WinUI 重写的电教猫 Pro 6，还不稳定。"
+            "更新到 WinUI 之后，除非重新安装，否则不能退回",
+            cfg.receiveWinUIPreview,
+        )
         self.aboutCard = PrimaryPushSettingCard(
             "检查更新",
             FluentIcon.INFO,
@@ -1470,7 +1477,9 @@ class SettingPage(QWidget):
             "版本、支持和项目相关信息",
             ROOT_SECTION_KEY,
         )
-        about.addSettingCards([self.authorCard, self.aboutCard])
+        about.addSettingCards(
+            [self.authorCard, self.winUIPreviewCard, self.aboutCard]
+        )
 
     def _initLayout(self) -> None:
         self.vBoxLayout.setContentsMargins(0, 0, 0, 0)
@@ -1495,6 +1504,7 @@ class SettingPage(QWidget):
             )
             modeItem.valueChanged.connect(self._refreshConditionalCards)
         self.autoRunCard.checkedChanged.connect(self._onAutoRunChanged)
+        self.winUIPreviewCard.checkedChanged.connect(self._onWinUIPreviewToggled)
         self.aboutCard.clicked.connect(self._onAboutCardClicked)
         self.cacheCard.clicked.connect(self._onClearCache)
         self.storageModeCard.clicked.connect(self._onStorageModeClicked)
@@ -1653,6 +1663,25 @@ class SettingPage(QWidget):
             return
         cfg.set(cfg.bannerImagePath, path)
         cfg.set(cfg.bannerImageSource, "自定义")
+
+    def _onWinUIPreviewToggled(self, checked: bool) -> None:
+        if not checked:
+            return
+        box = MessageBox(
+            "接收 WinUI 预览体验版的更新",
+            "打开后，有预览体验版时会提示更新到电教猫 Pro 6。\n\n"
+            "更新到 WinUI 之后，除非重新安装，否则不能退回现在的版本。设置会保留。",
+            self.window(),
+        )
+        box.yesButton.setText("打开")
+        box.cancelButton.setText("取消")
+        try:
+            accepted = box.exec()
+        finally:
+            box.deleteLater()
+        if not accepted:
+            # 关掉时上面直接返回，不会再问一次。
+            self.winUIPreviewCard.setValue(False)
 
     def _onAboutCardClicked(self) -> None:
         self.window().checkForUpdates(manual=True)

@@ -1,0 +1,162 @@
+using System.IO;
+using System.Text.Json.Nodes;
+using System.Windows.Automation;
+using Windows.Win32;
+using Windows.Win32.UI.WindowsAndMessaging;
+using static DJCat.Probe.ShellProbe;
+
+namespace DJCat.Probe;
+
+/// <summary>主页：横幅，点卡片执行动作，拖动排序，新建、编辑和删除卡片。</summary>
+internal static class HomeProbe
+{
+    public static void Run(Target target, string shots)
+    {
+        var proof = Path.Combine(Path.GetFullPath(shots), "shell.txt");
+        Directory.CreateDirectory(target.Data);
+        JsonObject Card(string id, string title, string description, string icon, params JsonObject[] actions) => new()
+        {
+            ["id"] = id, ["title"] = title, ["description"] = description, ["icon"] = new JsonObject { ["type"] = "fluent", ["name"] = icon }, ["actions"] = new JsonArray([.. actions]),
+        };
+        JsonObject Shell(string id, string command) => new() { ["id"] = id, ["type"] = "shell", ["command"] = command, ["wait"] = true };
+        File.WriteAllText(target.SettingsFile, new JsonObject
+        {
+            ["Personalization"] = new JsonObject { ["ThemeMode"] = "Light", ["ThemeColorPreset"] = "系统蓝", ["BackgroundEffect"] = "None" },
+            ["Software"] = new JsonObject { ["Geometry"] = "300,60,1100,900" },
+            ["HomePage"] = new JsonObject
+            {
+                ["SchemaVersion"] = 3,
+                ["CardOrder"] = new JsonArray("全屏投送", "考试倒计时", "custom:write", "app:somewhere", "custom:fail"),
+                ["CustomCards"] = new JsonArray(
+                    Card("write", "写一个文件", "先写，再等两秒", "SAVE", Shell("1", $"echo done>\"{proof}\""), new() { ["id"] = "2", ["type"] = "delay", ["seconds"] = 2 }),
+                    Card("fail", "会失败的卡片，标题很长很长放不下", "程序找不到，命令返回三号错误；简介也很长，长到两行都写不下，后面的就用省略号代替", "CANCEL",
+                        new() { ["id"] = "1", ["type"] = "program", ["target"] = "没有这个程序.exe" }, Shell("2", "exit 3"))),
+            },
+        }.ToJsonString());
+
+        var ui = new Ui(target, shots, "home");
+        ui.Start();
+        ui.Save("start");
+
+        ui.Tap("写一个文件", ControlType.Button);
+        Target.Wait("动作写出的文件", () => File.Exists(proof));
+        ui.Tap("写一个文件", ControlType.Button);
+        ui.Find("卡片正在运行");
+        ui.Save("again");
+        ui.Tap("取消", ControlType.Button);
+        ui.Tap("会失败的卡片，标题很长很长放不下", ControlType.Button);
+        ui.Find("卡片执行完成但有失败动作");
+        Check("说得出失败的原因", AutomationElement.FromHandle(ui.Window).FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().Any(e => e.Current.Name.Contains("进程退出码: 3")));
+        ui.Save("failed");
+
+        // 编辑：手指和鼠标都能拖，别处的卡片（app:）留在原位。
+        ui.Tap("调整卡片顺序", ControlType.Button);
+        ui.Save("editing");
+        var a = Box("全屏投送");
+        var b = Box("写一个文件");
+        var step = (int)(b.Left - a.Left);
+        Touch.Down((int)a.Left + 60, (int)a.Bottom - 30);
+        for (var i = 1; i <= 20; i++)
+        {
+            Thread.Sleep(15);
+            Touch.Move((int)a.Left + 60 + step * i / 20, (int)a.Bottom - 30 + i);
+        }
+        Thread.Sleep(400);
+        ui.Save("dragging");
+        Touch.Up();
+        Target.Wait("手指拖完的顺序存盘", () => Order() == "custom:write,考试倒计时,全屏投送,app:somewhere,custom:fail");
+        Thread.Sleep(400);
+        Check("卡片落在第二格", Math.Abs(Box("全屏投送").Left - b.Left) <= 1, $"{Box("全屏投送").Left} / {b.Left}");
+        var c = Box("写一个文件");
+        Input.Move((int)c.Left + 60, (int)c.Bottom - 30);
+        Input.Nudge();
+        Input.Down();
+        for (var i = 1; i <= 20; i++)
+        {
+            Thread.Sleep(15);
+            Input.Move((int)c.Left + 60 + step * i / 20, (int)c.Bottom - 30);
+        }
+        Input.Nudge();
+        Thread.Sleep(200);
+        Input.Up();
+        Target.Wait("鼠标拖完的顺序存盘", () => Order() == "全屏投送,考试倒计时,custom:write,app:somewhere,custom:fail");
+
+        // 新建一张：Shell 动作，图标从系统的 DLL 里选。
+        ui.Tap("新建主页卡片", ControlType.Button);
+        ui.Tap("自定义", ControlType.MenuItem);
+        ui.Type("标题", "探测卡片");
+        ui.Type("简介", "由探测新建");
+        ui.Save("form");
+        ui.Tap("保存", ControlType.Button);
+        ui.Find("请输入程序或命令");
+        ui.Tap("编辑动作", ControlType.Button);
+        ui.Pick("动作类型", "执行 Shell 命令");
+        ui.Type("命令", "exit 0");
+        ui.Save("action");
+        ui.Tap("保存", ControlType.Button);
+        ui.Tap("选择图标", ControlType.Button);
+        ui.Save("icons");
+        ui.Pick("图标来源", "ICO / EXE / DLL");
+        ui.Tap("选择文件", ControlType.Button);
+        ChooseFile(target, ui, Path.Combine(Environment.SystemDirectory, "shell32.dll"));
+        ui.Find("图标 5");
+        ui.Tap("图标 5");
+        ui.Save("dll-icons");
+        ui.Tap("选择", ControlType.Button);
+        ui.Find("动作列表");
+        ui.Tap("保存", ControlType.Button);
+        var saved = Target.Wait("新卡片存盘", () => (ui.Saved("HomePage", "CustomCards") as JsonArray)?.FirstOrDefault(x => (string?)x?["title"] == "探测卡片"));
+        var icon = Path.Combine(target.Data, "HomeCardIcons", (string?)saved["icon"]?["file"] ?? "没有");
+        Check("图标存成了图片", File.Exists(icon), icon);
+        Check("动作存成了命令", (string?)saved["actions"]?[0]?["type"] == "shell" && (string?)saved["actions"]?[0]?["command"] == "exit 0", saved.ToJsonString());
+        ui.Save("created");
+
+        ui.Tap("删除探测卡片", ControlType.Button);
+        ui.Tap("删除", ControlType.Button);
+        Target.Wait("卡片删掉", () => !ui.Exists("探测卡片"));
+        Target.Wait("图标文件删掉", () => !File.Exists(icon));
+
+        // Default Home Card 移除后能加回来。
+        ui.Tap("删除全屏投送", ControlType.Button);
+        Target.Wait("卡片移除", () => !ui.Exists("全屏投送"));
+        ui.Tap("新建主页卡片", ControlType.Button);
+        ui.Tap("默认", ControlType.MenuItem);
+        ui.Tap("全屏投送", ControlType.MenuItem);
+        ui.Find("删除全屏投送");
+        ui.Tap("完成调整", ControlType.Button);
+        ui.Tap("全屏投送", ControlType.Button);
+        ui.Find("ContentInput");
+        ui.Tap("返回", ControlType.Button);
+        ui.Find("常用功能");
+
+        // 横幅设置当场生效。
+        ui.Tap("设置", ControlType.RadioButton);
+        ui.Tap("个性化", ControlType.Button);
+        ui.Tap("主页横幅", ControlType.Button);
+        ui.Pick("主页图片来源", "预设: 罗小黑（2）");
+        Target.Wait("换预设图时一起换缩放", () => ((string?)ui.Saved("Banner", "BannerScaleMode"))?.Contains('下') == true);
+        ((RangeValuePattern)ui.Find("主页横幅亮度", ControlType.Slider).GetCurrentPattern(RangeValuePattern.Pattern)).SetValue(50);
+        ui.Save("banner-settings");
+        ui.Tap("主页", ControlType.RadioButton);
+        ui.Save("banner-dim");
+        QuitFromTray(target);
+        var log = target.Log();
+        Check("日志里没有错误", !log.Contains("| ERROR"), log);
+
+        System.Windows.Rect Box(string card) => ui.Find(card, ControlType.Button).Current.BoundingRectangle;
+
+        string Order() => ui.Saved("HomePage", "CardOrder") is JsonArray order ? string.Join(',', order.Select(k => (string?)k)) : "";
+    }
+
+    /// <summary>在系统的文件选择窗口里填路径，按回车。</summary>
+    private static void ChooseFile(Target target, Ui ui, string path)
+    {
+        var dialog = Target.Wait("文件选择窗口", () => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(
+                new PropertyCondition(AutomationElement.ProcessIdProperty, target.Process.Id), new PropertyCondition(AutomationElement.ClassNameProperty, "#32770")))
+            ?? AutomationElement.FromHandle(ui.Window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ClassNameProperty, "#32770")));
+        ui.Save("file-dialog");
+        var name = Target.Wait("文件名输入框", () => dialog.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "1148"), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit))));
+        ((ValuePattern)name.GetCurrentPattern(ValuePattern.Pattern)).SetValue(path);
+        PInvoke.PostMessage(new(new nint(dialog.Current.NativeWindowHandle)), PInvoke.WM_COMMAND, 1, 0);
+    }
+}

@@ -80,6 +80,22 @@ sudo -u www DJCATAI_DATABASE_PATH=/www/wwwroot/djcat-ai/data/usage.sqlite3 .venv
 
 第一次使用这个功能的版本（1.4.8）要手动部署：把 `server/` 的内容上传到项目目录覆盖，再到宝塔面板重启项目。之后的版本都在后台更新。
 
+## WinUI 预览版
+
+后台「系统 › WinUI 预览版」。服务端每小时查一次 GitHub 上的预发布（标签形如 `v6.0.0-pre.1`），把里面的 `DJCat-Pro-6.zip` 搬到雨云对象存储，不带密钥重新取一次、核对哈希之后才公布版本号、更新日志和下载地址。任何一步失败，正在提供的版本照常可用，下一次再试；预发布从 GitHub 撤下后也不再提供。
+
+第一次使用时在那一页填一次对象存储的 Access Key 和 Secret Key。它们用 `DJCATAI_SETTINGS_KEY` 加密后存进数据库，之后不再显示。存储桶要允许公开读取。
+
+客户端读的接口是 `https://api.djcatpro.top/app-store/client-preview`，走已有的 `/app-store/` 转发，不用改 Nginx：
+
+```bash
+curl https://api.djcatpro.top/app-store/client-preview
+```
+
+正式版的更新接口（`https://api.djcatpro.top` 首页）仍由宝塔脚本维护，与这里无关。那个脚本必须跳过预发布，否则没开预览选项的人也会收到 Pro 6。
+
+服务器需要能访问 `api.github.com`、`github.com`、`release-assets.githubusercontent.com` 和对象存储的地址。
+
 ## 应用市场双域名部署
 
 应用市场与管理后台共用一个 Gunicorn 进程，但由 Host 和 Nginx 分域：

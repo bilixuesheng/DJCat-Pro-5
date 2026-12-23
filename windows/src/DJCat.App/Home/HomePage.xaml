@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Home.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:DJCat.App.Shell">
+    <ScrollViewer x:Name="Scroller">
+        <StackPanel Padding="0,0,0,36">
+            <TextBlock x:Name="PlainTitle" Text="主页" Style="{StaticResource TitleTextBlockStyle}" Margin="30,20,30,10" />
+            <Grid x:Name="BannerHost" Height="300">
+                <TextBlock Text="主页" Foreground="White" FontSize="32" FontWeight="Bold" Margin="30,20,30,0" Canvas.ZIndex="1" />
+            </Grid>
+            <Grid Margin="30,10,30,0" ColumnSpacing="8" MinHeight="36">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="常用功能" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+                <TextBlock x:Name="Hint" Grid.Column="1" Text="拖动卡片调整位置" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
+                <Button x:Name="AddButton" Grid.Column="2" Width="40" Height="36" Padding="0" AutomationProperties.Name="新建主页卡片" ToolTipService.ToolTip="新建主页卡片" Visibility="Collapsed" Click="OnAdd">
+                    <FontIcon x:Name="AddIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                </Button>
+                <Button x:Name="EditButton" Grid.Column="3" Width="40" Height="36" Padding="0" AutomationProperties.Name="调整卡片顺序" ToolTipService.ToolTip="调整卡片顺序" Click="OnEdit">
+                    <FontIcon x:Name="EditIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                </Button>
+            </Grid>
+            <shell:SortPanel x:Name="Cards" ItemWidth="210" ItemHeight="120" Gap="10" Margin="30,20,30,0" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

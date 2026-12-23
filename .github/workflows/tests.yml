@@ -1,10 +1,13 @@
 name: Tests
 
 # 每次推送和 PR 都跑，失败的测试不会攒到发版才暴露；main.yml 发版前也调用这里。
+# 只改 Pro 6（windows/）时不跑，它有自己的 windows.yml。
 
 on:
   push:
+    paths-ignore: ["windows/**", ".github/workflows/windows.yml"]
   pull_request:
+    paths-ignore: ["windows/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
   workflow_call:
 

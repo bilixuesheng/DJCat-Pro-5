@@ -1,0 +1,134 @@
+using DJCat.App.Shell;
+using DJCat.Core.Settings;
+using DJCat.Core.Theming;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace DJCat.App.Preferences;
+
+/// <summary>设置页有哪些 Setting Section 和卡片，顺序、标题和说明照 Pro 5。还没做的功能不放卡片。</summary>
+internal static class SettingTree
+{
+    public static SettingSection Build(AppSettings settings)
+    {
+        var root = new SettingSection("设置");
+        AddProjection(root, settings.Projection);
+        var personalization = root.Add(new("个性化", "BRUSH", "外观和主页横幅"));
+        AddAppearance(personalization, settings.Personalization);
+        AddBanner(personalization, settings.Banner);
+        return root;
+    }
+
+    private static void AddProjection(SettingSection root, ProjectionSettings s)
+    {
+        var section = root.Add(new("全屏投送", "FULL_SCREEN", "投送窗口、操作按钮和关闭行为"));
+        section.Add(new SettingSection("背景", "PALETTE", "投送窗口的背景、颜色和缩放").Linked(Background(s, "跟随主题", "选择跟随主题、纯色或图片背景", "自定义投送背景", "选择全屏投送使用的本地背景图片")));
+        section.Heading("窗口与显示").Cards(
+                Items.Toggle("APPLICATION", "显示任务栏", "全屏投送时显示任务栏，方便切换应用并避免 Windows 进入免打扰模式", s.ShowTaskbar),
+                Items.Toggle("PIN", "全屏时置顶", "全屏投送窗口始终显示在最顶层", s.TopmostInFullscreen),
+                Items.Toggle("PIN", "窗口化时置顶", "投送界面窗口化时始终显示在最顶层", s.TopmostInWindowed),
+                Items.Choice("LAYOUT", "操作按钮位置", "设置全屏投送下方操作按钮的放置位置", s.ActionButtonPosition, (ButtonCorner.Left, "左下角"), (ButtonCorner.Right, "右下角")))
+            .Heading("关闭行为").Cards(
+                Items.Toggle("HOME", "关闭后显示主页面", "关闭全屏投送后显示软件主页面", s.ShowMainWindowAfterClose),
+                Items.Toggle("QUESTION", "退出前询问", "关闭全屏投送前询问是否退出", s.ConfirmBeforeClose));
+    }
+
+    /// <summary>展示窗口的背景：类型在前，只有用得上的几项跟在后面。</summary>
+    private static SettingItem[] Background(DisplaySettings s, string themeText, string modeText, string imageTitle, string imageText) =>
+    [
+        Items.Choice("PHOTO", "背景类型", modeText, s.BackgroundMode, (BackgroundMode.Theme, themeText), (BackgroundMode.Solid, "纯色"), (BackgroundMode.Image, "图片")),
+        Items.Color("PALETTE", "背景颜色", "纯色背景使用的颜色", s.BackgroundColor).When(s.BackgroundMode, mode => mode == BackgroundMode.Solid),
+        Items.Image(imageTitle, imageText, s.BackgroundImagePath, () => s.BackgroundMode.Value = BackgroundMode.Image).When(s.BackgroundMode, mode => mode == BackgroundMode.Image),
+        Items.Choice("ZOOM_IN", "图片缩放模式", "设置背景图片的缩放和对齐方式", s.BackgroundScale, Scales).When(s.BackgroundMode, mode => mode == BackgroundMode.Image),
+    ];
+
+    private static readonly (ImageScale, string)[] Scales = [(ImageScale.Stretch, "拉伸"), (ImageScale.CoverTop, "缩放(上)"), (ImageScale.CoverMiddle, "缩放(中)"), (ImageScale.CoverBottom, "缩放(下)")];
+
+    private static void AddAppearance(SettingSection personalization, PersonalizationSettings s) =>
+        personalization.Add(new SettingSection("外观", "PALETTE", "应用主题、主题色、窗口背景透明材质、窗口过渡动画和窗口标题")).Cards(
+            Items.Choice("BRUSH", "应用主题", "更改应用程序的外观", s.ThemeMode, (ThemeMode.Light, "浅色"), (ThemeMode.Dark, "深色"), (ThemeMode.System, "跟随系统设置")),
+            ThemeColor(s),
+            Items.Choice("TRANSPARENT", "窗口背景透明材质", "设置窗口背景透明效果和透明材质", s.BackgroundEffect,
+                (BackgroundEffect.Acrylic, "Acrylic"), (BackgroundEffect.Mica, "Mica"), (BackgroundEffect.MicaAlt, "MicaAlt"), (BackgroundEffect.Aero, "Aero"), (BackgroundEffect.None, "None")),
+            Items.Toggle("BACK_TO_WINDOW", "窗口过渡动画", "全屏投送、考试倒计时和全屏时钟在全屏、窗口化和收起之间切换时播放动画", s.WindowTransition),
+            Items.Text("APPLICATION", "自定义窗口标题", "设置主窗口标题，留空时使用默认标题", s.WindowTitle, Program.Name));
+
+    private static void AddBanner(SettingSection personalization, BannerSettings s) =>
+        personalization.Add(new SettingSection("主页横幅", "PHOTO", "主页横幅的显示、图片、亮度和缩放")).Linked(
+            Items.Toggle("PHOTO", "显示主页横幅", "在主页顶部显示海报横幅", s.ShowBanner),
+            Items.Choice("IMAGE_EXPORT", "主页图片来源", "选择使用预设图片还是自定义图片", s.Image, image =>
+                {
+                    // 每张预设图配着合适的缩放方式，选了它就一起换。
+                    if (image != BannerImage.Custom) s.Scale.Value = image == BannerImage.LuoXiaohei2 ? ImageScale.CoverBottom : ImageScale.CoverMiddle;
+                },
+                (BannerImage.School, "预设: 树人门"), (BannerImage.LuoXiaohei, "预设: 罗小黑"), (BannerImage.LuoXiaohei2, "预设: 罗小黑（2）"), (BannerImage.LuoXiaohei3, "预设: 罗小黑（3）"), (BannerImage.Custom, "自定义")).When(s.ShowBanner, on => on),
+            Items.Image("自定义主页图片", "选择本地图片", s.ImagePath, () => s.Image.Value = BannerImage.Custom).When(s.ShowBanner, on => on).When(s.Image, image => image == BannerImage.Custom),
+            Items.Choice("ZOOM_IN", "横幅缩放模式", "调节背景图片的对齐和铺满方式", s.Scale, Scales).When(s.ShowBanner, on => on),
+            Items.Percent("BRIGHTNESS", "主页横幅亮度", "调节横幅背景图片的亮度", s.Brightness).When(s.ShowBanner, on => on));
+
+    /// <summary>三种预设加自定义。没选过自定义颜色时点「自定义」就去选一个，取消了什么都不变。</summary>
+    private static SettingItem ThemeColor(PersonalizationSettings s)
+    {
+        (ThemeColorPreset Preset, string Text, Argb Color)[] presets =
+            [(ThemeColorPreset.TreeGreen, "预设: 树人绿", PersonalizationSettings.TreeGreen), (ThemeColorPreset.SystemBlue, "预设: 系统蓝", PersonalizationSettings.SystemBlue), (ThemeColorPreset.LuoXiaohei, "预设: 罗小黑", PersonalizationSettings.LuoXiaohei)];
+
+        return new("PALETTE", "应用主题色", "设置软件的全局主题色", bindings =>
+        {
+            var swatch = Items.Swatch(s.ThemeColor);
+            var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            void Refresh()
+            {
+                swatch.Background = Items.Brush(s.ThemeColor);
+                name.Text = presets.FirstOrDefault(p => p.Preset == s.ThemeColorPreset.Value).Text ?? "自定义";
+            }
+            Refresh();
+            bindings.Watch(s.ThemeColorPreset, _ => Refresh());
+            bindings.Watch(s.CustomThemeColor, _ => Refresh());
+            return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { swatch, name } };
+        }, bindings =>
+        {
+            var rows = new StackPanel { Spacing = 8, Margin = new(32, 0, 0, 0) };
+            var radios = new Dictionary<ThemeColorPreset, RadioButton>();
+            foreach (var (preset, text, color) in presets) Row(preset, text, Items.Swatch(color)).Checked += (_, _) => s.ThemeColorPreset.Value = preset;
+
+            var customSwatch = Items.Swatch(s.CustomThemeColor.Value);
+            var pick = new Button { Content = "选择颜色", HorizontalAlignment = HorizontalAlignment.Right };
+            var flyout = Items.PickColor(() => s.HasCustomThemeColor.Value ? s.CustomThemeColor.Value : s.ThemeColor, color =>
+            {
+                s.CustomThemeColor.Value = color;
+                s.HasCustomThemeColor.Value = true;
+                s.ThemeColorPreset.Value = ThemeColorPreset.Custom;
+            });
+            pick.Flyout = flyout;
+            Row(ThemeColorPreset.Custom, "自定义", customSwatch, pick).Checked += (_, _) =>
+            {
+                if (s.HasCustomThemeColor.Value) s.ThemeColorPreset.Value = ThemeColorPreset.Custom;
+                else if (s.ThemeColorPreset.Value != ThemeColorPreset.Custom) flyout.ShowAt(pick);
+            };
+            flyout.Closed += (_, _) => Refresh(); // 取消时「自定义」可能已经点上了，按设置复位
+            Refresh();
+            bindings.Watch(s.ThemeColorPreset, _ => Refresh());
+            bindings.Watch(s.CustomThemeColor, _ => Refresh());
+            bindings.Watch(s.HasCustomThemeColor, _ => Refresh());
+            return rows;
+
+            void Refresh()
+            {
+                radios[s.ThemeColorPreset.Value].IsChecked = true;
+                customSwatch.Background = Items.Brush(s.CustomThemeColor.Value);
+                customSwatch.Visibility = s.HasCustomThemeColor.Value ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            RadioButton Row(ThemeColorPreset preset, string text, Border swatch, FrameworkElement? action = null)
+            {
+                var radio = radios[preset] = new RadioButton { GroupName = "ThemeColor", Padding = new(8, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }, swatch } } };
+                AutomationProperties.SetName(radio, text);
+                var row = new Grid { Children = { radio } };
+                if (action is not null) row.Children.Add(action);
+                rows.Children.Add(row);
+                return radio;
+            }
+        });
+    }
+}

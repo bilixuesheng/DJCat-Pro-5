@@ -393,6 +393,9 @@ class Config(QConfig):
     checkUpdateAtStartUp = ConfigItem(
         "Software", "CheckUpdateAtStartUp", True, BoolValidator()
     )
+    receiveWinUIPreview = ConfigItem(
+        "Software", "ReceiveWinUIPreview", False, BoolValidator()
+    )
     geometry = ConfigItem(
         "Software",
         "Geometry",

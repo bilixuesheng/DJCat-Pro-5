@@ -1,0 +1,77 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows.Automation;
+
+namespace DJCat.Probe;
+
+/// <summary>主窗口的界面：按名字找到控件，用手指去点。</summary>
+internal sealed class Ui(Target target, string shots, string prefix)
+{
+    public nint Window { get; private set; }
+
+    /// <summary>启动程序，等主窗口出来。</summary>
+    public void Start()
+    {
+        target.Start();
+        Window = Target.Wait("主窗口", target.MainWindow, 30);
+        Thread.Sleep(1200);
+    }
+
+    public void Save(string name)
+    {
+        Thread.Sleep(500);
+        Screen.Capture().Save(Path.Combine(shots, $"{prefix}-{name}.png"));
+    }
+
+    public AutomationElement Find(string name, ControlType? type = null) => Target.Find(Window, name, type);
+
+    public bool Exists(string name) => AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name)) is not null;
+
+    public void Tap(string name, ControlType? type = null)
+    {
+        Thread.Sleep(350); // 等推移停下
+        var (x, y) = Center(Find(name, type));
+        Touch.Tap(x, y);
+    }
+
+    public ToggleState Toggle(string name) => ((TogglePattern)Find(name, ControlType.Button).GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState;
+
+    public void Type(string box, string text) => ((ValuePattern)Find(box, ControlType.Edit).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
+
+    public void Pick(string box, string item)
+    {
+        var combo = Find(box, ControlType.ComboBox);
+        ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+        var option = Target.Wait($"选项“{item}”", () => combo.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, item))
+            ?? AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, item), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))));
+        ((SelectionItemPattern)option.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Thread.Sleep(300);
+        ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Collapse();
+        Thread.Sleep(300);
+    }
+
+    public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;
+
+    public void Scroll(double percent)
+    {
+        Scroller()?.SetScrollPercent(ScrollPattern.NoScroll, percent);
+        Thread.Sleep(500);
+    }
+
+    private ScrollPattern? Scroller() => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
+        .Select(e => (ScrollPattern)e.GetCurrentPattern(ScrollPattern.Pattern)).FirstOrDefault(p => p.Current.VerticallyScrollable);
+
+    /// <summary>已经存进设置文件的值。</summary>
+    public JsonNode? Saved(string group, string name)
+    {
+        try { return JsonNode.Parse(File.ReadAllText(target.SettingsFile))?[group]?[name]; }
+        catch (Exception e) when (e is IOException or JsonException) { return null; }
+    }
+
+    public static (int X, int Y) Center(AutomationElement element)
+    {
+        var r = element.Current.BoundingRectangle;
+        return ((int)(r.Left + r.Width / 2), (int)(r.Top + r.Height / 2));
+    }
+}

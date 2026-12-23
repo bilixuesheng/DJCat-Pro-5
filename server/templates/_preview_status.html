@@ -1,0 +1,7 @@
+<dl>
+    <div><dt>正在提供</dt><dd>{% if release %}{{ release.version }} <small>{{ release.published_at }} 公布，{{ (release.size / 1048576) | round(1) }} MB</small>{% else %}<small>还没有预览版</small>{% endif %}</dd></div>
+    {% if release %}<div><dt>更新包</dt><dd><a href="{{ release.url }}">{{ release.url }}</a></dd></div>{% endif %}
+    <div><dt>上次同步</dt><dd>{% if checked_at %}{{ checked_at }} <small>{{ status.message }}</small>{% else %}<small>还没有同步过</small>{% endif %}</dd></div>
+    {% if stage %}<div><dt>进行中</dt><dd>{{ stage }}</dd></div>{% endif %}
+</dl>
+{% if release and release.note %}<pre class="preview-note">{{ release.note }}</pre>{% endif %}

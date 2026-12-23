@@ -61,6 +61,9 @@
                     <a class="side-link side-child {% if current_page == 'error_reports' %}active{% endif %}" href="{{ url_for('error_reports.page') }}" {% if current_page == 'error_reports' %}aria-current="page"{% endif %}>
                         客户端报错
                     </a>
+                    <a class="side-link side-child {% if current_page == 'preview' %}active{% endif %}" href="{{ url_for('preview_channel.page') }}" {% if current_page == 'preview' %}aria-current="page"{% endif %}>
+                        WinUI 预览版
+                    </a>
                     <a class="side-link side-child {% if current_page == 'server_update' %}active{% endif %}" href="{{ url_for('server_update.page') }}" {% if current_page == 'server_update' %}aria-current="page"{% endif %}>
                         服务端更新
                     </a>
