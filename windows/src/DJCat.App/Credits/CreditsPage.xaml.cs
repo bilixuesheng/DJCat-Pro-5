@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace DJCat.App.Credits;
 
-/// <summary>特别鸣谢。名单照 Pro 5，加上 Pro 6 用到的开源组件；许可证全文在 <c>Assets/licenses.txt</c>。</summary>
+/// <summary>特别鸣谢。名单照 Pro 5，说明有两处由作者另写，加上 Pro 6 用到的开源组件；许可证全文在 <c>Assets/licenses.txt</c>。</summary>
 public sealed partial class CreditsPage : UserControl, IReleasable
 {
     private sealed record Link(string Text, string Icon, string Url)
@@ -23,9 +23,10 @@ public sealed partial class CreditsPage : UserControl, IReleasable
     [
         ("技术支持",
         [
-            new("Ghost Downloader", "ghd.png", "很优秀的项目，奠定了本项目重构的基础，被参考了很多设计思路", Link.GitHub("XiaoYouChR/Ghost-Downloader-3"), Link.Site("https://gd.xychr.com")),
+            new("Ghost Downloader", "ghd.png", "没有他就没有电教猫 Pro 5", // 说的就是 Pro 5，不跟着版本号改
+                Link.GitHub("XiaoYouChR/Ghost-Downloader-3"), Link.Site("https://gd.xychr.com")),
             new("晓游ChR", "chr.jpg", "Ghost Downloader 开发者", Link.GitHub("XiaoYouChR"), Link.Bilibili("437313511")),
-            new("ChatGPT CodeX", "codex.png", "OpenAI 公司打造的编程工具", Link.Site("https://openai.com/codex/")),
+            new("ChatGPT CodeX", "codex.png", "辅助开发了 电教猫 Pro 5.0.0 之前的版本", Link.Site("https://openai.com/codex/")),
             new("Claude Code", "claude.png", "ANTHROP\\C 公司打造的编程工具", Link.Site("https://claude.com/product/claude-code")),
             new("Gemini", "gemini.png", "辅助参与了 电教猫 Pro 5 Beta Pre.11 以前的版本，并开发了 电教猫 Pro 4 及之前的官网", Link.Site("https://gemini.google.com/")),
             new("DeepSeek", "deepseek.png", "辅助开发了 电教猫 Pro 4 及以前的版本", Link.Site("https://chat.deepseek.com/")),
