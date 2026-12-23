@@ -31,9 +31,15 @@ internal sealed partial class ProjectionWindow : DisplayWindow
     protected override FrameworkElement CreateBody(bool windowed, FrameworkElement? previous) =>
         new ProjectionBody(_snapshot, windowed, _settings.Personalization.ThemeColor, _pictures, previous as ProjectionBody);
 
-    protected override void AddButtons(DisplayFace face) => face.AddButton("\uE70F", "编辑", () =>
+    protected override bool CanResize => true;
+
+    protected override void AddButtons(DisplayFace face)
     {
-        EditRequested?.Invoke();
-        Close();
-    });
+        face.AddButton("EDIT", "编辑", () =>
+        {
+            EditRequested?.Invoke();
+            Close();
+        });
+        face.AddButton("MINIMIZE", "最小化", Collapse); // 只有投送能收成悬浮按钮
+    }
 }

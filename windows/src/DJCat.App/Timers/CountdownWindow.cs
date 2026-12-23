@@ -63,7 +63,7 @@ internal sealed partial class CountdownWindow : TimerWindow
     protected override void AddButtons(DisplayFace face)
     {
         Button reset = null!;
-        reset = face.AddButton("\uE72C", "重置", () =>
+        reset = face.AddButton("SYNC", "重置", () =>
         {
             if (_settings.ConfirmBeforeReset.Value) Confirm(reset, "确认重置？", "倒计时将恢复到最初设置的时间。", "重置", _countdown.Start);
             else _countdown.Start();

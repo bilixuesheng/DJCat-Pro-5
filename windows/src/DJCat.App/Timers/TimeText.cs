@@ -8,10 +8,15 @@ using Windows.UI.Text;
 
 namespace DJCat.App.Timers;
 
-/// <summary>一串时间，每个数字占一格，格宽是最宽的那个数字。比例字体里 1 比 0 窄，照原宽排的话，每走一秒整串都左右晃。</summary>
+/// <summary>
+/// 一串时间，每个数字占一格，格宽是最宽的那个数字。比例字体里 1 比 0 窄，照原宽排的话，每走一秒整串都左右晃。
+/// 行高和基线也自己定：系统给中文界面的行按微软雅黑的高度排，数字会偏上，大字号时差出三十多像素。
+/// </summary>
 /// <param name="gap">冒号两边各空多少，以字号为单位。</param>
 internal sealed partial class TimeText : StackPanel
 {
+    // Segoe UI 的一行：数字顶上和底下各留多少，以字号为单位。数字本身高 0.7，加起来 1.33，与 Pro 5 的排法相同。
+    private const double Above = 0.379, Below = 0.251;
     private readonly FontWeight _weight;
     private readonly double _gap, _digit, _colon; // 都以字号为单位
     private string _text = "";
@@ -43,7 +48,7 @@ internal sealed partial class TimeText : StackPanel
             if (isNew)
             {
                 Children.Clear();
-                foreach (var c in value) Children.Add(new TextBlock { Text = c.ToString(), FontWeight = _weight, TextAlignment = TextAlignment.Center });
+                foreach (var c in value) Children.Add(new TextBlock { Text = c.ToString(), FontWeight = _weight, TextAlignment = TextAlignment.Center, TextLineBounds = TextLineBounds.Tight });
                 Size = _size;
             }
             else
@@ -65,8 +70,8 @@ internal sealed partial class TimeText : StackPanel
             {
                 var piece = (TextBlock)Children[i];
                 piece.FontSize = value;
-                if (_text[i] == ':') (piece.Width, piece.Margin) = (double.NaN, new(_gap * value, 0, _gap * value, 0));
-                else (piece.Width, piece.Margin) = (_digit * value, default);
+                var (width, side) = _text[i] == ':' ? (double.NaN, _gap * value) : (_digit * value, 0);
+                (piece.Width, piece.Margin) = (width, new(side, Above * value, side, Below * value));
             }
         }
     }
