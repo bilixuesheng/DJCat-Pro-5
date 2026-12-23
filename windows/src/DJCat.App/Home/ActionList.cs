@@ -17,7 +17,8 @@ internal sealed partial class ActionList : StackPanel
     {
         _dialog = dialog;
         Spacing = 8;
-        var add = new Button { Content = "添加动作", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var add = new Button { Content = CardFace.Labeled("ADD", "添加动作"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(add, "添加动作");
         add.Click += (_, _) => _dialog.Push(new ActionForm(null, action => _rows.SetItems([.. _rows.Items, Row(action)])).Page);
         Children.Add(_rows);
         Children.Add(add);

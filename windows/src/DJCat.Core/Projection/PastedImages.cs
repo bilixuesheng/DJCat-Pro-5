@@ -30,7 +30,11 @@ public sealed class PastedImages(DataFolder data, Clock clock, Func<string, Canc
         return ShortName(name);
     }
 
-    public string Copy(string path) => Save(Path.GetExtension(path), temporary => Task.Run(() => File.Copy(path, temporary)));
+    public string Copy(string path) => Save(Path.GetExtension(path), temporary => Task.Run(() =>
+    {
+        File.Copy(path, temporary);
+        File.SetLastWriteTimeUtc(temporary, DateTime.UtcNow); // 不然带着原图的修改时间，Tidy 会当成以前存的
+    }));
 
     /// <summary>下载网页上的图存下来；一张一张下，失败了是 null。</summary>
     public async Task<string?> Download(string url)

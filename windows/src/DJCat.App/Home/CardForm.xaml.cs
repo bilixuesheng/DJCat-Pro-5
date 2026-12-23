@@ -23,6 +23,7 @@ public sealed partial class CardForm : UserControl
         InitializeComponent();
         (TitleBox.Text, DescriptionBox.Text) = (card?.Title ?? "", card?.Description ?? "");
         IconHost.Content = CardFace.Icon(_icon, icons, 40);
+        IconButton.Content = CardFace.Labeled("PALETTE", "选择图标");
         ActionsHost.Content = _actions = new ActionList(dialog, card?.Actions ?? new(Enumerable.Repeat(new HomeAction(HomeAction.NewId(), ActionKind.Program), 1)));
         Page = new(card is null ? "新建主页卡片" : "编辑主页卡片", this, "保存", Commit);
     }

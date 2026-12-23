@@ -69,7 +69,7 @@ public sealed class AppHost : IAppHost
             woken = woken || WakeGhostDownloader();
             if (FindWindow() is { IsNull: false } window)
             {
-                PInvoke.ShowWindow(window, SHOW_WINDOW_CMD.SW_RESTORE);
+                if (PInvoke.IsIconic(window)) PInvoke.ShowWindow(window, SHOW_WINDOW_CMD.SW_RESTORE); // 最大化着的别缩回去
                 PInvoke.BringWindowToTop(window);
                 PInvoke.SetForegroundWindow(window);
                 return;

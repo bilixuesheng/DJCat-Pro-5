@@ -22,4 +22,7 @@ internal static class CardFace
     }
 
     public static FontIcon Glyph(string name, double size) => new() { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph(name), FontSize = size };
+
+    /// <summary>按钮里图标在前、文字在后。</summary>
+    public static StackPanel Labeled(string icon, string text) => new() { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Glyph(icon, 16), new TextBlock { Text = text } } };
 }

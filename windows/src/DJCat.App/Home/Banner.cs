@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
-using Windows.Foundation;
 
 namespace DJCat.App.Home;
 
@@ -99,11 +98,9 @@ public sealed partial class Banner : Grid
     {
         try
         {
-            // 从内存里解码，不占着用户的文件；几千万像素的照片只解到盖满屏幕。
-            var data = await File.ReadAllBytesAsync(path);
             var (width, height) = ImageFile.LargestScreen;
-            var longest = await Picture.LongestToCover(data, width, height);
-            var surface = LoadedImageSurface.StartLoadFromStream(new MemoryStream(data).AsRandomAccessStream(), new Size(longest, longest));
+            using var picture = await Picture.Unpack(await File.ReadAllBytesAsync(path), width, height);
+            var surface = LoadedImageSurface.StartLoadFromStream(picture);
             var loaded = new TaskCompletionSource<LoadedImageSourceLoadStatus>();
             surface.LoadCompleted += (_, e) => loaded.TrySetResult(e.Status);
             if (await loaded.Task == LoadedImageSourceLoadStatus.Success) return surface;

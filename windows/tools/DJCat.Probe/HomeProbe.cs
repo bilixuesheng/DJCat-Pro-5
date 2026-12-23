@@ -139,6 +139,30 @@ internal static class HomeProbe
         ui.Save("banner-settings");
         ui.Tap("主页", ControlType.RadioButton);
         ui.Save("banner-dim");
+
+        // 竖着拍的照片，像素是横着存的：上半红、下半蓝，按拍摄方向转过来是左蓝右红。
+        var photo = Path.Combine(target.Data, "照片.jpg");
+        using (var picture = new System.Drawing.Bitmap(800, 1200))
+        {
+            using (var g = System.Drawing.Graphics.FromImage(picture))
+            {
+                g.FillRectangle(System.Drawing.Brushes.Red, 0, 0, 800, 600);
+                g.FillRectangle(System.Drawing.Brushes.Blue, 0, 600, 800, 600);
+            }
+            var orientation = (System.Drawing.Imaging.PropertyItem)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(System.Drawing.Imaging.PropertyItem));
+            (orientation.Id, orientation.Type, orientation.Len, orientation.Value) = (0x112, 3, 2, [6, 0]);
+            picture.SetPropertyItem(orientation);
+            picture.Save(photo, System.Drawing.Imaging.ImageFormat.Jpeg);
+        }
+        ui.Tap("设置", ControlType.RadioButton);
+        ui.Pick("主页图片来源", "自定义");
+        ui.Tap("选择图片", ControlType.Button);
+        ChooseFile(target, ui, photo);
+        Target.Wait("存下图片", () => (string?)ui.Saved("Banner", "BannerImagePath") == photo);
+        ui.Tap("主页", ControlType.RadioButton);
+        ui.Save("banner-photo");
+        var screen = Screen.Capture();
+        Check("竖拍的照片摆正了", screen[700, 170] is var left && left.B > left.R + 40 && screen[1200, 170] is var right && right.R > right.B + 40, $"{screen[700, 170]} {screen[1200, 170]}");
         QuitFromTray(target);
         var log = target.Log();
         Check("日志里没有错误", !log.Contains("| ERROR"), log);

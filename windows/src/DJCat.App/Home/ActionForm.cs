@@ -57,7 +57,7 @@ internal sealed partial class ActionForm : UserControl
             var row = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new() }, Children = { box } };
             foreach (var (name, pick) in buttons)
             {
-                var button = new Button { Content = name, VerticalAlignment = VerticalAlignment.Bottom };
+                var button = new Button { Content = CardFace.Labeled("FOLDER", name), VerticalAlignment = VerticalAlignment.Bottom };
                 AutomationProperties.SetName(button, name + header);
                 button.Click += async (_, _) =>
                 {

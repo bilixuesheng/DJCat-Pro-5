@@ -8,7 +8,8 @@ namespace DJCat.Platform;
 /// <summary>这个进程占的内存，单位 MB。工作集是任务管理器里看到的，专用内存是真正申请着的。</summary>
 public readonly record struct Memory(long WorkingSet, long Private)
 {
-    private static readonly List<WeakReference> Gone = [];
+    private static readonly List<(string Name, WeakReference Thing)> Gone = [];
+    private static readonly Dictionary<string, int> Counts = [];
 
     public static Memory Now
     {
@@ -22,7 +23,11 @@ public readonly record struct Memory(long WorkingSet, long Private)
     /// <summary>这扇窗口或这一页用完了。下次 <see cref="Trim"/> 以后它要是还在，就是有谁忘了放手，日志里会点名。</summary>
     public static void LetGo(object done)
     {
-        lock (Gone) Gone.Add(new(done));
+        lock (Gone)
+        {
+            var type = done.GetType().Name;
+            Gone.Add(($"第 {Counts[type] = Counts.GetValueOrDefault(type) + 1} 个 {type}", new(done)));
+        }
     }
 
     /// <summary>
@@ -43,10 +48,12 @@ public readonly record struct Memory(long WorkingSet, long Private)
     /// <param name="before">开始释放之前的占用。</param>
     public static unsafe void Trim(Memory before)
     {
-        for (var i = 0; i < 3; i++)
+        // WinUI 收到终结器的放手以后，要等界面线程有空才真放，之后它拿着的才能再收，所以隔一会儿再来一遍。
+        for (var i = 0; i < 2 || i < 8 && Left().Length > 0; i++)
         {
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
             GC.WaitForPendingFinalizers();
+            Thread.Sleep(100);
         }
         // WinUI 释放的小块内存留在各个堆的缓存里，让 Windows 收回去。
         var version = (Version: 1u, Flags: 0u); // HEAP_OPTIMIZE_RESOURCES_INFORMATION
@@ -62,9 +69,8 @@ public readonly record struct Memory(long WorkingSet, long Private)
     {
         lock (Gone)
         {
-            Gone.RemoveAll(gone => !gone.IsAlive);
-            var left = Gone.Select(gone => gone.Target?.GetType().Name).OfType<string>().CountBy(name => name).Select(one => $"{one.Key} × {one.Value}").ToList();
-            return left.Count > 0 ? "，没放掉：" + string.Join("、", left) : "";
+            Gone.RemoveAll(gone => !gone.Thing.IsAlive);
+            return Gone.Count > 0 ? "，没放掉：" + string.Join("、", Gone.Select(gone => gone.Name)) : "";
         }
     }
 }

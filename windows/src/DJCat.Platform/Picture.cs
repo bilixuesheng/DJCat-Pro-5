@@ -1,4 +1,5 @@
 using DJCat.Core.Markdown;
+using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
@@ -49,13 +50,17 @@ public static class Picture
     /// <exception cref="PictureException">不是图片。</exception>
     public static Task<SoftwareBitmap> DecodeToCover(byte[] data, int width, int height) => Decode(data, uint.MaxValue, long.MaxValue, (w, h) => Math.Max(width / w, height / h));
 
-    /// <summary>同上，只算长边要解码到多少像素；给不经 <see cref="SoftwareBitmap"/> 解码的地方用。</summary>
-    public static async Task<double> LongestToCover(byte[] data, int width, int height)
+    /// <summary>同上，摆正、缩好以后仍是一个图片文件（不压缩的 TIFF），给只收文件的合成器。</summary>
+    /// <exception cref="PictureException">不是图片。</exception>
+    public static async Task<IRandomAccessStream> Unpack(byte[] data, int width, int height)
     {
-        using var stream = new MemoryStream(data, writable: false).AsRandomAccessStream();
-        var decoder = await BitmapDecoder.CreateAsync(stream);
-        double w = decoder.OrientedPixelWidth, h = decoder.OrientedPixelHeight;
-        return Math.Ceiling(Math.Max(w, h) * Math.Min(1, Math.Max(width / w, height / h)));
+        using var bitmap = await DecodeToCover(data, width, height);
+        var file = new InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.TiffEncoderId, file, [new("TiffCompressionMethod", new((byte)1, PropertyType.UInt8))]);
+        encoder.SetSoftwareBitmap(bitmap);
+        await encoder.FlushAsync();
+        file.Seek(0);
+        return file;
     }
 
     /// <param name="scaleFor">摆正以后的宽和高要缩到几倍；大于 1 的不放大。</param>

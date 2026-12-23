@@ -86,7 +86,7 @@ public sealed partial class HomePage : Page, IReleasable
             item.Click += (_, _) => _board.Restore(card.Key);
             defaults.Items.Add(item);
         }
-        if (defaults.Items.Count == 0) defaults.Items.Add(new MenuFlyoutItem { Text = "已全部添加", IsEnabled = false });
+        if (defaults.Items.Count == 0) defaults.Items.Add(new MenuFlyoutItem { Text = "已全部添加", Icon = CardFace.Glyph("INFO", 16), IsEnabled = false });
         var create = new MenuFlyoutItem { Text = "自定义", Icon = CardFace.Glyph("EDIT", 16) };
         create.Click += (_, _) => Edit(null);
         new MenuFlyout { Items = { defaults, create } }.ShowAt(AddButton);

@@ -1,3 +1,4 @@
+using DJCat.App.Home;
 using DJCat.App.Shell;
 using DJCat.Core.Home;
 using Microsoft.UI.Xaml;
@@ -82,11 +83,7 @@ public sealed partial class CreditsPage : Page, IReleasable
             links.Children.Add(new HyperlinkButton
             {
                 NavigateUri = new(link.Url),
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { new FontIcon { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph(link.Icon), FontSize = 16 }, new TextBlock { Text = link.Text } },
-                },
+                Content = CardFace.Labeled(link.Icon, link.Text),
             });
         Grid.SetColumn(text, 1);
         Grid.SetColumn(links, 2);

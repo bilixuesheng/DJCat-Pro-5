@@ -66,12 +66,16 @@ internal sealed class Ui(Target target, string shots, string prefix)
         }
     }
 
-    /// <summary>点一下标题栏，让它回到最前面。</summary>
+    /// <summary>点一下标题栏，让它回到最前面。刚打开的程序会再抢一次，抢走了就再点。</summary>
     public void Bring()
     {
         var at = target.Windows().First(w => w.Handle == Window).Rect;
-        Touch.Tap(at.left + 60, at.top + 20);
-        Target.Wait("主窗口回到前面", () => Desk.Foreground() == Window);
+        Target.Wait("主窗口回到前面", () =>
+        {
+            Touch.Tap(at.left + 60, at.top + 20);
+            Thread.Sleep(1000); // 隔得太近算双击，会最大化
+            return Desk.Foreground() == Window;
+        });
         Thread.Sleep(300);
     }
 

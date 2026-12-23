@@ -42,6 +42,7 @@ DefSubclassProc
 SetWindowLongPtr
 GetWindowLongPtr
 SetWindowPos
+IsIconic
 ShowWindow
 SetWindowRgn
 CreateRectRgn

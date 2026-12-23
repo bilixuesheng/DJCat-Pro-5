@@ -40,6 +40,7 @@ public sealed partial class IconPicker : UserControl
     internal IconPicker(string current, Action<IconChoice> picked)
     {
         InitializeComponent();
+        BrowseButton.Content = CardFace.Labeled("FOLDER", "选择文件");
         _chosen = _library.First(c => c.Name == current);
         SourceBox.SelectedIndex = 0;
         Page = new("选择图标", this, "选择", () =>

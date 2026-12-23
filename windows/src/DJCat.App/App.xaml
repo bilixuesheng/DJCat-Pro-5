@@ -90,13 +90,13 @@
                                         <VisualState x:Name="PointerOver">
                                             <VisualState.Setters>
                                                 <Setter Target="RootGrid.Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
-                                                <Setter Target="RootGrid.BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                                                <Setter Target="Ring.Opacity" Value="1" />
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="Pressed">
                                             <VisualState.Setters>
                                                 <Setter Target="RootGrid.Background" Value="{ThemeResource ControlFillColorTertiaryBrush}" />
-                                                <Setter Target="RootGrid.BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                                                <Setter Target="Ring.Opacity" Value="1" />
                                                 <Setter Target="Face.Opacity" Value="0.7" />
                                             </VisualState.Setters>
                                         </VisualState>
@@ -104,6 +104,8 @@
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
                                 <ContentPresenter x:Name="Face" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" />
+                                <!-- 比平时的边粗一圈，盖在上面，内容不会跟着挪。 -->
+                                <Border x:Name="Ring" Margin="-1" CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0" />
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>

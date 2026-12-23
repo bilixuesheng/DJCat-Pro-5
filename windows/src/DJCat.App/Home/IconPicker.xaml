@@ -21,7 +21,7 @@
                 <x:String>ICO / EXE / DLL</x:String>
             </ComboBox>
             <TextBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索图标名称" TextChanged="OnSearch" />
-            <Button x:Name="BrowseButton" Grid.Column="1" Content="选择文件" Click="OnBrowse" />
+            <Button x:Name="BrowseButton" Grid.Column="1" AutomationProperties.Name="选择文件" Click="OnBrowse" />
         </Grid>
         <Border Grid.Row="1" Style="{StaticResource CardPlateStyle}" Padding="16,12">
             <Grid ColumnSpacing="16">

@@ -20,7 +20,7 @@
                         <TextBlock Text="卡片图标" />
                         <TextBlock Text="选择一个容易识别的图标" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <Button Grid.Column="2" Content="选择图标" VerticalAlignment="Center" Click="OnPickIcon" />
+                    <Button x:Name="IconButton" Grid.Column="2" AutomationProperties.Name="选择图标" VerticalAlignment="Center" Click="OnPickIcon" />
                 </Grid>
             </Border>
             <TextBlock Text="动作列表" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />

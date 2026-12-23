@@ -43,13 +43,14 @@ public static class ProgressDialog
             }
             return HRESULT.S_OK;
         };
-        fixed (char* titleText = title, headingText = heading, text = look().Text)
+        fixed (char* titleText = title, headingText = heading, text = look().Text, cancelText = "取消") // 自带的「取消」跟着 Windows 的语言，会是英文
         {
+            var button = new TASKDIALOG_BUTTON { nButtonID = (int)MESSAGEBOX_RESULT.IDCANCEL, pszButtonText = cancelText };
             var config = new TASKDIALOGCONFIG
             {
                 cbSize = (uint)Marshal.SizeOf<TASKDIALOGCONFIG>(),
                 dwFlags = TASKDIALOG_FLAGS.TDF_SHOW_PROGRESS_BAR | TASKDIALOG_FLAGS.TDF_CALLBACK_TIMER | TASKDIALOG_FLAGS.TDF_CAN_BE_MINIMIZED,
-                dwCommonButtons = TASKDIALOG_COMMON_BUTTON_FLAGS.TDCBF_CANCEL_BUTTON,
+                cButtons = 1, pButtons = &button,
                 pszWindowTitle = titleText, pszMainInstruction = headingText, pszContent = text,
                 pfCallback = callback,
             };
