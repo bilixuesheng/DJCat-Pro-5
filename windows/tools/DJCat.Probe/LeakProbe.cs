@@ -10,12 +10,12 @@ internal static class LeakProbe
 {
     public static void Run(Target target, string shots)
     {
-        Environment.SetEnvironmentVariable("DJCAT_RELEASE_SECONDS", "1");
-        Try("什么都不做", "");
-        Try("开着时收过垃圾", "gc");
-        Try("开着时收过垃圾，关之前拆干净", "gc strip");
-        Try("小窗口", "mini");
-        Try("小窗口，开着时收过垃圾", "mini gc");
+        Environment.SetEnvironmentVariable("DJCAT_RELEASE_SECONDS", "3");
+        Try("现在的做法", "");
+        Try("现在的做法，去过设置、鸣谢和倒计时", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button), ("特别鸣谢", ControlType.RadioButton), ("主页", ControlType.RadioButton), ("考试倒计时", ControlType.Button));
+        Try("现在的做法，开过对话框", "", ("设置", ControlType.RadioButton), ("应用", ControlType.Button), ("清除缓存", ControlType.Button), ("取消", ControlType.Button));
+        Try("关之前不拆", "nostrip", ("设置", ControlType.RadioButton), ("应用", ControlType.Button));
+        Try("不先收一遍", "nogc", ("设置", ControlType.RadioButton), ("应用", ControlType.Button));
 
         void Try(string what, string variant, params (string Name, ControlType Type)[] visits)
         {

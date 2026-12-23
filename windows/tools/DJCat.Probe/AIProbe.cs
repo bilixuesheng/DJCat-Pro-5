@@ -1,11 +1,8 @@
 using System.IO;
-using System.Net;
 using System.Text.Json.Nodes;
 using System.Windows.Automation;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 using static DJCat.Probe.ShellProbe;
 
 namespace DJCat.Probe;
@@ -139,25 +136,28 @@ internal static class AIProbe
     }
 
     /// <summary>只会这一套：正文写着“出错”就说点数用完，别的一段一段慢慢吐出同一个结果。</summary>
-    private sealed class Server : IDisposable
+    internal sealed class Server : IDisposable
     {
-        public const string Address = "http://127.0.0.1:8444";
+        public const string Address = "https://localhost:8444";
         private readonly WebApplication _app;
 
         public List<JsonObject> Asked { get; } = [];
 
         public Server()
         {
-            var builder = WebApplication.CreateSlimBuilder();
-            builder.Logging.ClearProviders();
-            builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 8444));
-            _app = builder.Build();
-            _app.MapPost("/ai/markdown/register", () => Json("""{"machine_code": "DJ-123456"}"""));
-            _app.MapGet("/ai/markdown/quota", () => Json("""{"machine_code": "DJ-123456", "remaining": 12, "limit": 15, "cost": 1, "peak_enabled": true}"""));
-            _app.MapPost("/ai/markdown", async context =>
+            _app = LocalServer.Build(8444);
+            Answer(_app, Asked);
+            _app.StartAsync().Wait();
+        }
+
+        public static void Answer(WebApplication app, List<JsonObject> asked)
+        {
+            app.MapPost("/ai/markdown/register", () => Json("""{"machine_code": "DJ-123456"}"""));
+            app.MapGet("/ai/markdown/quota", () => Json("""{"machine_code": "DJ-123456", "remaining": 12, "limit": 15, "cost": 1, "peak_enabled": true}"""));
+            app.MapPost("/ai/markdown", async context =>
             {
                 var body = (await JsonNode.ParseAsync(context.Request.Body))!.AsObject();
-                Asked.Add(body);
+                asked.Add(body);
                 var fails = (string?)body["content"] == "出错";
                 context.Response.Headers["X-RateLimit-Remaining"] = fails ? "0" : "11";
                 context.Response.Headers["X-RateLimit-Cost"] = "1";
@@ -182,7 +182,6 @@ internal static class AIProbe
                     await context.Response.Body.FlushAsync(context.RequestAborted);
                 }
             });
-            _app.StartAsync().Wait();
         }
 
         private static IResult Json(string text) => Results.Text(text, "application/json");

@@ -21,11 +21,11 @@ public readonly record struct Memory(long WorkingSet, long Private)
     }
 
     /// <summary>这扇窗口或这一页用完了。下次 <see cref="Trim"/> 以后它要是还在，就是有谁忘了放手，日志里会点名。</summary>
-    public static void LetGo(object done, string? what = null)
+    public static void LetGo(object done)
     {
         lock (Gone)
         {
-            var type = what ?? done.GetType().Name;
+            var type = done.GetType().Name;
             Gone.Add(($"第 {Counts[type] = Counts.GetValueOrDefault(type) + 1} 个 {type}", new(done)));
         }
     }

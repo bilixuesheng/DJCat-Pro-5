@@ -100,6 +100,14 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(300);
     }
 
+    public bool CanScroll => Scroller() is not null;
+
+    /// <summary>不在窗口里就滚到底。</summary>
+    public void Reveal(string name)
+    {
+        if (Center(Find(name, ControlType.Button)).Y > target.Windows().First(w => w.Handle == Window).Rect.bottom - 40) Scroll(100);
+    }
+
     public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;
 
     public void Scroll(double percent)

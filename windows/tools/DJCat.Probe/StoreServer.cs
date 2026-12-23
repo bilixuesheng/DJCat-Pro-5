@@ -1,23 +1,19 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
-using System.Net;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 
 namespace DJCat.Probe;
 
 /// <summary>
-/// 本机上的假应用市场：HTTPS，目录、图片和安装包都是现做的，安装包故意给得很慢。证书当场生成，装进这台 CI 机器的信任列表。
+/// 本机上的假应用市场：目录、图片和安装包都是现做的，安装包故意给得很慢。
 /// </summary>
 internal sealed class StoreServer : IDisposable
 {
@@ -36,12 +32,9 @@ internal sealed class StoreServer : IDisposable
         for (var id = 1; id <= 9; id++) _apps.Add(App(id));
 
         byte[] ad = Picture(1600, 400, Colors.SeaGreen, Colors.SteelBlue), board = Picture(128, 128, Colors.Orange, Colors.Crimson), ruler = Icon(Picture(64, 64, Colors.MediumPurple, Colors.Gold));
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.Logging.ClearProviders();
-        var certificate = Certificate();
-        builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 8443, l => l.UseHttps(certificate)));
-        _app = builder.Build();
-        _app.Run(async context =>
+        _app = LocalServer.Build(8443);
+        AIProbe.Server.Answer(_app, []);
+        _app.MapFallback(async context =>
         {
             var path = context.Request.Path.Value!;
             var result = path switch
@@ -148,21 +141,6 @@ internal sealed class StoreServer : IDisposable
         writer.Write(22);
         writer.Write(png);
         return file.ToArray();
-    }
-
-    private static X509Certificate2 Certificate()
-    {
-        using var key = RSA.Create(2048);
-        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var names = new SubjectAlternativeNameBuilder();
-        names.AddDnsName("localhost");
-        request.CertificateExtensions.Add(names.Build());
-        using var made = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        using var trusted = new X509Store(StoreName.Root, StoreLocation.LocalMachine); // 当前用户的列表会弹框问
-        trusted.Open(OpenFlags.ReadWrite);
-        trusted.Add(X509CertificateLoader.LoadCertificate(made.Export(X509ContentType.Cert)));
-        // 临时密钥 Windows 的 TLS 用不了，绕一圈 PFX。
-        return X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx), null);
     }
 
     public void Dispose() => _app.DisposeAsync().AsTask().Wait();

@@ -100,6 +100,7 @@ public sealed class StoreSessionTests : IDisposable, IMessages
     [Fact]
     public async Task DownloadingInstallsAndTheButtonFollows()
     {
+        SynchronizationContext.SetSynchronizationContext(new OneAtATime());
         List<AppWork> works = [];
         List<int> unpacked = [];
         await _session.Load();

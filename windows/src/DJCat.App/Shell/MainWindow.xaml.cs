@@ -292,17 +292,6 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
         AppWindow.Show();
         Activate();
-        var leak = Environment.GetEnvironmentVariable("DJCAT_LEAK") ?? "";
-        if (leak.Contains("mini")) Mini.OpenAll();
-        if (leak.Contains("gc")) Later.Do(TimeSpan.FromMilliseconds(800), () => Task.Run(() =>
-        {
-            for (var i = 0; i < 2; i++)
-            {
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true);
-                GC.WaitForPendingFinalizers();
-            }
-            DJCat.Core.Diagnostics.Log.Info("开着时收过一次垃圾");
-        }));
         AppWindow.MoveInZOrderAtTop();
         NotifyShown();
     }
@@ -323,8 +312,8 @@ public sealed partial class MainWindow : Window
         }
         PageHost.Content = null;
         SystemBackdrop = null;
-        var leak = Environment.GetEnvironmentVariable("DJCAT_LEAK") ?? "";
-        if (leak.Contains("strip"))
+        // 拆空了再关：窗口对象有时要晚一轮才放掉，页面和图片不用陪着它。
+        if (Environment.GetEnvironmentVariable("DJCAT_LEAK") != "nostrip")
         {
             SetTitleBar(null);
             Content = null;
@@ -332,7 +321,6 @@ public sealed partial class MainWindow : Window
             _page = null;
         }
         Close();
-        if (leak.Contains("mini")) Mini.CloseAll();
         Memory.LetGo(this);
     }
 }
