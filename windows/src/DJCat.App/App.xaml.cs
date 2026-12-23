@@ -3,6 +3,7 @@ using DJCat.App.Projection;
 using DJCat.App.Shell;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
+using DJCat.Core.Projection;
 using DJCat.Core.Settings;
 using DJCat.Core.Storage;
 using DJCat.Platform;
@@ -83,7 +84,9 @@ public partial class App : Application
         _instance.WhenOpenedAgain(() => _queue.TryEnqueue(ShowMainWindow));
 
         _started = true;
-        if (!_silent) ShowMainWindow();
+        // 上次投送着就断电或被关掉了：设了要恢复就接着投，主窗口先不出来。
+        if (new ProjectionRecord(Settings.Projection).Unfinished() is { } unfinished) Project(unfinished);
+        else if (!_silent) ShowMainWindow();
     }
 
     private static string Name(string custom) => custom.Trim() is { Length: > 0 } name ? name : Program.Name;
@@ -98,16 +101,23 @@ public partial class App : Application
         _window.Open();
     }
 
-    private void Project(string title, string content)
+    private void Project(ProjectionSnapshot snapshot)
     {
         if (_projection is not null) return;
-        Settings.Projection.Title.Value = title;
-        _projection = new ProjectionWindow(title, content, Settings, _theme);
+        var record = new ProjectionRecord(Settings.Projection);
+        record.Begin(snapshot);
+        _projection = new ProjectionWindow(snapshot, Settings, _theme, _folder.Root);
         _projection.Closed += (_, _) => _projection = null;
-        _projection.EditRequested += ShowMainWindow;
+        _projection.EditRequested += () =>
+        {
+            record.End();
+            ShowMainWindow();
+            _window!.Edit(snapshot);
+        };
         _projection.Dismissed += () =>
         {
-            _window?.ClearContent();
+            record.End();
+            _window?.LeaveEditor();
             if (Settings.Projection.ShowMainWindowAfterClose.Value) ShowMainWindow();
         };
         _projection.Start();

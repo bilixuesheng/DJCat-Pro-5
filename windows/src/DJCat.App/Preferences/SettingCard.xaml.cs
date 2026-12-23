@@ -34,8 +34,8 @@ public sealed partial class SettingCard : UserControl
     {
         var card = new SettingCard(item.Icon, item.Title, item.Description, item.Control(bindings));
         if (item.Details is null) return card;
+        card.Margin = new(-16, 0, 0, 0); // 展开卡片的表头自带 16 的左边距，抵掉才和别的卡片对齐
         var expander = new Expander { Header = card, Content = item.Details(bindings), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        expander.Resources["ExpanderHeaderPadding"] = new Thickness(0); // 卡片自己有留白，图标才和别的卡片对齐
         AutomationProperties.SetName(expander, item.Title);
         return expander;
     }

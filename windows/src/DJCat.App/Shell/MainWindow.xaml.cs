@@ -2,6 +2,7 @@ using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
 using DJCat.Core.Home;
+using DJCat.Core.Projection;
 using DJCat.Core.Settings;
 using DJCat.Platform;
 using Microsoft.UI;
@@ -93,10 +94,23 @@ public sealed partial class MainWindow : Window
         _geometry.Value = $"{Logical(AppWindow.Position.X)},{Logical(AppWindow.Position.Y)},{Logical(AppWindow.Size.Width)},{Logical(AppWindow.Size.Height)}";
     }
 
-    /// <summary>要投送的标题和正文。</summary>
-    internal event Action<string, string>? ProjectionRequested;
+    /// <summary>编辑器里点了「投送」。</summary>
+    internal event Action<ProjectionSnapshot>? ProjectionRequested;
 
-    internal void ClearContent() => (_pages.GetValueOrDefault(ProjectionPage) as ProjectionEditor)?.ClearContent();
+    /// <summary>回到编辑器接着改正在投送的内容。</summary>
+    internal void Edit(ProjectionSnapshot snapshot)
+    {
+        OpenCard(ProjectionPage);
+        ((ProjectionEditor)_pages[ProjectionPage]).Fill(snapshot);
+    }
+
+    /// <summary>投送关掉了：编辑器清空，回主页。</summary>
+    internal void LeaveEditor()
+    {
+        if (_pages.GetValueOrDefault(ProjectionPage) is not ProjectionEditor editor) return;
+        editor.ClearContent();
+        if (_page == editor) HomeItem.IsChecked = true;
+    }
 
     private const string HomePageName = "主页", SettingsPageName = "设置", ProjectionPage = "全屏投送";
 
@@ -128,8 +142,8 @@ public sealed partial class MainWindow : Window
             case SettingsPageName:
                 return new SettingsPage(SettingTree.Build(_settings));
             case ProjectionPage:
-                var editor = new ProjectionEditor(_settings.Projection.Title.Value);
-                editor.Submitted += (title, content) => ProjectionRequested?.Invoke(title, content);
+                var editor = new ProjectionEditor(_settings.Projection);
+                editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
                 editor.Left += () => HomeItem.IsChecked = true;
                 return editor;
             default:

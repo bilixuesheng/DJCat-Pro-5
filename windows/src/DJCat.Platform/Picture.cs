@@ -1,0 +1,72 @@
+using DJCat.Core.Markdown;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
+
+namespace DJCat.Platform;
+
+/// <summary>读不出来的原因可以直接给人看。</summary>
+public sealed class PictureException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>正文里的一张图片：按地址找到、下载、解码，缩到显示用得上的大小。</summary>
+public static class Picture
+{
+    // 4K 全屏也够清楚；一篇最多 8 张，合计不过 128 MB。
+    private const int MaxWidth = 3840, MaxHeight = 4096, MaxPixels = 4_000_000;
+
+    private const long MaxFileBytes = 100 * 1024 * 1024;
+
+    /// <summary>取回图片文件的内容。</summary>
+    /// <exception cref="PictureException">找不到、下载失败或地址不支持。</exception>
+    public static async Task<byte[]> Read(ImageAddress address, CancellationToken cancel)
+    {
+        switch (address.Place)
+        {
+            case ImagePlace.Remote:
+                try { return await ImageDownload.Fetch(address.Value, cancel).ConfigureAwait(false); }
+                catch (Exception e) when (e is not OperationCanceledException || !cancel.IsCancellationRequested) { throw new PictureException("图片下载失败", e); }
+            case ImagePlace.Local:
+                await WaitWhileWritten(address.Value, cancel).ConfigureAwait(false);
+                try
+                {
+                    var file = new FileInfo(address.Value);
+                    if (!file.Exists) throw new PictureException("找不到图片");
+                    if (file.Length > MaxFileBytes) throw new PictureException("无法读取图片");
+                    return await File.ReadAllBytesAsync(address.Value, cancel).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { throw new PictureException("无法读取图片", e); }
+            default:
+                throw new PictureException("不支持的图片地址");
+        }
+    }
+
+    /// <summary>解码成能直接显示的位图，动图取第一帧，照片按拍摄方向摆正。</summary>
+    /// <exception cref="PictureException">不是图片，或者大得离谱。</exception>
+    /// <param name="remote">网上来的图卡得更紧。</param>
+    public static async Task<SoftwareBitmap> Decode(byte[] data, bool remote)
+    {
+        var (longest, pixels) = remote ? (8192u, 20_000_000L) : (30_000u, 100_000_000L);
+        try
+        {
+            using var stream = new MemoryStream(data, writable: false).AsRandomAccessStream();
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            uint width = decoder.PixelWidth, height = decoder.PixelHeight;
+            if (width == 0 || height == 0 || width > longest || height > longest || (long)width * height > pixels) throw new PictureException("无法读取图片");
+            var turned = decoder.OrientedPixelWidth != width;
+            var scale = Math.Min(Math.Min(1, Math.Sqrt((double)MaxPixels / ((long)width * height))), turned
+                ? Math.Min((double)MaxWidth / height, (double)MaxHeight / width)
+                : Math.Min((double)MaxWidth / width, (double)MaxHeight / height));
+            var transform = new BitmapTransform { InterpolationMode = BitmapInterpolationMode.Fant, ScaledWidth = Scaled(width), ScaledHeight = Scaled(height) };
+            return await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb);
+
+            uint Scaled(uint length) => Math.Max(1, (uint)(length * scale));
+        }
+        catch (Exception e) when (e is not (PictureException or OutOfMemoryException)) { throw new PictureException("无法读取图片", e); } // WIC 按坏法不同抛各种异常
+    }
+
+    /// <summary>刚粘贴的图先写成同一文件夹里的 <c>.名字.tmp</c> 再改名；紧接着就投送时等它写完，不当成找不到。</summary>
+    private static async Task WaitWhileWritten(string path, CancellationToken cancel)
+    {
+        var writing = Path.Join(Path.GetDirectoryName(path), $".{Path.GetFileName(path)}.tmp");
+        for (var i = 0; i < 600 && !File.Exists(path) && File.Exists(writing); i++) await Task.Delay(50, cancel).ConfigureAwait(false);
+    }
+}

@@ -31,7 +31,8 @@ internal static class SettingTree
                 Items.Choice("LAYOUT", "操作按钮位置", "设置全屏投送下方操作按钮的放置位置", s.ActionButtonPosition, (ButtonCorner.Left, "左下角"), (ButtonCorner.Right, "右下角")))
             .Heading("关闭行为").Cards(
                 Items.Toggle("HOME", "关闭后显示主页面", "关闭全屏投送后显示软件主页面", s.ShowMainWindowAfterClose),
-                Items.Toggle("QUESTION", "退出前询问", "关闭全屏投送前询问是否退出", s.ConfirmBeforeClose));
+                Items.Toggle("QUESTION", "退出前询问", "关闭全屏投送前询问是否退出", s.ConfirmBeforeClose),
+                Items.Toggle("HISTORY", "启动时恢复上次投送", "程序退出时投送未关闭，下次启动时自动恢复标题、内容和模式", s.RestoreAtStartup));
     }
 
     /// <summary>展示窗口的背景：类型在前，只有用得上的几项跟在后面。</summary>

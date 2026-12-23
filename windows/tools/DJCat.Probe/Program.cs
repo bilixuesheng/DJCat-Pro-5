@@ -1,7 +1,7 @@
 using System.IO;
 using DJCat.Probe;
 
-// 用法：DJCat.Probe <shell|settings|home|display> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var (what, exe, shots) = (args[0], args[1], args[2]);
@@ -30,6 +30,10 @@ try
         case "display":
             Screen.TryResize(1920, 1080);
             DisplayProbe.Run(target, shots);
+            break;
+        case "projection":
+            Screen.TryResize(1920, 1080);
+            ProjectionProbe.Run(target, shots);
             break;
         default: throw new ProbeFailed($"不认识的探测：{what}");
     }

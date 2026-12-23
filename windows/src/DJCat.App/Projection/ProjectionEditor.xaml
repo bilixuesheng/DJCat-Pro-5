@@ -3,18 +3,43 @@
     x:Class="DJCat.App.Projection.ProjectionEditor"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Padding="24" RowSpacing="12">
+    <Grid Padding="30" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Button x:Name="BackButton" Width="40" Height="36" Padding="0" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" Click="OnBack">
-            <FontIcon x:Name="BackIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
-        </Button>
-        <TextBox x:Name="TitleInput" Grid.Row="1" PlaceholderText="标题" />
-        <TextBox x:Name="ContentInput" Grid.Row="2" PlaceholderText="正文" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" />
-        <Button x:Name="ProjectButton" Grid.Row="3" Content="投送" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="OnProject" />
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="BackButton" Width="40" Height="36" Padding="0" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" Click="OnBack">
+                <FontIcon x:Name="BackIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+            </Button>
+            <TextBlock Grid.Column="1" Text="全屏投送编辑器" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+            <CheckBox x:Name="MarkdownBox" Grid.Column="2" Content="使用 Markdown 语法" />
+        </Grid>
+        <TextBox x:Name="TitleInput" Grid.Row="1" PlaceholderText="在此输入大标题" FontSize="26" LostFocus="OnTitleLeft" />
+        <TextBox x:Name="ContentInput" Grid.Row="2" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="正文" />
+        <Grid Grid.Row="3">
+            <Button x:Name="ImportButton">
+                <Button.Flyout>
+                    <MenuFlyout x:Name="ImportMenu" Placement="Top" Opening="OnImportOpening" />
+                </Button.Flyout>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon x:Name="ImportIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                    <TextBlock Text="导入" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="ProjectButton" Style="{StaticResource AccentButtonStyle}" MinWidth="200" HorizontalAlignment="Right" AutomationProperties.Name="投送" Click="OnProject">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon x:Name="ProjectIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                    <TextBlock Text="投送" />
+                </StackPanel>
+            </Button>
+        </Grid>
     </Grid>
 </UserControl>

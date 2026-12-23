@@ -11,9 +11,7 @@
         <!-- 字号照 Pro 5 的 48 和 26 磅，换算成逻辑像素。 -->
         <TextBlock x:Name="TitleText" FontSize="64" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
         <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollMode="Disabled">
-            <Grid x:Name="Touchable" Background="Transparent" Padding="4">
-                <TextBlock x:Name="ContentText" FontSize="34.67" LineHeight="44" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" />
-            </Grid>
+            <Grid x:Name="Touchable" Background="Transparent" Padding="4" />
         </ScrollViewer>
     </Grid>
 </UserControl>
