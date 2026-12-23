@@ -20,6 +20,27 @@ internal static class Motion
         element.StartAnimation(Fade(compositor, entering, ease, time));
     });
 
+    /// <summary>同级之间换一页：<paramref name="side"/> 为 1 时新的从右边来，-1 时从左边来。</summary>
+    /// <param name="gone">旧的看不见了；途中又换回来就不会来。</param>
+    public static void Aside(UIElement from, UIElement to, int side, Action? gone = null) => Swap(from, to, (compositor, element, entering) =>
+    {
+        var travel = side * Math.Clamp(to.ActualSize.X / 8, 48, 120);
+        var ease = EaseOut(compositor);
+        element.StartAnimation(Vector(compositor, "Translation", entering ? new(travel, 0, 0) : default, entering ? default : new(-travel, 0, 0), ease, s_aside));
+        element.StartAnimation(Fade(compositor, entering, ease, s_aside));
+    }, gone);
+
+    /// <summary>已经摆到新位置的一块，从 <paramref name="distance"/> 之外的老位置滑过来，和 <see cref="Aside"/> 同步。</summary>
+    public static void Glide(UIElement element, float distance)
+    {
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
+        element.StartAnimation(Vector(compositor, "Translation", new(0, distance, 0), default, EaseOut(compositor), s_aside));
+    }
+
+    private static readonly TimeSpan s_aside = TimeSpan.FromMilliseconds(180);
+
+    private static CompositionEasingFunction EaseOut(Compositor compositor) => compositor.CreateCubicBezierEasingFunction(new(0.215f, 0.61f), new(0.355f, 1));
+
     /// <summary>换一页：新的一页由小放大，曲线照 WinUI 的 DrillIn。</summary>
     public static void Drill(UIElement from, UIElement to) => Swap(from, to, (compositor, element, entering) =>
     {
@@ -29,7 +50,7 @@ internal static class Motion
         element.StartAnimation(Fade(compositor, entering, compositor.CreateCubicBezierEasingFunction(new(0.17f, 0.17f), new(0, 1)), TimeSpan.FromMilliseconds(entering ? 333 : 100)));
     });
 
-    private static void Swap(UIElement from, UIElement to, Action<Compositor, UIElement, bool> animate)
+    private static void Swap(UIElement from, UIElement to, Action<Compositor, UIElement, bool> animate, Action? gone = null)
     {
         if (from == to) return;
         to.Visibility = Visibility.Visible;
@@ -40,7 +61,12 @@ internal static class Motion
         var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
         animate(compositor, from, false);
         animate(compositor, to, true);
-        batch.Completed += (_, _) => { if (!from.IsHitTestVisible) from.Visibility = Visibility.Collapsed; };
+        batch.Completed += (_, _) =>
+        {
+            if (from.IsHitTestVisible) return;
+            from.Visibility = Visibility.Collapsed;
+            gone?.Invoke();
+        };
         batch.End();
     }
 

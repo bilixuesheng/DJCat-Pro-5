@@ -16,8 +16,10 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Image Source="ms-appx:///Assets/logo.ico" Width="18" Height="18" VerticalAlignment="Center" />
-            <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+            <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Left" VerticalAlignment="Center" />
         </Grid>
+        <!-- 盖在标题栏上，不在里面：标题栏整条都是拖动区，输入框那一块要另外让出来。 -->
+        <AutoSuggestBox x:Name="SearchBox" QueryIcon="Find" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" TextChanged="OnSearch" />
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="72" />
@@ -28,6 +30,12 @@
                     <StackPanel Spacing="4">
                         <FontIcon x:Name="HomeIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />
                         <TextBlock Text="主页" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="StoreItem" Style="{StaticResource RailItemStyle}" AutomationProperties.Name="应用下载" Checked="OnRailItem">
+                    <StackPanel Spacing="4">
+                        <FontIcon x:Name="StoreIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />
+                        <TextBlock Text="应用下载" HorizontalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
             </StackPanel>

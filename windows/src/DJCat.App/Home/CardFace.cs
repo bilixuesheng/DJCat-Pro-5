@@ -1,10 +1,10 @@
+using DJCat.App.Shell;
 using DJCat.Core.Home;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace DJCat.App.Home;
 
@@ -15,7 +15,7 @@ internal static class CardFace
     public static FrameworkElement Icon(CardIcon icon, string folder, double size)
     {
         FrameworkElement face = icon.PathIn(folder) is { } path && File.Exists(path)
-            ? new Image { Source = new BitmapImage(new Uri(path)) { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = (int)size }, Width = size, Height = size, Stretch = Stretch.Uniform }
+            ? new Image { Source = ImageFile.Load(path, size), Width = size, Height = size, Stretch = Stretch.Uniform }
             : Glyph(icon.Name, size);
         AutomationProperties.SetAccessibilityView(face, AccessibilityView.Raw);
         return face;

@@ -5,10 +5,10 @@ namespace DJCat.App.Shell;
 
 /// <summary>数据目录的杂事：清缓存、打开日志、换存储模式。</summary>
 /// <param name="quit">退出程序。</param>
-internal sealed class Housekeeping(DataFolder folder, Action quit)
+internal sealed class Housekeeping(DataFolder folder, AppCache cache, Action quit)
 {
     public DataFolder Folder => folder;
-    public AppCache Cache { get; } = new(folder);
+    public AppCache Cache => cache;
 
     public void OpenLogs()
     {

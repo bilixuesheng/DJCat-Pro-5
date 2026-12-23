@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Store.WorkButton"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid CornerRadius="{ThemeResource ControlCornerRadius}">
+        <Button x:Name="Face" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Grid>
+                <TextBlock x:Name="Label" />
+                <!-- 下载和安装时代替文字。 -->
+                <Grid x:Name="Progress" Visibility="Collapsed">
+                    <ProgressRing x:Name="Ring" Width="18" Height="18" MinWidth="16" MinHeight="16" IsActive="False" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Background="Transparent" />
+                    <Rectangle x:Name="StopSquare" Width="6" Height="6" RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                </Grid>
+            </Grid>
+        </Button>
+        <!-- 打开和卸载时。 -->
+        <ProgressBar x:Name="Line" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed" />
+    </Grid>
+</UserControl>

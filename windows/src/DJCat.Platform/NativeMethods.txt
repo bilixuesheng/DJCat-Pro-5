@@ -77,3 +77,20 @@ PlaySound
 
 // 机器标识
 UuidCreateSequential
+
+// 应用市场：找进程、关进程、叫出窗口
+EnumProcesses
+OpenProcess
+TerminateProcess
+WaitForSingleObject
+QueryFullProcessImageName
+CreateFile
+GetFinalPathNameByHandle
+EnumWindows
+IsWindowVisible
+GetWindow
+GetWindowTextLength
+GetWindowThreadProcessId
+BringWindowToTop
+WM_USER
+WIN32_ERROR

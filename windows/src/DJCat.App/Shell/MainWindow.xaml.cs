@@ -2,6 +2,7 @@ using DJCat.App.Credits;
 using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
+using DJCat.App.Store;
 using DJCat.App.Timers;
 using DJCat.Core.Home;
 using DJCat.Core.Projection;
@@ -10,6 +11,7 @@ using DJCat.Core.Time;
 using DJCat.Platform;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -35,11 +37,13 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         var pages = ElementCompositionPreview.GetElementVisual(PageHost);
         pages.Clip = pages.Compositor.CreateInsetClip(); // 推移的页面不画到侧边栏上
-        (HomeIcon.Glyph, CreditsIcon.Glyph, SettingsIcon.Glyph) = (IconLibrary.Glyph("HOME"), IconLibrary.Glyph("HEART"), IconLibrary.Glyph("SETTING"));
+        (HomeIcon.Glyph, StoreIcon.Glyph, CreditsIcon.Glyph, SettingsIcon.Glyph) = (IconLibrary.Glyph("HOME"), IconLibrary.Glyph("APPLICATION"), IconLibrary.Glyph("HEART"), IconLibrary.Glyph("SETTING"));
         HomeItem.IsChecked = true;
         Place();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
+        TitleArea.SizeChanged += (_, _) => PlaceSearchBox();
+        SearchBox.LayoutUpdated += (_, _) => LetSearchBoxThrough();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico"));
         services.Theme.Follow(Root);
         _bindings.Follow(settings.Personalization.WindowTitle, text => Title = TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Name);
@@ -128,9 +132,9 @@ public sealed partial class MainWindow : Window
 
     internal void GoHome() => HomeItem.IsChecked = true;
 
-    private const string HomePageName = "主页", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟";
+    private const string HomePageName = "主页", StorePageName = "应用下载", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟";
 
-    private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : ReferenceEquals(sender, CreditsItem) ? CreditsPageName : SettingsPageName);
+    private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : ReferenceEquals(sender, StoreItem) ? StorePageName : ReferenceEquals(sender, CreditsItem) ? CreditsPageName : SettingsPageName);
 
     /// <summary>从主页卡片进来的页面不属于侧边栏的哪一项，都不选；点「主页」就回去。</summary>
     private void OpenCard(string card)
@@ -140,7 +144,7 @@ public sealed partial class MainWindow : Window
             ClockRequested?.Invoke();
             return;
         }
-        HomeItem.IsChecked = CreditsItem.IsChecked = SettingsItem.IsChecked = false;
+        HomeItem.IsChecked = StoreItem.IsChecked = CreditsItem.IsChecked = SettingsItem.IsChecked = false;
         Show(card);
     }
 
@@ -150,17 +154,59 @@ public sealed partial class MainWindow : Window
         if (_page == page) return;
         if (_page is { } old) Motion.Drill(old, page);
         _page = page;
-        (page as SettingsPage)?.NotifyShown();
+        SearchBox.Text = "";
+        SearchBox.Visibility = page is StorePage ? Visibility.Visible : Visibility.Collapsed;
+        SearchBox.PlaceholderText = "搜索应用";
+        PlaceSearchBox();
+        NotifyShown();
     }
+
+    private void NotifyShown()
+    {
+        (_page as SettingsPage)?.NotifyShown();
+        (_page as StorePage)?.NotifyShown();
+    }
+
+    // ---- 标题栏里的搜索框 ----
+
+    private void PlaceSearchBox()
+    {
+        SearchBox.Width = Math.Clamp(TitleArea.ActualWidth - 300, 200, 360);
+        TitleText.MaxWidth = SearchBox.Visibility == Visibility.Visible ? Math.Max(0, (TitleArea.ActualWidth - SearchBox.Width) / 2 - 60) : double.PositiveInfinity;
+    }
+
+    private RectInt32 _hole;
+
+    /// <summary>标题栏里输入框那一块交还给输入框，不然点它是拖窗口。</summary>
+    private void LetSearchBoxThrough()
+    {
+        if (SearchBox.XamlRoot is not { } root) return;
+        var hole = default(RectInt32);
+        if (SearchBox.Visibility == Visibility.Visible)
+        {
+            var area = SearchBox.TransformToVisual(null).TransformBounds(new(0, 0, SearchBox.ActualWidth, SearchBox.ActualHeight));
+            var scale = root.RasterizationScale;
+            hole = new((int)(area.X * scale), (int)(area.Y * scale), (int)(area.Width * scale), (int)(area.Height * scale));
+        }
+        if (hole == _hole) return;
+        _hole = hole;
+        InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, hole.Width > 0 ? [hole] : []);
+    }
+
+    private void OnSearch(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e) => (_page as StorePage)?.Search(SearchBox.Text);
 
     private UIElement CreatePage(string name)
     {
         switch (name)
         {
             case HomePageName:
-                var home = new HomePage(_settings.Banner, _services.Board, _services.Runner, _services.Folder.HomeCardIcons);
+                var home = new HomePage(_settings.Banner, _services.Board, _services.Runner, _services.Store, _services.Folder.HomeCardIcons);
                 home.Opened += OpenCard;
                 return home;
+            case StorePageName:
+                var store = new StorePage(_services.Store);
+                store.SearchCleared += () => SearchBox.Text = "";
+                return store;
             case SettingsPageName:
                 return new SettingsPage(SettingTree.Build(_services, Notify));
             case CreditsPageName:
@@ -195,6 +241,10 @@ public sealed partial class MainWindow : Window
         timer.Start();
     }
 
+    /// <summary>问一句；已经有对话框开着时不问，当作没答应。</summary>
+    internal async Task<bool> Ask(string title, string text, string yes) =>
+        !VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(p => p.Child is ContentDialog) && await Dialogs.Ask(Root, title, text, yes);
+
     internal void HideToTray()
     {
         Remember();
@@ -208,7 +258,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Show();
         Activate();
         AppWindow.MoveInZOrderAtTop();
-        (_page as SettingsPage)?.NotifyShown();
+        NotifyShown();
     }
 
     /// <summary>藏着的时候可以整个关掉，下次打开再建：没有开着的对话框，页面也都说不会丢东西。</summary>

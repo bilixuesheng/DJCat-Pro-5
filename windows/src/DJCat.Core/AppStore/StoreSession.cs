@@ -42,6 +42,7 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
     /// <summary>上一次为什么没加载成；成功了是空的。</summary>
     public string Error { get; private set; } = "";
     public bool IsLocationAvailable { get; private set; } = true;
+    public string LocationFolder => location.Folder;
     /// <summary>有应用正在下载、安装、卸载或打开。</summary>
     public bool IsWorking => _jobs.Count > 0;
 

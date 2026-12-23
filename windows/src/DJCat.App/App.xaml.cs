@@ -1,11 +1,14 @@
+using System.Runtime.InteropServices;
 using DJCat.App.Home;
 using DJCat.App.Display;
 using DJCat.App.Projection;
 using DJCat.App.Shell;
 using DJCat.App.Timers;
 using DJCat.Core;
+using DJCat.Core.AppStore;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
+using DJCat.Core.Network;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
 using DJCat.Core.Storage;
@@ -18,7 +21,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, Housekeeping Keeper);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, Housekeeping Keeper);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
@@ -36,6 +39,7 @@ public partial class App : Application
     private MainWindow? _window;
     private readonly Dictionary<Type, DisplayWindow> _displays = []; // 开着的展示窗口，每种至多一扇
     private bool _started;
+    private Action? _missed; // 主窗口还没建时要说的一句话，建好了再说
 
     public App(DataFolder folder, SingleInstance instance, bool silent)
     {
@@ -72,8 +76,14 @@ public partial class App : Application
 
         var clock = new Clock(Settings.Time, TimeProvider.System);
         var board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送", "考试倒计时", "全屏时钟" }); // 做好一项加一项
-        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), new Housekeeping(_folder, Quit));
+        var (web, location) = (Web.Create(), new InstallLocation(Settings.AppStore, _folder.Programs));
+        var images = new ImageCache(_folder.AppStoreCache, web, StoreImage.Check);
+        var apps = new ApplicationStore(location, new AppHost(), RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x86_64");
+        var store = new StoreSession(apps, location, new StoreApi(web, ServerApi.Root), images, Settings.HomePage.PinnedApplicationCards, _folder.AppStoreDownloads, new Messages(this));
+        store.ImageReady += _ => board.Refresh();
+        _services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), Quit));
         _services.Sync.Start();
+        TidyStore(apps);
         _services.Runner.Failed += failures =>
         {
             ShowMainWindow();
@@ -102,6 +112,27 @@ public partial class App : Application
         else if (!_silent) ShowMainWindow();
         if (_silent) _memory.StartedSilently();
         if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
+    }
+
+    /// <summary>收拾上次没装完的应用，把主页卡片缺的图标补回来。</summary>
+    private async void TidyStore(ApplicationStore apps)
+    {
+        try { await Task.Run(apps.Recover); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("收拾没装完的应用失败", e); }
+        await _services.Store.RefillPins();
+    }
+
+    /// <summary>应用市场要说的话，显示在主窗口上。</summary>
+    private sealed class Messages(App app) : IMessages
+    {
+        public void Show(NoticeLevel level, string title, string text, int seconds)
+        {
+            void Notify() => app._window!.Notify(level switch { NoticeLevel.Success => InfoBarSeverity.Success, NoticeLevel.Warning => InfoBarSeverity.Warning, NoticeLevel.Error => InfoBarSeverity.Error, _ => InfoBarSeverity.Informational }, title, text, seconds);
+            if (app._window is null) app._missed = Notify;
+            else Notify();
+        }
+
+        public Task<bool> Ask(string title, string text, string yes) => app._window?.Ask(title, text, yes) ?? Task.FromResult(false);
     }
 
     private MemoryRelease Memory()
@@ -142,6 +173,8 @@ public partial class App : Application
             _window.AppWindow.Changed += (window, e) => { if (e.DidVisibilityChange && _window is not null) _memory.WindowChanged(window.IsVisible); };
         }
         _window.Open();
+        _missed?.Invoke();
+        _missed = null;
     }
 
     private void Project(ProjectionSnapshot snapshot)
@@ -193,6 +226,7 @@ public partial class App : Application
     {
         _tray.Dispose();
         _services.Sync.Stop();
+        _services.Store.Dispose();
         _services.Runner.Shutdown();
         foreach (var window in _displays.Values.ToList()) window.Close();
         CloseWindow();

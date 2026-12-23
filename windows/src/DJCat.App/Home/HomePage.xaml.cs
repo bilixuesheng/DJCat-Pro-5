@@ -1,4 +1,5 @@
 using DJCat.App.Shell;
+using DJCat.Core.AppStore;
 using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using Microsoft.UI.Xaml;
@@ -12,13 +13,14 @@ public sealed partial class HomePage : UserControl, IReleasable
 {
     private readonly HomeBoard _board;
     private readonly CardRunner _runner;
+    private readonly StoreSession _store;
     private readonly string _icons;
     private readonly Bindings _bindings = new();
     private bool _isEditing;
 
-    internal HomePage(BannerSettings banner, HomeBoard board, CardRunner runner, string icons)
+    internal HomePage(BannerSettings banner, HomeBoard board, CardRunner runner, StoreSession store, string icons)
     {
-        (_board, _runner, _icons) = (board, runner, icons);
+        (_board, _runner, _store, _icons) = (board, runner, store, icons);
         InitializeComponent();
         AddIcon.Glyph = IconLibrary.Glyph("ADD");
         EditIcon.Glyph = IconLibrary.Glyph("EDIT");
@@ -59,7 +61,8 @@ public sealed partial class HomePage : UserControl, IReleasable
 
     private async void Open(HomeCard card)
     {
-        if (_board.Custom(card.Key) is not { } custom) Opened?.Invoke(card.Key);
+        if (_board.Pinned(card.Key) is { } pinned) await _store.OpenPinned(pinned);
+        else if (_board.Custom(card.Key) is not { } custom) Opened?.Invoke(card.Key);
         else if (!_runner.IsRunning(custom.Id) || await Dialogs.Ask(this, "卡片正在运行", "是否再运行一遍该卡片的动作？", "运行")) _runner.Start(custom.Id);
     }
 
@@ -105,7 +108,7 @@ public sealed partial class HomePage : UserControl, IReleasable
             _runner.Cancel(_board.Custom(card.Key)?.Id ?? "");
         }
         _board.Remove(card.Key);
-        DeletePicture(card.Icon);
+        if (card.Source == HomeCardSource.Custom) DeletePicture(card.Icon); // 应用的图片在缓存里，应用市场还要用
     }
 
     private void DeletePicture(CardIcon icon)

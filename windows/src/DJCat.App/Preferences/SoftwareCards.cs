@@ -46,7 +46,7 @@ internal static class SoftwareCards
             if (problem is null)
             {
                 if (!await Dialogs.Ask(clear, "清除缓存", "将删除应用图片、临时安装包和运行日志，日志删除后无法找回。\n\n设置和已安装的应用不受影响。", "清除")) return;
-                problem = await Task.Run(cache.Clear);
+                problem = await cache.Clear();
                 Measure();
             }
             if (problem is null) notify(InfoBarSeverity.Success, "缓存已清理", "应用图片、临时安装包和日志已删除。", 3);
