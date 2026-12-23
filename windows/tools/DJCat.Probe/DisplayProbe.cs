@@ -45,7 +45,7 @@ internal static class DisplayProbe
         Check("全屏铺满工作区", full.Near(new((int)work.Left, (int)work.Top, (int)work.Right, (int)work.Bottom)), $"{full}，工作区 {work}");
 
         // 按下到变样的时间：手指和鼠标各量几次。
-        Latency("手指", Touch.Down, (x, y) => { Touch.Move(x, y - 200); Touch.Up(x, y - 200); });
+        Latency("手指", Touch.Down, (x, y) => { Touch.Move(x, y - 200); Touch.Up(); });
         Latency("鼠标", (x, y) => { Input.Move(x, y); Input.Nudge(); Thread.Sleep(300); Input.Down(); }, (x, y) => { Input.Move(x, y - 200); Input.Nudge(); Thread.Sleep(50); Input.Up(); });
 
         // 全屏时手指拖动滚动正文。
@@ -87,7 +87,7 @@ internal static class DisplayProbe
         var fullAgain = Transition("to-full", () => Click("全屏"), restored);
         Check("回到全屏", fullAgain.Near(full), $"{fullAgain}");
         var button2 = Transition("collapse-full", () => Click("最小化"), full);
-        Transition("restore-full", () => Touch.Drag(button2.Center.X, button2.Center.Y, button2.Center.X, button2.Center.Y, 60), button2);
+        Transition("restore-full", () => Touch.Tap(button2.Center.X, button2.Center.Y), button2);
 
         Click("关闭");
         Thread.Sleep(700);
