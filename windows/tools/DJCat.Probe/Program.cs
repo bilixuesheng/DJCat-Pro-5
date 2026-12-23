@@ -28,6 +28,7 @@ try
         "paste" => PasteProbe.Run,
         "timers" => TimersProbe.Run,
         "data" => DataProbe.Run,
+        "leak" => LeakProbe.Run,
         "store" => StoreProbe.Run,
         _ => throw new ProbeFailed($"不认识的探测：{what}"),
     };

@@ -302,6 +302,11 @@ public sealed partial class MainWindow : Window
         }
         PageHost.Content = null;
         SystemBackdrop = null;
+        if (Environment.GetEnvironmentVariable("DJCAT_LEAK") == "content")
+        {
+            SetTitleBar(null);
+            Content = null;
+        }
         Close();
         Memory.LetGo(this);
     }
