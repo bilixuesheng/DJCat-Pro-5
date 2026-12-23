@@ -26,7 +26,7 @@ internal sealed class Morph
     private readonly CompositionPropertySet _m;
     private readonly UIElement _mover;
     private readonly Visual _clipper;
-    private readonly RectangleClip _clip;
+    private readonly CompositionGeometricClip _clip;
     private readonly SpriteVisual _shadow;
     private readonly ExpressionAnimation _move;
     private readonly List<(UIElement Element, ExpressionAnimation Animation)> _faces = [];
@@ -43,11 +43,11 @@ internal sealed class Morph
         Insert(default, default); // 表达式用到的值要先在，否则一启动就报参数错误
         _move = Expression($"Vector3({X}, {Y}, 0)", "Translation");
 
-        _clip = _compositor.CreateRectangleClip();
-        _clip.StartAnimation("Right", Expression(W));
-        _clip.StartAnimation("Bottom", Expression(H));
-        foreach (var corner in (string[])["TopLeftRadius", "TopRightRadius", "BottomLeftRadius", "BottomRightRadius"])
-            _clip.StartAnimation(corner, Expression($"Vector2({Radius}, {Radius})"));
+        // RectangleClip 的圆角不接受动画，几何裁剪的可以。
+        var outline = _compositor.CreateRoundedRectangleGeometry();
+        outline.StartAnimation("Size", Expression($"Vector2({W}, {H})"));
+        outline.StartAnimation("CornerRadius", Expression($"Vector2({Radius}, {Radius})"));
+        _clip = _compositor.CreateGeometricClip(outline);
 
         var picture = _compositor.CreateSurfaceBrush(LoadedImageSurface.StartLoadFromUri(new Uri("ms-appx:///Assets/shadow.png")));
         picture.Stretch = CompositionStretch.Fill;
