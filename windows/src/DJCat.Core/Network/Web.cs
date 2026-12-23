@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json.Nodes;
 
 namespace DJCat.Core.Network;
 
@@ -28,25 +30,39 @@ public static class Web
     /// <summary>只等到回应的开头；内容用 <see cref="Read"/> 读。状态码由调用的人看，不合意就 <see cref="Refused"/>。</summary>
     public static async Task<HttpResponseMessage> Get(this HttpClient http, string address, RangeHeaderValue? range, CancellationToken cancel)
     {
-        if (Https(address) is null) throw NotSecure();
         using var request = new HttpRequestMessage(HttpMethod.Get, address) { Headers = { Range = range } };
-        var response = await Watch(c => http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, c), cancel).ConfigureAwait(false);
+        return await http.Send(request, Silence, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>送一份 JSON 过去，其余与 <see cref="Get"/> 相同。</summary>
+    /// <param name="silence">多久没有回应算断线。</param>
+    public static async Task<HttpResponseMessage> Post(this HttpClient http, string address, JsonNode body, TimeSpan silence, CancellationToken cancel)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
+        return await http.Send(request, silence, cancel).ConfigureAwait(false);
+    }
+
+    private static async Task<HttpResponseMessage> Send(this HttpClient http, HttpRequestMessage request, TimeSpan silence, CancellationToken cancel)
+    {
+        if (Https(request.RequestUri?.OriginalString) is null) throw NotSecure();
+        var response = await Watch(c => http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, c), silence, cancel).ConfigureAwait(false);
         // HttpClient 自己跟着跳转，只有从 HTTPS 跳去 HTTP 时停下，把那个 3xx 交回来。
         if ((int)response.StatusCode is not (>= 300 and < 400)) return response;
         response.Dispose();
         throw NotSecure();
     }
 
-    public static Task<int> Read(Stream body, Memory<byte> buffer, CancellationToken cancel) => Watch(c => body.ReadAsync(buffer, c).AsTask(), cancel);
+    public static Task<int> Read(Stream body, Memory<byte> buffer, CancellationToken cancel) => Watch(c => body.ReadAsync(buffer, c).AsTask(), Silence, cancel);
 
     public static HttpRequestException Refused(HttpStatusCode status) => new($"服务器返回 HTTP {(int)status}", null, status);
 
     private static IOException NotSecure() => new("链接必须保持 HTTPS");
 
-    private static async Task<T> Watch<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancel)
+    /// <summary>等一步联网的事做完；断线或 <paramref name="silence"/> 里没有动静都是 <see cref="HttpRequestException"/>。</summary>
+    public static async Task<T> Watch<T>(Func<CancellationToken, Task<T>> work, TimeSpan silence, CancellationToken cancel)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        limit.CancelAfter(Silence);
+        limit.CancelAfter(silence);
         try
         {
             return await work(limit.Token).ConfigureAwait(false);
