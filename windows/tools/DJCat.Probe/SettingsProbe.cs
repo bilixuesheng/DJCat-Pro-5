@@ -63,6 +63,7 @@ internal static class SettingsProbe
         Thread.Sleep(900);
         ui.Tap("设置", ControlType.RadioButton);
         ui.Find("显示任务栏");
+        Thread.Sleep(900); // 主页还在淡出时，先找到的是它的滚动条
         Check("切页再回来停在原处", Math.Abs(ui.Scrolled() - before) < 1, $"{before:F1}% → {ui.Scrolled():F1}%");
 
         ui.Tap("设置", ControlType.Button); // 面包屑里的那个；侧边栏的是 RadioButton

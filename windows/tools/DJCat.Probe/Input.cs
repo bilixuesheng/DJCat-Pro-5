@@ -15,7 +15,12 @@ internal static class Input
         Thread.Sleep(60);
     }
 
-    public static void Move(int x, int y) => PInvoke.SetCursorPos(x, y);
+    /// <summary>像真鼠标那样送移动，不用 SetCursorPos：那样按住时界面收不到移动。</summary>
+    public static void Move(int x, int y) => Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE | MOUSE_EVENT_FLAGS.MOUSEEVENTF_ABSOLUTE, Unit(x, Screen.Width), Unit(y, Screen.Height));
+
+    // 65536 份分满一屏，取像素正中，免得舍入到旁边那个。
+    private static int Unit(int at, int size) => (int)(((long)at * 65536 + 32768) / size);
+
     public static void Down() => Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN);
     public static void Up() => Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP);
 

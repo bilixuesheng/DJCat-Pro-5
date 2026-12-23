@@ -122,7 +122,7 @@ internal static class SettingTree
 
             RadioButton Row(ThemeColorPreset preset, string text, Border swatch, FrameworkElement? action = null)
             {
-                var radio = radios[preset] = new RadioButton { GroupName = "ThemeColor", Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new TextBlock { Text = text }, swatch } } };
+                var radio = radios[preset] = new RadioButton { GroupName = "ThemeColor", Padding = new(8, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }, swatch } } };
                 AutomationProperties.SetName(radio, text);
                 var row = new Grid { Children = { radio } };
                 if (action is not null) row.Children.Add(action);

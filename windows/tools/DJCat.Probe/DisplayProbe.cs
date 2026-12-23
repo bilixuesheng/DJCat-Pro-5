@@ -98,7 +98,7 @@ internal static class DisplayProbe
         var confirm = target.Windows().Select(w => AutomationElement.FromHandle(w.Handle).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "确认关闭？"))).FirstOrDefault(e => e is not null);
         Check("关闭前先问", confirm is not null);
         var yes = target.Windows().SelectMany(w => AutomationElement.FromHandle(w.Handle).FindAll(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, "关闭"), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))).Cast<AutomationElement>())
-            .Last(b => b.Current.BoundingRectangle.Bottom < full.Bottom - 100);
+            .MinBy(b => b.Current.BoundingRectangle.Bottom)!; // 确认框在角落按钮上面
         ((InvokePattern)yes.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         Target.Wait("投送关掉", () => target.Windows().All(w => w.Title != "投送"));
         Target.Wait("回到主窗口", target.MainWindow);

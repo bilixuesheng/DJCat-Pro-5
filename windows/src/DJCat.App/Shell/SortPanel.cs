@@ -93,8 +93,18 @@ public sealed partial class SortPanel : Panel
             _at = e.GetCurrentPoint(Frame).Position;
             Follow();
         };
-        handle.PointerReleased += (_, e) => handle.ReleasePointerCapture(e.Pointer);
-        handle.PointerCaptureLost += (_, e) => { if (_held == item && e.Pointer.PointerId == _pointer) Release(); };
+        handle.PointerReleased += (_, e) =>
+        {
+            handle.ReleasePointerCapture(e.Pointer);
+            Let(e);
+        };
+        handle.PointerCanceled += (_, e) => Let(e);
+        handle.PointerCaptureLost += (_, e) => Let(e);
+
+        void Let(PointerRoutedEventArgs e)
+        {
+            if (_held == item && e.Pointer.PointerId == _pointer) Release();
+        }
     }
 
     private UIElement Frame => _scroller ?? (UIElement)this;
