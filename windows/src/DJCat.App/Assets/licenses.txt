@@ -1,4 +1,4 @@
-电教猫 Pro 6 按 GNU General Public License v3 发布，源代码和许可证全文：
+电教猫 Pro 按 GNU General Public License v3 发布，源代码和许可证全文：
 https://github.com/bilixuesheng/DJCat-Pro-5
 
 下面是随程序分发的第三方组件。

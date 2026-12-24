@@ -12,7 +12,7 @@ namespace DJCat.App;
 /// <summary>进程入口：数据目录、日志、单实例和设置都在 WinUI 起来之前备好。</summary>
 public static class Program
 {
-    public const string Name = "电教猫 Pro 6";
+    public const string Name = "电教猫 Pro";
     public static string Version { get; } = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
     internal static string LocalAppData { get; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
@@ -54,7 +54,7 @@ public static class Program
         if (instance is null) return;
         if (SingleInstance.IsPro5Running)
         {
-            NativeDialog.Inform(Name, "电教猫 Pro 5 正在运行。\n\n两个版本共用同一份设置，请先在托盘图标上右键退出 Pro 5，再打开 Pro 6。");
+            NativeDialog.Inform(Name, "旧版电教猫（Pro 5）正在运行。\n\n新旧两版共用同一份设置，请先在旧版的托盘图标上右键退出，再打开这一版。");
             return;
         }
 

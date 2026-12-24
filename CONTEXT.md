@@ -342,8 +342,8 @@ _Avoid_: Python Distribution Version、把构建元数据中的 `+` 版本展示
 同一 Client Version 正式发布之后的修订发布，在版本号后加 `-kb` 和发布日期（如 `5.2.0-kb261007`）。它排在同号正式版之后、下一个版本号之前，Client Update 照常提示。
 _Avoid_: 补丁版、预发布（kb 不是 pre，排序在正式版之后而不是之前）
 
-**Pro 6（电教猫 Pro 6）**:
-接替 DJCat Pro 5 的下一代客户端，界面换成 Windows 原生的 WinUI。布局、功能和操作流程与 Pro 5 相同，沿用同一个 App Data Directory；Client Version 从 6.0.0 起。
+**Pro 6（软件里叫「电教猫 Pro」）**:
+接替 DJCat Pro 5 的下一代客户端，名字里不再带数字，第几代看版本号；界面换成 Windows 原生的 WinUI。布局、功能和操作流程与 Pro 5 相同，沿用同一个 App Data Directory；Client Version 从 6.0.0 起。
 _Avoid_: WinUI 版（只在和 Pro 5 对比时用）、新 UI、皮肤（换的是整个客户端，不只是外观）
 
 **WinUI Preview（WinUI 预览体验版，界面上叫「C# 通道」）**:

@@ -42,8 +42,8 @@ public sealed partial class CreditsPage : Page, IReleasable
         ]),
         ("GUI技术",
         [
-            new("WinUI 3", null, "Pro 6 的界面", Link.GitHub("microsoft/microsoft-ui-xaml")),
-            new(".NET", null, "Pro 6 的运行时", Link.GitHub("dotnet/runtime")),
+            new("WinUI 3", null, "电教猫的界面", Link.GitHub("microsoft/microsoft-ui-xaml")),
+            new(".NET", null, "电教猫的运行时", Link.GitHub("dotnet/runtime")),
             new("Markdig", null, "投送的 Markdown 解析", Link.GitHub("xoofx/markdig")),
             new("ColorCode", null, "投送里代码的颜色", Link.GitHub("CommunityToolkit/ColorCode-Universal")),
         ]),
