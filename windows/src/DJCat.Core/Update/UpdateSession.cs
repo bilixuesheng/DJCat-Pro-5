@@ -69,7 +69,7 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
     /// <summary>程序启动时：删掉上次剩下的；<paramref name="check"/> 就查一次，查不到隔一阵再查，直到查成或退出。</summary>
     public async Task Start(bool check)
     {
-        _cleared = Task.Run(folder.Clear);
+        await (_cleared = Task.Run(folder.Clear));
         if (check) await Retry.Until("检查更新", async () =>
         {
             await Check();
@@ -96,6 +96,7 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
         }
     }
 
+    /// <summary>下载、核对、解开；没成的连残留一起删完才算结束，但删着的时候已经可以重试。</summary>
     public async Task Download()
     {
         if (Step != UpdateStep.Available || Release is not { } release) return;
@@ -132,7 +133,7 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
         finally
         {
             _download = null;
-            if (Step != UpdateStep.Ready) _cleared = Task.Run(folder.Clear);
+            if (Step != UpdateStep.Ready) await (_cleared = Task.Run(folder.Clear));
         }
 
         void When(UpdateStep step, Action change)

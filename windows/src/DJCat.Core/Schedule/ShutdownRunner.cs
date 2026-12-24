@@ -69,6 +69,7 @@ public sealed class ShutdownRunner(TaskList<ShutdownTask> tasks, IShutdownHost h
         var prompt = new ShutdownPrompt(task);
         try
         {
+            _stop.Token.ThrowIfCancellationRequested(); // 退出时前一个收起来，正好轮到这一个
             host.Show(prompt);
             while (true)
             {

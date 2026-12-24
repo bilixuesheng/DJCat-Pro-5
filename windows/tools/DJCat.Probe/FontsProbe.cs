@@ -23,19 +23,16 @@ internal static class FontsProbe
         var ui = new Ui(target, shots, "fonts");
         ui.Start();
         var before = Visit("before"); // 每一页都先开过，换字体时它们已经建好了
-        for (var i = 0; i < 8; i++) // 预览里的横幅偶尔没画出来
+        for (var i = 0; i < 4; i++) // 反复打开，预览里的横幅曾经偶尔没画出来
         {
             ui.Tap("设置", ControlType.Button);
             Thread.Sleep(500);
             ui.Tap("个性化", ControlType.Button);
             ui.Tap("字体", ControlType.Button);
-            Thread.Sleep(1000);
-            var rect = target.Windows().First(w => w.Handle == ui.Window).Rect;
-            var soon = Banner();
             Thread.Sleep(1500);
-            Console.WriteLine($"预览里的横幅：一秒后{(soon ? "有" : "没有")}，再过一秒半{(Banner() ? "有" : "没有")}");
-
-            bool Banner() => Screen.Capture() is var shot && shot[(rect.left + rect.right) / 2, rect.top + 170] is var c && c.G > c.R + 20;
+            var rect = target.Windows().First(w => w.Handle == ui.Window).Rect;
+            var color = Screen.Capture()[(rect.left + rect.right) / 2, rect.top + 170];
+            Check("预览里有横幅", color.G > color.R + 20, $"{color}");
         }
 
         Pick("字体", "宋体");
@@ -128,7 +125,7 @@ internal static class FontsProbe
             {
                 Check($"{name}：{page}真的换了", Differences(live[page], old[page]) > 500);
                 var count = Differences(live[page], fresh[page]);
-                Check($"{name}：{page}和重新打开的一样", count == 0, $"{count} 个像素不同");
+                Check($"{name}：{page}和重新打开的一样", count < 10, $"{count} 个像素不同"); // 切页动画停下的位置差一丝，笔画边上会有一两个点不同；漏换一行字至少差几十个
             }
         }
 
