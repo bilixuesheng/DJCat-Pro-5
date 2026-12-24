@@ -112,10 +112,10 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool CanScroll => Scroller() is not null;
 
-    /// <summary>往下滚到按钮露出来。</summary>
+    /// <summary>滚到按钮露出来；它可能在上面，也可能在下面。</summary>
     public void Reveal(string name)
     {
-        for (var percent = Scrolled(); !Visible() && percent < 100;) Scroll(percent = Math.Min(100, percent + 25));
+        for (var percent = 0; !Visible() && percent <= 100; percent += 25) Scroll(percent);
 
         bool Visible() // 整个滚出去的，报告的位置是空的
         {

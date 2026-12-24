@@ -34,7 +34,7 @@ internal sealed class StoreServer : IDisposable
         byte[] ad = Picture(1600, 400, Colors.SeaGreen, Colors.SteelBlue), board = Picture(128, 128, Colors.Orange, Colors.Crimson), ruler = Icon(Picture(64, 64, Colors.MediumPurple, Colors.Gold));
         _app = LocalServer.Build(8443);
         AIProbe.Server.Answer(_app, []);
-        _app.MapFallback(async context =>
+        _app.MapFallback("{*path}", async context =>
         {
             var path = context.Request.Path.Value!;
             var result = path switch
