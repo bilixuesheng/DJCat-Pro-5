@@ -18,6 +18,7 @@ using DJCat.Core.Schedule;
 using DJCat.Core.Settings;
 using DJCat.Core.Speech;
 using DJCat.Core.Storage;
+using DJCat.Core.Theming;
 using DJCat.Core.Time;
 using DJCat.Core.Tray;
 using DJCat.Platform;
@@ -28,7 +29,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, TrayShortcuts Shortcuts, AppIcons Icons, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, AppFont Font, Clock Clock, TimeSync Sync, HomeBoard Board, TrayShortcuts Shortcuts, AppIcons Icons, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
 
 /// <summary>各类 Scheduled Task 和到点时做事的那几样。</summary>
 internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge, AutoTasks Auto, TaskList<ShutdownTask> Shutdowns, ShutdownRunner Shutdown);
@@ -93,7 +94,8 @@ public partial class App : Application
         Settings = new AppSettings(_file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
         SettingsMigration.Run(Settings);
 
-        var (clock, theme) = (new Clock(Settings.Time, TimeProvider.System), new Theme(Settings.Personalization));
+        var font = new AppFont(Settings.Personalization, new SystemFonts());
+        var (clock, theme) = (new Clock(Settings.Time, TimeProvider.System), new Theme(Settings.Personalization, font));
         var board = new HomeBoard(Settings.HomePage);
         var icons = new AppIcons(Settings.Personalization, Settings.Tray, Path.Combine(_folder.App, "Assets"));
         var (web, location) = (Web.Create(), new InstallLocation(Settings.AppStore, _folder.Programs));
@@ -105,7 +107,7 @@ public partial class App : Application
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
         var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
-        Services = new Services(Settings, _folder, theme, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
+        Services = new Services(Settings, _folder, theme, font, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), MoveData));
         var auto = Services.Schedule.Auto;
         store.IsGuarded = auto.IsGuarding;
         auto.Failed += (task, problem) =>
@@ -382,7 +384,25 @@ public partial class App : Application
 
     private void Quit()
     {
-        if (_quitting.IsCancellationRequested) return;
+        if (Stop(CloseWindow)) Exit();
+    }
+
+    /// <summary>切换存储模式：别的都停下，只留主窗口显示进度，搬完重新打开。</summary>
+    private async void MoveData()
+    {
+        if (!Stop(_window!.Hold)) return;
+        var storage = Services.Keeper.Storage;
+        Log.Info($"数据搬到 {storage.Target}");
+        Log.Close(); // 日志也在要搬的文件夹里，开着就搬不动
+        Program.Reopen = await MovingDialog.Run(_window, storage) is { } old ? [Program.MovedFrom, old] : [];
+        Exit();
+    }
+
+    /// <summary>停下一切，最后把设置存盘。已经在退出是 false。</summary>
+    /// <param name="settle">主窗口把该存的存好。</param>
+    private bool Stop(Action settle)
+    {
+        if (_quitting.IsCancellationRequested) return false;
         _quitting.Cancel();
         Services.Schedule.Auto.Guard.Shutdown();
         Services.Schedule.Auto.Runner.Stop();
@@ -395,9 +415,9 @@ public partial class App : Application
         Services.Store.Dispose();
         Services.Runner.Shutdown();
         foreach (var window in _displays.Values.ToList()) window.Close();
-        CloseWindow();
+        settle();
         try { _file.Dispose(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("退出时设置没能存盘", e); }
-        Exit();
+        return true;
     }
 }

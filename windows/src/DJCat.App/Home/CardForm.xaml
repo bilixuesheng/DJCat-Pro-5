@@ -23,7 +23,7 @@
                 </StackPanel>
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-                <TextBlock Text="点卡片时做什么" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="点卡片时做什么" Style="{StaticResource BodyStrongTextStyle}" />
                 <TextBlock Text="从上到下依次执行" Style="{StaticResource CardCaptionStyle}" VerticalAlignment="Center" />
             </StackPanel>
             <ContentPresenter x:Name="ActionsHost" HorizontalContentAlignment="Stretch" />

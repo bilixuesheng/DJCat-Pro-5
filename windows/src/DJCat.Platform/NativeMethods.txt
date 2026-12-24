@@ -92,16 +92,6 @@ GetWindowThreadProcessId
 BringWindowToTop
 WM_USER
 WIN32_ERROR
-
-// 退出以后的进度窗口
-TaskDialogIndirect
-TASKDIALOG_MESSAGES
-TASKDIALOG_ELEMENTS
-TASKDIALOG_NOTIFICATIONS
-SendMessage
-MESSAGEBOX_RESULT
-S_OK
-S_FALSE
 ProcessIdToSessionId
 
 // 把 SVG 画成图标
@@ -115,6 +105,14 @@ GUID_WICPixelFormat32bppPBGRA
 SHCreateMemStream
 CoCreateInstance
 CreateIconFromResourceEx
+SendMessage
 WM_SETICON
 ICON_BIG
 ICON_SMALL
+
+// 装着哪些字体
+DWriteCreateFactory
+IDWriteFactory
+IDWriteLocalizedStrings
+SystemParametersInfo
+NONCLIENTMETRICSW

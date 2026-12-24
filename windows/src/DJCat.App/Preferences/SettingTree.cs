@@ -15,13 +15,14 @@ internal static class SettingTree
     {
         var settings = services.Settings;
         var root = new SettingSection("设置");
-        AddProjection(root, settings.Projection, settings.AIMarkdown);
-        AddCountdown(root, settings.Countdown);
-        AddClock(root, settings.Clock);
+        AddProjection(root, services);
+        AddCountdown(root, services);
+        AddClock(root, services);
         TimeCards.AddTo(root, settings.Time, services.Clock, services.Sync);
-        var personalization = root.Add(new("个性化", "BRUSH", "外观、主页横幅、软件图标和系统托盘"));
-        AddAppearance(personalization, settings.Personalization);
-        AddBanner(personalization, settings.Banner);
+        var personalization = root.Add(new("个性化", "BRUSH", "外观、字体、主页横幅、软件图标和系统托盘"));
+        AddAppearance(personalization, services);
+        FontCards.AddTo(personalization, services);
+        AddBanner(personalization, services);
         TrayCards.AddTo(personalization, services, notify);
         SoftwareCards.AddTo(root, settings, services.Keeper, services.Relocation, notify);
         root.Add(new("关于", "INFO", "版本、支持和项目相关信息")).Cards(
@@ -31,11 +32,12 @@ internal static class SettingTree
         return root;
     }
 
-    private static void AddProjection(SettingSection root, ProjectionSettings s, AIMarkdownSettings ai)
+    private static void AddProjection(SettingSection root, Services services)
     {
+        var s = services.Settings.Projection;
         var section = root.Add(new("全屏投送", "FULL_SCREEN", "投送窗口、AI 整理、操作按钮和关闭行为"));
-        section.Add(new SettingSection("背景", "PALETTE", "投送窗口的背景、颜色和缩放").Linked(Background(s, "跟随主题", "选择跟随主题、纯色或图片背景", "自定义投送背景", "选择全屏投送使用的本地背景图片")));
-        AICards.AddTo(section, ai);
+        section.Add(new SettingSection("背景", "PALETTE", "投送窗口的背景、颜色和缩放").Own(bindings => Previews.Projection(services, bindings)).Linked(Background(s, "跟随主题", "选择跟随主题、纯色或图片背景", "自定义投送背景", "选择全屏投送使用的本地背景图片")));
+        AICards.AddTo(section, services.Settings.AIMarkdown);
         section.Heading("窗口与显示").Cards(
                 Items.Toggle("APPLICATION", "显示任务栏", "全屏投送时显示任务栏，方便切换应用并避免 Windows 进入免打扰模式", s.ShowTaskbar),
                 Items.Toggle("PIN", "全屏时置顶", "全屏投送窗口始终显示在最顶层", s.TopmostInFullscreen),
@@ -47,10 +49,11 @@ internal static class SettingTree
                 Items.Toggle("HISTORY", "启动时恢复上次投送", "程序退出时投送未关闭，下次启动时自动恢复标题、内容和模式", s.RestoreAtStartup));
     }
 
-    private static void AddCountdown(SettingSection root, CountdownSettings s)
+    private static void AddCountdown(SettingSection root, Services services)
     {
+        var s = services.Settings.Countdown;
         var section = root.Add(new("考试倒计时", "STOP_WATCH", "倒计时窗口、提醒和重置行为"));
-        section.Add(new SettingSection("背景", "PALETTE", "倒计时窗口的背景、颜色和缩放").Linked(Background(s, "默认黑色", "选择默认黑色、纯色或图片背景", "自定义倒计时背景", "选择考试倒计时使用的本地背景图片")));
+        section.Add(new SettingSection("背景", "PALETTE", "倒计时窗口的背景、颜色和缩放").Own(bindings => Previews.Countdown(services, bindings)).Linked(Background(s, "默认黑色", "选择默认黑色、纯色或图片背景", "自定义倒计时背景", "选择考试倒计时使用的本地背景图片")));
         section.Heading("窗口与显示").Cards(
                 Items.Toggle("APPLICATION", "显示任务栏", "全屏倒计时时显示任务栏，方便切换应用并避免 Windows 进入免打扰模式", s.ShowTaskbar),
                 Items.Toggle("PIN", "全屏时置顶", "全屏倒计时窗口始终显示在最顶层", s.TopmostInFullscreen),
@@ -62,10 +65,11 @@ internal static class SettingTree
                 Items.Toggle("SYNC", "重置时间前询问", "重置考试倒计时时询问是否重新开始", s.ConfirmBeforeReset));
     }
 
-    private static void AddClock(SettingSection root, ClockSettings s)
+    private static void AddClock(SettingSection root, Services services)
     {
+        var s = services.Settings.Clock;
         var section = root.Add(new("全屏时钟", "SHIFTS", "时钟窗口、操作按钮和关闭行为"));
-        section.Add(new SettingSection("背景", "PALETTE", "时钟窗口的背景、颜色和缩放").Linked(Background(s, "默认黑色", "选择默认黑色、纯色或图片背景", "自定义时钟背景", "选择全屏时钟使用的本地背景图片")));
+        section.Add(new SettingSection("背景", "PALETTE", "时钟窗口的背景、颜色和缩放").Own(bindings => Previews.Clock(services, bindings)).Linked(Background(s, "默认黑色", "选择默认黑色、纯色或图片背景", "自定义时钟背景", "选择全屏时钟使用的本地背景图片")));
         section.Heading("窗口与显示").Cards(
                 Items.Toggle("APPLICATION", "显示任务栏", "全屏时钟显示时保留任务栏，方便切换应用并避免 Windows 进入免打扰模式", s.ShowTaskbar),
                 Items.Toggle("COPY", "开启时默认窗口化", "打开全屏时钟时直接使用窗口化模式", s.StartWindowed),
@@ -88,8 +92,10 @@ internal static class SettingTree
 
     private static readonly (ImageScale, string)[] Scales = [(ImageScale.Stretch, "拉伸"), (ImageScale.CoverTop, "缩放(上)"), (ImageScale.CoverMiddle, "缩放(中)"), (ImageScale.CoverBottom, "缩放(下)")];
 
-    private static void AddAppearance(SettingSection personalization, PersonalizationSettings s) =>
-        personalization.Add(new SettingSection("外观", "PALETTE", "应用主题、主题色、窗口背景透明材质、窗口过渡动画、窗口标题和侧边栏入口")).Cards(
+    private static void AddAppearance(SettingSection personalization, Services services)
+    {
+        var s = services.Settings.Personalization;
+        personalization.Add(new SettingSection("外观", "PALETTE", "应用主题、主题色、窗口背景透明材质、窗口过渡动画、窗口标题和侧边栏入口")).Own(bindings => Previews.MainWindow(services, bindings)).Cards(
             Items.Choice("BRUSH", "应用主题", "更改应用程序的外观", s.ThemeMode, (ThemeMode.Light, "浅色"), (ThemeMode.Dark, "深色"), (ThemeMode.System, "跟随系统设置")),
             ThemeColor(s),
             Items.Choice("TRANSPARENT", "窗口背景透明材质", "设置窗口背景透明效果和透明材质", s.BackgroundEffect,
@@ -97,9 +103,12 @@ internal static class SettingTree
             Items.Toggle("BACK_TO_WINDOW", "窗口过渡动画", "全屏投送、考试倒计时和全屏时钟在全屏、窗口化和收起之间切换时播放动画", s.WindowTransition),
             Items.Text("APPLICATION", "自定义窗口标题", "设置主窗口标题，留空时使用默认标题", s.WindowTitle, Program.Name),
             Items.Toggle("HEART", "显示特别鸣谢入口", "在侧边栏底部显示特别鸣谢页面入口", s.ShowCreditsPage));
+    }
 
-    private static void AddBanner(SettingSection personalization, BannerSettings s) =>
-        personalization.Add(new SettingSection("主页横幅", "PHOTO", "主页横幅的显示、图片、亮度和缩放")).Linked(
+    private static void AddBanner(SettingSection personalization, Services services)
+    {
+        var s = services.Settings.Banner;
+        personalization.Add(new SettingSection("主页横幅", "PHOTO", "主页横幅的显示、图片、亮度和缩放")).Own(bindings => Previews.MainWindow(services, bindings)).Linked(
             Items.Toggle("PHOTO", "显示主页横幅", "在主页顶部显示海报横幅", s.ShowBanner),
             Items.Choice("IMAGE_EXPORT", "主页图片来源", "选择使用预设图片还是自定义图片", s.Image, image =>
                 {
@@ -110,6 +119,7 @@ internal static class SettingTree
             Items.Image("自定义主页图片", "选择本地图片", s.ImagePath, () => s.Image.Value = BannerImage.Custom).When(s.ShowBanner, on => on).When(s.Image, image => image == BannerImage.Custom),
             Items.Choice("ZOOM_IN", "横幅缩放模式", "调节背景图片的对齐和铺满方式", s.Scale, Scales).When(s.ShowBanner, on => on),
             Items.Percent("BRIGHTNESS", "主页横幅亮度", "调节横幅背景图片的亮度", s.Brightness).When(s.ShowBanner, on => on));
+    }
 
     /// <summary>三种预设加自定义。没选过自定义颜色时点「自定义」就去选一个，取消了什么都不变。</summary>
     private static SettingItem ThemeColor(PersonalizationSettings s)

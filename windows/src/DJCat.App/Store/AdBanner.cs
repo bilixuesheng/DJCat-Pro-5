@@ -63,9 +63,9 @@ public sealed partial class AdBanner : UserControl, IDisposable
         {
             VerticalAlignment = VerticalAlignment.Bottom, Padding = new(20, 56, 20, 12), Spacing = 4,
             Background = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1), GradientStops = { Stop(0, 0), Stop(0.2, 60), Stop(0.5, 150), Stop(1, 245) } },
-            Children = { Line(ad.Title, "SubtitleTextBlockStyle", 1) },
+            Children = { Line(ad.Title, "SubtitleTextStyle", 1) },
         };
-        if (ad.Description.Length > 0) words.Children.Add(Line(ad.Description, "BodyTextBlockStyle", 2));
+        if (ad.Description.Length > 0) words.Children.Add(Line(ad.Description, "BodyTextStyle", 2));
         if (ad.App is not null || ad.Address is not null)
         {
             var button = new Button { Content = ad.App is null ? "打开网页" : "查看软件", Style = (Style)Application.Current.Resources["AccentButtonStyle"], Margin = new(0, 4, 0, 0) };
@@ -76,7 +76,7 @@ public sealed partial class AdBanner : UserControl, IDisposable
             };
             words.Children.Add(button);
         }
-        return new() { Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"], Children = { picture, words } };
+        return new() { Style = (Style)Application.Current.Resources["AdStyle"], Children = { picture, words } };
 
         static TextBlock Line(string text, string style, int lines) => new()
         {

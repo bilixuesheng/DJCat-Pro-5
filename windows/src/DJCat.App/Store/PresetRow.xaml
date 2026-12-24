@@ -11,7 +11,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Spacing="4" VerticalAlignment="Center">
-                <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextStyle}" />
                 <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" />
             </StackPanel>
             <Button x:Name="OpenButton" Grid.Column="1" VerticalAlignment="Center">

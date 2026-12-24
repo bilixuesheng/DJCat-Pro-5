@@ -138,11 +138,11 @@ internal sealed partial class RotationEditor : Grid
         var title = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() }, Children = { name } };
         if (WindowsPath.Key(path) == _current)
         {
-            var badge = new TextBlock { Text = "当前", Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"], VerticalAlignment = VerticalAlignment.Center };
+            var badge = new TextBlock { Text = "当前", Style = (Style)Application.Current.Resources["AccentCaptionStyle"], VerticalAlignment = VerticalAlignment.Center };
             SetColumn(badge, 1);
             title.Children.Add(badge);
         }
-        var picture = new Border { Width = 64, Height = 40, CornerRadius = new(4), Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"] };
+        var picture = new Border { Width = 64, Height = 40, Style = (Style)Application.Current.Resources["ThumbnailStyle"] };
         ToolTipService.SetToolTip(name, path);
         Look();
         var more = Icon("MORE", "更多操作");

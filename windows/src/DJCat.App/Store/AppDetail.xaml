@@ -22,7 +22,7 @@
         <ScrollViewer Grid.Row="1">
             <StackPanel Padding="8,8,16,24" Spacing="8">
                 <ContentPresenter x:Name="IconHost" Width="112" Height="112" HorizontalAlignment="Left" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-                <TextBlock x:Name="NameText" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Name="NameText" Style="{StaticResource TitleTextStyle}" />
                 <TextBlock x:Name="DeveloperText" TextWrapping="Wrap" />
                 <TextBlock x:Name="VersionText" TextWrapping="Wrap" />
                 <store:WorkButton x:Name="Work" Height="48" Margin="0,8" />
@@ -32,7 +32,7 @@
         <ScrollViewer Grid.Row="1" Grid.Column="1">
             <Border Style="{StaticResource CardPlateStyle}" Padding="16" Margin="0,8,12,24" VerticalAlignment="Top">
                 <StackPanel Spacing="10">
-                    <TextBlock Text="主页预设卡片" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="主页预设卡片" Style="{StaticResource SubtitleTextStyle}" />
                     <InfoBar x:Name="Announcement" Severity="Warning" IsClosable="False" />
                     <TextBlock x:Name="NoPresets" Text="该应用暂不支持预设卡片" />
                     <StackPanel x:Name="Presets" Spacing="10" />

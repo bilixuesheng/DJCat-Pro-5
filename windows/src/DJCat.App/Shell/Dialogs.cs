@@ -21,9 +21,23 @@ internal static class Dialogs
         await dialog.ShowAsync();
     }
 
-    private static ContentDialog Make(FrameworkElement owner, string title, string text) => new()
+    private static ContentDialog Make(FrameworkElement owner, string title, string text) => new AppDialog(owner) { Title = title, Content = text };
+}
+
+/// <summary>跟着软件的主题和 App Font 走的对话框：系统的模板把字体写死了。</summary>
+internal partial class AppDialog : ContentDialog
+{
+    public AppDialog(FrameworkElement owner)
     {
-        XamlRoot = owner.XamlRoot, RequestedTheme = owner.ActualTheme, Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
-        Title = title, Content = text,
-    };
+        (XamlRoot, RequestedTheme) = (owner.XamlRoot, owner.ActualTheme);
+        Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"]; // 派生类没有自己的默认样式
+    }
+
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        var font = App.Services.Theme.Font;
+        if (GetTemplateChild("Title") is Control title) title.FontFamily = font;
+        if (GetTemplateChild("Content") is ContentPresenter content) content.FontFamily = font;
+    }
 }

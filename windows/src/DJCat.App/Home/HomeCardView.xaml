@@ -16,7 +16,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <ContentPresenter x:Name="IconHost" VerticalAlignment="Center" />
-                <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource TitleTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 <!-- 编辑时给上面的按钮让出地方。 -->
                 <Border x:Name="ToolSpace" Grid.Column="2" />
                 <TextBlock x:Name="DescriptionText" Grid.Row="1" Grid.ColumnSpan="3" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />

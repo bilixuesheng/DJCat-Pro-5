@@ -19,8 +19,8 @@
             <StackPanel>
                 <Border Background="{ThemeResource ContentDialogTopOverlay}" Padding="24">
                     <StackPanel Spacing="12">
-                        <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" />
-                        <TextBlock x:Name="MessageText" Style="{StaticResource BodyTextBlockStyle}" />
+                        <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextStyle}" TextWrapping="WrapWholeWords" />
+                        <TextBlock x:Name="MessageText" Style="{StaticResource BodyTextStyle}" />
                     </StackPanel>
                 </Border>
                 <Grid Padding="24,20" ColumnSpacing="8">

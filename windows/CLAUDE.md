@@ -35,13 +35,15 @@
 
 - **行为以 Pro 5 的代码为准，先从头读一遍再写**，不只对着样子还原，也不加它没有的按钮（考试倒计时没有最小化，只有投送能收成悬浮按钮和改大小）。发现 Pro 5 的 bug 就在这边修好，不带过来。
 - **WinUI 自带的控件和过渡优先。** Pro 5 为了模仿系统而自己做的（设置页的推移动画、菜单展开……）不照抄；页面布局觉得 Pro 5 排得不好可以改。系统没有的才自己做，用系统的部件拼：`SecondsTimePicker` 是带秒的时间选择器。
-- **要等的事显示进度。** 界面还在时用页面上的进度环或通知；界面已经关掉时用 `Platform/ProgressDialog`（切换存储模式，规则在 `StorageSwitch`、`StorageMigration`，抄文件都走 `FolderCopy`）。
+- **要等的事显示进度。** 都在主窗口里：页面上的进度环、右下角的通知，或 `Shell/MovingDialog`（切换存储模式：别的都停下，主窗口留着显示进度，搬完重新打开；规则在 `StorageSwitch`、`StorageMigration`，抄文件都走 `FolderCopy`）。
 - **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。窗口位置存的是看得见的那一块，不含 Windows 藏起来的边。
 - **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
 - **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。元素上的动画用 `UIElement.StartAnimation`，或者全用 `ElementCompositionPreview.GetElementVisual` 拿到的 Visual；同一个元素只能选一套，取过 Visual 或开过 `SetIsTranslationEnabled` 以后，`CenterPoint`、`Scale`、`Translation` 这些属性一碰就报错。要 `Compositor` 用 `CompositionTarget.GetCompositorForCurrentThread()`。
 - **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
 - **换页用 `Frame`。** 要留着的页面是带 `NavigationCacheMode="Required"` 的 `Page`，构造函数没有参数，长期对象从 `App.Services` 取；每次新建的内容（设置的一级、应用市场的一页）放进空的 `HostPage`，用 `frame.Show(内容, 过渡)`。同一个控件不能放进第二个 `HostPage`，会崩溃。
 - **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
+- **搜设置只给建议。** `SettingIndex` 按卡片标题找，`SettingsPage.Reveal` 过去、滚到看得见、描一圈边；不筛选页面，也不替人改设置。卡片写进设置树就搜得到。
+- **设置里的预览用真的控件画**（`Preferences/Previews.cs`）：主窗口是 `MainLayout` 加真的 `HomePage`，展示窗口是 `DisplayFace`，托盘菜单是 `TrayMenu.Items`，再缩小。改了这些地方，预览自己跟着变，不另画一份。
 - **主页有哪些卡片只问 `HomeBoard`。** 设置里认不出的卡片留着原来的位置。
 - **拖动排序用 `Shell/SortPanel.cs`**，占哪个格子的规则在 `SortSlots`（与 Pro 5 相同）；**对话框里还要再选东西用 `Shell/PagedDialog.cs` 往里换一页**，WinUI 一次只许开一个对话框。
 - **Markdown 只有一套读法。** `DJCat.Core/Markdown` 把正文读成一块一块的内容（与 GitHub 不同的四处见 `docs/adr/0015`），`DJCat.App/Markdown` 只管画，投送和更新日志共用。`tests/golden/markdown.json` 由 Pro 5 的解析器给出；比 Pro 5 读得好的几处写在 `ReadsBetterThanPro5`。图片能不能读只问 `ImageAddress`，网上的图只经 `ImageDownload`。
@@ -62,3 +64,5 @@
 - **随程序分发的第三方组件写进 `Assets/licenses.txt`**，加包时一起加。
 - **图标用 Pro 5 的那一套。** `Assets/icons.ttf` 和 `IconLibrary` 由 `tools/make_icons.py` 生成，按名字取；主页卡片存的也是这些名字。
 - 主题色只经 `Shell/Theme.cs` 设置；界面用系统的 `Accent*` 和 `*FillColor*` 资源，不写死颜色。
+- **字体也只经 `Shell/Theme.cs` 换**，用哪几款由 Core 的 `AppFont` 决定（西文在前、中文在后，规则同 Pro 5）。界面里不写字体名；文字样式用 `App.xaml` 里的 `TitleTextStyle`、`BodyTextStyle` 这几种，不用系统的 `*TextBlockStyle`，它们把字体写死了；对话框从 `AppDialog` 派生；每扇窗口最外面放一个 `UserControl` 交给 `Theme.Follow`。`fonts` 探测会拿当场换的和重新打开的逐个像素比。
+- 取主题画笔写成 `App.xaml` 里的样式，不在代码里 `Application.Current.Resources["…Brush"]`：那样取到的是程序的深浅，不是窗口的。

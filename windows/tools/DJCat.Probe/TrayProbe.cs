@@ -240,7 +240,7 @@ internal static class TrayProbe
 
     private static bool Is(Shot shot, int x, int y, int r, int g, int b) => shot[x, y] is var p && Math.Abs(p.R - r) < 12 && Math.Abs(p.G - g) < 12 && Math.Abs(p.B - b) < 12;
 
-    private static void SaveRed(string path)
+    public static void SaveRed(string path)
     {
         const int width = 40, height = 80;
         var pixels = new byte[width * height * 4];

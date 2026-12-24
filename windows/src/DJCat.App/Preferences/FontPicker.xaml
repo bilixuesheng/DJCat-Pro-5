@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Preferences.FontPicker"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:DJCat.App.Preferences"
+    xmlns:theming="using:DJCat.Core.Theming">
+    <Grid RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBox x:Name="SearchBox" PlaceholderText="搜索字体" TextChanged="OnSearch" />
+        <ProgressRing x:Name="Reading" Grid.Row="1" Width="32" Height="32" AutomationProperties.Name="正在读取字体" />
+        <!-- 每一行用这款字体自己写名字；看不见的行不建，几百款字体也不卡。 -->
+        <ListView x:Name="Choices" Grid.Row="1" SelectionMode="Single" SelectionChanged="OnChoice" DoubleTapped="OnDoubleTapped" AutomationProperties.Name="字体">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="theming:FontChoice">
+                    <TextBlock Text="{x:Bind Text}" FontFamily="{x:Bind local:FontPicker.Family(Families)}" FontSize="16" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock x:Name="NothingText" Grid.Row="1" Text="没有找到字体" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+        <Border Grid.Row="2" Style="{StaticResource CardPlateStyle}" Padding="16,12">
+            <TextBlock x:Name="Sample" Text="电教猫 DJCat 0123456789，。“引号” &quot;quotes&quot;" FontSize="18" TextTrimming="CharacterEllipsis" />
+        </Border>
+    </Grid>
+</UserControl>

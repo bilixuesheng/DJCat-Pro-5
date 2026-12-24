@@ -57,11 +57,7 @@ public sealed partial class CountdownEditor : Page, IReleasable
         var plan = Plan;
         if (plan.Seconds == 0)
         {
-            await new ContentDialog
-            {
-                XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
-                Title = "无法开始", Content = "倒计时时长不能为 0，请先设置时长。", CloseButtonText = "确定", DefaultButton = ContentDialogButton.Close,
-            }.ShowAsync();
+            await Dialogs.Tell(this, "无法开始", "倒计时时长不能为 0，请先设置时长。");
             return;
         }
         Submitted?.Invoke(plan);

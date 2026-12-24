@@ -30,7 +30,8 @@ public abstract partial class DisplayWindow : Window
     private readonly StageWindow _stage;
     private readonly Bindings _bindings = new();
     private readonly Backdrop _backdrop = new();
-    private readonly Grid _root = new(), _mover = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, _clipper = new();
+    private readonly UserControl _root = new();
+    private readonly Grid _mover = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, _clipper = new();
     private readonly Morph _morph;
 
     private Look _look, _beforeButton;
@@ -54,7 +55,7 @@ public abstract partial class DisplayWindow : Window
         var shadow = new Canvas();
         _mover.Children.Add(shadow);
         _mover.Children.Add(_clipper);
-        _root.Children.Add(_mover);
+        _root.Content = _mover;
         Content = _root;
         theme.Follow(_root);
         _morph = new Morph(_mover, shadow, _clipper);
@@ -79,6 +80,8 @@ public abstract partial class DisplayWindow : Window
         _bindings.Watch(display.ActionButtonPosition, _ => Restyle());
         _bindings.Watch(personalization.ThemeColorPreset, _ => Restyle());
         _bindings.Watch(personalization.CustomThemeColor, _ => Restyle());
+        theme.FontChanged += Restyle;
+        _bindings.OnDispose(() => theme.FontChanged -= Restyle);
     }
 
     /// <summary>用户点了关闭并确认过。窗口随后关掉。</summary>
@@ -373,7 +376,7 @@ public abstract partial class DisplayWindow : Window
                         Spacing = 12, MaxWidth = 320,
                         Children =
                         {
-                            new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
+                            new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextStyle"] },
                             new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
                             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, ok } },
                         },

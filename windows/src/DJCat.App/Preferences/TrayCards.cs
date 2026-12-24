@@ -13,10 +13,11 @@ internal static class TrayCards
     public static void AddTo(SettingSection personalization, Services services, Notice notify)
     {
         var (app, tray) = (services.Settings.Personalization, services.Settings.Tray);
-        personalization.Add(new("软件图标", "APPLICATION", "主窗口的图标，系统托盘默认跟随")).Linked(
+        personalization.Add(new("软件图标", "APPLICATION", "主窗口的图标，系统托盘默认跟随")).Own(bindings => Previews.AppIcon(services, bindings)).Linked(
             Items.Choice("APPLICATION", "软件图标", "选择默认图标或自定义软件图标", app.ApplicationIconSource, (ImageSource.Default, "默认"), (ImageSource.Custom, "自定义")),
             Picture("自定义软件图标", "选择主窗口使用的本地图标", app.ApplicationIconPath, app.ApplicationIconSource, notify));
         personalization.Add(new("系统托盘", "MENU", "托盘图标、提示文字、点击行为和托盘菜单"))
+            .Own(bindings => Previews.Tray(services, bindings))
             .Heading("图标与提示").Linked(
                 Items.Choice("APPLICATION", "托盘图标", "跟随软件图标，或单独为系统托盘选一张图片", tray.IconSource, (ImageSource.Default, "跟随软件图标"), (ImageSource.Custom, "自定义")),
                 Picture("自定义托盘图标", "选择系统托盘和托盘菜单“主页”使用的本地图标", tray.IconPath, tray.IconSource, notify))

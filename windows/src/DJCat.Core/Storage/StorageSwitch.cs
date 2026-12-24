@@ -2,7 +2,7 @@ using DJCat.Core.AppStore;
 
 namespace DJCat.Core.Storage;
 
-/// <summary>切换存储模式之前的检查和确认，界面还在的时候做。答应了才退出程序，由 <see cref="StorageMigration"/> 搬。</summary>
+/// <summary>切换存储模式之前的检查和确认。答应了才停下别的，由 <see cref="StorageMigration"/> 搬。</summary>
 /// <param name="target">数据要搬到哪里。</param>
 public sealed class StorageSwitch(DataFolder folder, string target, StoreSession store, InstallLocation location, IAppHost host, IMessages messages)
 {
@@ -17,7 +17,7 @@ public sealed class StorageSwitch(DataFolder folder, string target, StoreSession
     /// <summary>现在是哪一种，会换成哪一种。</summary>
     public (string Now, string Other) Modes => folder.IsPortable ? ("便携版", "安装版") : ("安装版", "便携版");
 
-    /// <returns>都备好了，可以退出去搬；不行或者不要了是 false，说明已经给了。</returns>
+    /// <returns>都备好了，可以搬；不行或者不要了是 false，说明已经给了。</returns>
     public async Task<bool> Prepare()
     {
         if (IsBusy()) return false;

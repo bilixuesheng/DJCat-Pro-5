@@ -11,16 +11,17 @@ namespace DJCat.App.Shell;
 internal sealed record DialogPage(string Title, FrameworkElement View, string Accept, Func<Task<string?>> Commit);
 
 /// <summary>可以一层层往里走的对话框：WinUI 一次只许开一个对话框，要再选点什么就在里面换一页，确定或取消都回到上一页。</summary>
-internal sealed partial class PagedDialog : ContentDialog
+internal sealed partial class PagedDialog : AppDialog
 {
     private readonly Stack<DialogPage> _pages = [];
     private readonly InfoBar _problem = new() { Severity = InfoBarSeverity.Error, IsOpen = false };
     private readonly ContentPresenter _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
 
-    private PagedDialog(XamlRoot root)
+    private bool _isAccepted;
+
+    private PagedDialog(FrameworkElement owner) : base(owner)
     {
-        XamlRoot = root;
-        Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"];
+        var root = owner.XamlRoot;
         Resources["ContentDialogMaxWidth"] = 720d;
         DefaultButton = ContentDialogButton.Primary;
         CloseButtonText = "取消";
@@ -36,9 +37,17 @@ internal sealed partial class PagedDialog : ContentDialog
     /// <param name="page">拿到对话框以便往里走。</param>
     public static async Task<bool> Show(FrameworkElement owner, Func<PagedDialog, DialogPage> page)
     {
-        var dialog = new PagedDialog(owner.XamlRoot) { RequestedTheme = owner.ActualTheme };
+        var dialog = new PagedDialog(owner);
         dialog.Push(page(dialog));
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await dialog.ShowAsync() == ContentDialogResult.Primary || dialog._isAccepted;
+    }
+
+    /// <summary>和点了主按钮一样：在列表里双击。</summary>
+    public async void Accept()
+    {
+        if (!await Commit()) return;
+        _isAccepted = true;
+        Hide();
     }
 
     public void Push(DialogPage page)
@@ -64,18 +73,24 @@ internal sealed partial class PagedDialog : ContentDialog
     private async void OnAccept(ContentDialog sender, ContentDialogButtonClickEventArgs e)
     {
         var deferral = e.GetDeferral();
-        e.Cancel = true;
+        e.Cancel = !await Commit();
+        deferral.Complete();
+    }
+
+    /// <returns>最外面那一页也接受了，该关了。</returns>
+    private async Task<bool> Commit()
+    {
         try
         {
-            if (await _pages.Peek().Commit() is { } problem) (_problem.Message, _problem.IsOpen) = (problem, true);
-            else e.Cancel = Back();
+            if (await _pages.Peek().Commit() is not { } problem) return !Back();
+            (_problem.Message, _problem.IsOpen) = (problem, true);
         }
         catch (Exception error)
         {
             Log.Error($"对话框“{Title}”出错", error);
             (_problem.Message, _problem.IsOpen) = (error.Reason(), true);
         }
-        deferral.Complete();
+        return false;
     }
 
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => Fit();

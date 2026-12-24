@@ -18,7 +18,7 @@
                 </Grid.ColumnDefinitions>
                 <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock x:Name="NameText" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="NameText" Style="{StaticResource SubtitleTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="CountText" Style="{StaticResource CardCaptionStyle}" />
                 </StackPanel>
                 <!-- 给盖在上面的固定按钮让出地方。 -->

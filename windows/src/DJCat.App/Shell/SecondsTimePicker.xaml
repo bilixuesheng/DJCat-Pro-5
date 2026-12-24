@@ -47,6 +47,7 @@
             </Setter>
         </Style>
         <Style x:Key="WheelsPresenterStyle" TargetType="FlyoutPresenter">
+            <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
             <Setter Property="Width" Value="242" />
             <Setter Property="MinWidth" Value="242" />
             <Setter Property="MinHeight" Value="0" />

@@ -24,7 +24,7 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
     public void Show(Point at)
     {
         _open?.Hide(); // 手指点任务栏时，开着的菜单不会自己收起来
-        var root = new Grid();
+        var root = new UserControl();
         var stage = new Stage("托盘菜单", root, theme, at);
         // 点在任务栏上时让到任务栏外面，菜单不盖住它。
         var (x, y) = stage.Frame.FromScreen(at);
@@ -34,7 +34,7 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
 
         TrayRow? chosen = null;
         var menu = new MenuFlyout { ShouldConstrainToRootBounds = false };
-        foreach (var item in Items(settings, shortcuts, icons, cardIcons, row => chosen = row)) menu.Items.Add(item);
+        foreach (var item in Items(TrayRow.All(settings.Tray, settings.Schedule, shortcuts), icons, cardIcons, row => chosen = row)) menu.Items.Add(item);
         menu.Closed += (_, _) =>
         {
             if (_open == menu) _open = null;
@@ -67,9 +67,9 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
 
     /// <summary>菜单里的各行；设置里的预览也用它画。</summary>
     /// <param name="cardIcons">主页卡片自定义图标所在的文件夹。</param>
-    public static IEnumerable<MenuFlyoutItemBase> Items(AppSettings settings, TrayShortcuts shortcuts, AppIcons icons, string cardIcons, Action<TrayRow>? chosen)
+    public static IEnumerable<MenuFlyoutItemBase> Items(IEnumerable<TrayRow> rows, AppIcons icons, string cardIcons, Action<TrayRow>? chosen)
     {
-        return TrayRow.All(settings.Tray, settings.Schedule, shortcuts).Select(Item);
+        return rows.Select(Item);
 
         MenuFlyoutItemBase Item(TrayRow row)
         {

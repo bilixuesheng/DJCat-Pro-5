@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     private readonly Setting<string> _geometry;
     private readonly Bindings _bindings = new();
     private readonly LiveIcon _icon;
+    private readonly Frame _host = new() { IsNavigationStackEnabled = false };
     private readonly Dictionary<string, Page> _pages = []; // 第一次打开时才建，之后由 Frame 留着
     private Page? _page;
 
@@ -40,22 +41,24 @@ public sealed partial class MainWindow : Window
         var settings = services.Settings;
         (_services, _settings, _geometry) = (services, settings, settings.Software.Geometry);
         InitializeComponent();
-        var pages = ElementCompositionPreview.GetElementVisual(PageHost);
+        Layout.Page = _host;
+        var pages = ElementCompositionPreview.GetElementVisual(_host);
         pages.Clip = pages.Compositor.CreateInsetClip(); // 推移的页面不画到侧边栏上
-        (HomeIcon.Glyph, StoreIcon.Glyph, CreditsIcon.Glyph, SettingsIcon.Glyph) = (IconLibrary.Glyph("HOME"), IconLibrary.Glyph("APPLICATION"), IconLibrary.Glyph("HEART"), IconLibrary.Glyph("SETTING"));
-        HomeItem.IsChecked = true;
+        Layout.Picked += Show;
+        GoHome();
         Place();
         ExtendsContentIntoTitleBar = true;
-        SetTitleBar(TitleArea);
-        TitleArea.SizeChanged += (_, _) => PlaceSearchBox();
+        SetTitleBar(Layout.TitleArea);
+        Layout.TitleArea.SizeChanged += (_, _) => PlaceSearchBox();
         SearchBox.LayoutUpdated += (_, _) => LetSearchBoxThrough();
         _icon = new LiveIcon(services.Icons, () => services.Icons.App, icon =>
         {
             icon.PutOn(WindowNative.GetWindowHandle(this));
-            Logo.Source = ImageFile.Load(icon.File, 18);
+            Layout.Logo = icon.File;
         });
         services.Theme.Follow(Root);
-        _bindings.Follow(settings.Personalization.WindowTitle, text => Title = TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Name);
+        Layout.Follow(settings.Personalization, _bindings);
+        _bindings.Follow(settings.Personalization.WindowTitle, _ => Title = Layout.Title);
         _bindings.Follow(settings.Personalization.BackgroundEffect, effect =>
         {
             SystemBackdrop = effect switch
@@ -65,12 +68,11 @@ public sealed partial class MainWindow : Window
                 BackgroundEffect.Acrylic or BackgroundEffect.Aero when DesktopAcrylicController.IsSupported() => new DesktopAcrylicBackdrop(),
                 _ => null,
             };
-            Backplate.Visibility = SystemBackdrop is null ? Visibility.Visible : Visibility.Collapsed;
+            Layout.IsSeeThrough = SystemBackdrop is not null;
         });
-        _bindings.Follow(settings.Personalization.ShowCreditsPage, on =>
+        _bindings.Watch(settings.Personalization.ShowCreditsPage, on =>
         {
-            CreditsItem.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            if (!on && CreditsItem.IsChecked == true) GoHome();
+            if (!on && Layout.Selected == MainLayout.Credits) GoHome();
         });
         services.Relocation.Noticed += OnRelocation;
         Root.ActualThemeChanged += (_, _) => TintCaptionButtons();
@@ -141,7 +143,7 @@ public sealed partial class MainWindow : Window
         if (_page == editor) GoHome();
     }
 
-    internal void GoHome() => HomeItem.IsChecked = true;
+    internal void GoHome() => Layout.Selected = MainLayout.Home;
 
     /// <summary>停在这张主页卡片的页面上就回主页。</summary>
     internal void Leave(string card)
@@ -149,9 +151,7 @@ public sealed partial class MainWindow : Window
         if (_pages.GetValueOrDefault(card) is { } page && page == _page) GoHome();
     }
 
-    private const string HomePageName = "主页", StorePageName = "应用下载", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟", BroadcastPageName = "定时播报", AutoPageName = "自动任务", ShutdownPageName = "定时关机";
-
-    private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : ReferenceEquals(sender, StoreItem) ? StorePageName : ReferenceEquals(sender, CreditsItem) ? CreditsPageName : SettingsPageName);
+    private const string ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟", BroadcastPageName = "定时播报", AutoPageName = "自动任务", ShutdownPageName = "定时关机";
 
     /// <summary>从主页卡片进来的页面不属于侧边栏的哪一项，都不选；点「主页」就回去。</summary>
     internal void OpenCard(string card)
@@ -161,7 +161,7 @@ public sealed partial class MainWindow : Window
             ClockRequested?.Invoke();
             return;
         }
-        HomeItem.IsChecked = StoreItem.IsChecked = CreditsItem.IsChecked = SettingsItem.IsChecked = false;
+        Layout.Selected = null;
         Show(card);
     }
 
@@ -170,10 +170,10 @@ public sealed partial class MainWindow : Window
         if (_page is not null && _pages.GetValueOrDefault(name) == _page) return;
         var kind = name switch
         {
-            HomePageName => typeof(HomePage),
-            StorePageName => typeof(StorePage),
-            SettingsPageName => typeof(SettingsPage),
-            CreditsPageName => typeof(CreditsPage),
+            MainLayout.Home => typeof(HomePage),
+            MainLayout.Store => typeof(StorePage),
+            MainLayout.Settings => typeof(SettingsPage),
+            MainLayout.Credits => typeof(CreditsPage),
             ProjectionPage => typeof(ProjectionEditor),
             CountdownPage => typeof(CountdownEditor),
             BroadcastPageName => typeof(BroadcastPage),
@@ -181,12 +181,13 @@ public sealed partial class MainWindow : Window
             ShutdownPageName => typeof(ShutdownPage),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
         };
-        PageHost.Navigate(kind, null, _page is null ? new SuppressNavigationTransitionInfo() : new DrillInNavigationTransitionInfo());
-        _page = (Page)PageHost.Content;
+        _host.Navigate(kind, null, _page is null ? new SuppressNavigationTransitionInfo() : new DrillInNavigationTransitionInfo());
+        _page = (Page)_host.Content;
         if (_pages.TryAdd(name, _page)) Connect(_page);
         SearchBox.Text = "";
-        SearchBox.Visibility = _page is StorePage ? Visibility.Visible : Visibility.Collapsed;
-        SearchBox.PlaceholderText = "搜索应用";
+        SearchBox.ItemsSource = null;
+        SearchBox.Visibility = _page is StorePage or SettingsPage ? Visibility.Visible : Visibility.Collapsed;
+        SearchBox.PlaceholderText = _page is SettingsPage ? "搜索设置" : "搜索应用";
         PlaceSearchBox();
         NotifyShown();
     }
@@ -234,8 +235,9 @@ public sealed partial class MainWindow : Window
 
     private void PlaceSearchBox()
     {
-        SearchBox.Width = Math.Clamp(TitleArea.ActualWidth - 300, 200, 360);
-        TitleText.MaxWidth = SearchBox.Visibility == Visibility.Visible ? Math.Max(0, (TitleArea.ActualWidth - SearchBox.Width) / 2 - 60) : double.PositiveInfinity;
+        var width = Layout.TitleArea.ActualWidth;
+        SearchBox.Width = Math.Clamp(width - 300, 200, 360);
+        Layout.TitleWidth = SearchBox.Visibility == Visibility.Visible ? Math.Max(0, (width - SearchBox.Width) / 2 - 60) : double.PositiveInfinity;
     }
 
     private RectInt32 _hole;
@@ -247,7 +249,7 @@ public sealed partial class MainWindow : Window
         var hole = default(RectInt32);
         if (SearchBox.Visibility == Visibility.Visible)
         {
-            var area = SearchBox.TransformToVisual(null).TransformBounds(new(0, 0, SearchBox.ActualWidth, SearchBox.ActualHeight));
+            var area = SearchBox.TransformToVisual(null).TransformBounds(new(0, 0, SearchBox.ActualWidth, SearchBox.ActualHeight + 8)); // 连着下面那一条：建议列表从那里开始
             var scale = root.RasterizationScale;
             hole = new((int)(area.X * scale), (int)(area.Y * scale), (int)(area.Width * scale), (int)(area.Height * scale));
         }
@@ -256,7 +258,19 @@ public sealed partial class MainWindow : Window
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, hole.Width > 0 ? [hole] : []);
     }
 
-    private void OnSearch(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e) => (_page as StorePage)?.Search(SearchBox.Text);
+    private void OnSearch(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e)
+    {
+        if (_page is StorePage store) store.Search(SearchBox.Text);
+        else if (_page is SettingsPage settings && e.Reason == AutoSuggestionBoxTextChangeReason.UserInput) SearchBox.ItemsSource = settings.Suggest(SearchBox.Text);
+    }
+
+    /// <summary>点了一条 Setting Suggestion；只按回车就去第一条。</summary>
+    private void OnSearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs e)
+    {
+        if (_page is not SettingsPage settings || !settings.Reveal(e.ChosenSuggestion as string)) return;
+        SearchBox.Text = "";
+        SearchBox.ItemsSource = null;
+    }
 
     /// <summary>右下角的一条提示，过几秒自己收起。</summary>
     internal void Notify(InfoBarSeverity severity, string title, string message, int seconds = 5) => Notify(severity, title, message, seconds, null);
@@ -334,18 +348,29 @@ public sealed partial class MainWindow : Window
     /// <summary>藏着的时候可以整个关掉，下次打开再建：没有开着的对话框，没在搬应用，页面也都说不会丢东西。</summary>
     internal bool CanRelease => !AppWindow.IsVisible && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count == 0 && _services.Relocation.Location.State == LocationState.Idle && _pages.Values.All(p => p is IReleasable { CanRelease: true });
 
+    /// <summary>程序别的部分都停了，窗口留着显示进度：页面先存好该存的，关闭按钮不管用。</summary>
+    internal void Hold()
+    {
+        Remember();
+        AppWindow.Closing -= OnClosing;
+        AppWindow.Closing += (_, e) => e.Cancel = true;
+        LetGoOfServices();
+    }
+
+    private void LetGoOfServices()
+    {
+        _bindings.Dispose();
+        _services.Relocation.Noticed -= OnRelocation;
+        foreach (var page in _pages.Values) (page as IDisposable)?.Dispose();
+    }
+
     public void CloseForGood()
     {
         if (AppWindow.IsVisible) Remember();
         AppWindow.Closing -= OnClosing; // 不断开的话它一直拿着这个窗口，关了也放不掉
-        _bindings.Dispose();
-        _services.Relocation.Noticed -= OnRelocation;
-        foreach (var page in _pages.Values)
-        {
-            (page as IDisposable)?.Dispose();
-            Memory.LetGo(page);
-        }
-        PageHost.Content = null;
+        LetGoOfServices();
+        foreach (var page in _pages.Values) Memory.LetGo(page);
+        _host.Content = null;
         SystemBackdrop = null;
         // 拆空了再关：窗口对象有时要晚一轮才放掉，页面和图片不用陪着它。
         SetTitleBar(null);

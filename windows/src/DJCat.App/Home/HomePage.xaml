@@ -7,7 +7,7 @@
     NavigationCacheMode="Required">
     <ScrollViewer x:Name="Scroller">
         <StackPanel Padding="0,0,0,36">
-            <TextBlock x:Name="PlainTitle" Text="主页" Style="{StaticResource TitleTextBlockStyle}" Margin="30,20,30,10" />
+            <TextBlock x:Name="PlainTitle" Text="主页" Style="{StaticResource TitleTextStyle}" Margin="30,20,30,10" />
             <Grid x:Name="BannerHost" Height="300">
                 <TextBlock Text="主页" Foreground="White" FontSize="32" FontWeight="Bold" Margin="30,20,30,0" Canvas.ZIndex="1" />
             </Grid>
@@ -18,7 +18,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="常用功能" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+                <TextBlock Text="常用功能" Style="{StaticResource SubtitleTextStyle}" VerticalAlignment="Center" />
                 <TextBlock x:Name="Hint" Grid.Column="1" Text="拖动卡片调整位置" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
                 <Button x:Name="AddButton" Grid.Column="2" Width="40" Height="36" Padding="0" AutomationProperties.Name="新建主页卡片" ToolTipService.ToolTip="新建主页卡片" Visibility="Collapsed" Click="OnAdd">
                     <FontIcon x:Name="AddIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />

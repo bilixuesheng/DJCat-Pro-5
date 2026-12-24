@@ -12,7 +12,7 @@
         <ContentPresenter x:Name="Icon" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock x:Name="TitleText" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
         </StackPanel>
         <ContentPresenter x:Name="Side" Grid.Column="2" VerticalAlignment="Center" />
     </Grid>

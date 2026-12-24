@@ -2,61 +2,14 @@
 <Window
     x:Class="DJCat.App.Shell.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid x:Name="Root" Language="zh-CN">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <!-- 没有选背景材质时的窗口底色。 -->
-        <Border x:Name="Backplate" Grid.RowSpan="2" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
-        <Grid x:Name="TitleArea" Padding="16,0" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Image x:Name="Logo" Width="18" Height="18" VerticalAlignment="Center" />
-            <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Left" VerticalAlignment="Center" />
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:DJCat.App.Shell">
+    <UserControl x:Name="Root" Language="zh-CN">
+        <Grid>
+            <local:MainLayout x:Name="Layout" />
+            <!-- 盖在标题栏上，不在里面：标题栏整条都是拖动区，输入框那一块要另外让出来。 -->
+            <AutoSuggestBox x:Name="SearchBox" QueryIcon="Find" UpdateTextOnSelect="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Visibility="Collapsed" TextChanged="OnSearch" QuerySubmitted="OnSearchSubmitted" />
+            <StackPanel x:Name="Notices" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" MaxWidth="480" />
         </Grid>
-        <!-- 盖在标题栏上，不在里面：标题栏整条都是拖动区，输入框那一块要另外让出来。 -->
-        <AutoSuggestBox x:Name="SearchBox" QueryIcon="Find" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" TextChanged="OnSearch" />
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="72" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Margin="4" Spacing="4">
-                <RadioButton x:Name="HomeItem" Style="{StaticResource RailItemStyle}" AutomationProperties.Name="主页" Checked="OnRailItem">
-                    <StackPanel Spacing="4">
-                        <FontIcon x:Name="HomeIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />
-                        <TextBlock Text="主页" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton x:Name="StoreItem" Style="{StaticResource RailItemStyle}" AutomationProperties.Name="应用下载" Checked="OnRailItem">
-                    <StackPanel Spacing="4">
-                        <FontIcon x:Name="StoreIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />
-                        <TextBlock Text="应用下载" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </RadioButton>
-            </StackPanel>
-            <StackPanel Margin="4" Spacing="4" VerticalAlignment="Bottom">
-                <RadioButton x:Name="CreditsItem" Style="{StaticResource RailItemStyle}" AutomationProperties.Name="特别鸣谢" Checked="OnRailItem">
-                    <StackPanel Spacing="4">
-                        <FontIcon x:Name="CreditsIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />
-                        <TextBlock Text="特别鸣谢" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton x:Name="SettingsItem" Style="{StaticResource RailItemStyle}" AutomationProperties.Name="设置" Checked="OnRailItem">
-                    <StackPanel Spacing="4">
-                        <FontIcon x:Name="SettingsIcon" Style="{StaticResource LibraryIconStyle}" FontSize="20" />
-                        <TextBlock Text="设置" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </RadioButton>
-            </StackPanel>
-            <Border Grid.Column="1" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
-                <Frame x:Name="PageHost" IsNavigationStackEnabled="False" />
-            </Border>
-        </Grid>
-        <StackPanel x:Name="Notices" Grid.Row="1" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" MaxWidth="480" />
-    </Grid>
+    </UserControl>
 </Window>

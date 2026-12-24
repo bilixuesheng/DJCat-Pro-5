@@ -6,7 +6,7 @@
     NavigationCacheMode="Required">
     <ScrollViewer>
         <StackPanel x:Name="Groups" Margin="30,20,30,36" Spacing="16">
-            <TextBlock Text="特别鸣谢" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="特别鸣谢" Style="{StaticResource TitleTextStyle}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

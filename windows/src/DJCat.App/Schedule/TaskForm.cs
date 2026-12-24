@@ -66,7 +66,7 @@ internal abstract class TaskForm<T> where T : ScheduledTask
     protected void Add(FrameworkElement content, Func<bool>? applies = null) => _rows.Add((content, applies ?? (() => true), false));
 
     /// <summary>下面几行说的是什么。</summary>
-    protected void Group(string title) => _rows.Add((new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], Margin = new(16, 16, 16, 4) }, () => true, true));
+    protected void Group(string title) => _rows.Add((new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextStyle"], Margin = new(16, 16, 16, 4) }, () => true, true));
 
     protected TextBox Line(string name, string text, string placeholder)
     {

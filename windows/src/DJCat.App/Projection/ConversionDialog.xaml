@@ -25,6 +25,6 @@
         <InfoBar x:Name="Problem" Grid.Row="1" Severity="Error" />
         <TextBox x:Name="Input" Grid.Row="2" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="在此输入要整理的内容" AutomationProperties.Name="要整理的内容" TextChanged="OnTextChanged" />
         <Grid x:Name="Glow" Grid.Row="2" IsHitTestVisible="False" />
-        <TextBlock x:Name="QuotaText" Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBlock x:Name="QuotaText" Grid.Row="3" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
     </Grid>
 </ContentDialog>

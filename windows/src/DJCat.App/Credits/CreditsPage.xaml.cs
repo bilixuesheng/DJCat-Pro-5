@@ -54,7 +54,7 @@ public sealed partial class CreditsPage : Page, IReleasable
         InitializeComponent();
         foreach (var (title, entries) in s_groups)
         {
-            var rows = new StackPanel { Padding = new(16), Spacing = 12, Children = { new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] } } };
+            var rows = new StackPanel { Padding = new(16), Spacing = 12, Children = { new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SubtitleTextStyle"] } } };
             foreach (var entry in entries) rows.Children.Add(Row(entry));
             Groups.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = rows });
         }
