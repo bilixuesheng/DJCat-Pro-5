@@ -38,33 +38,21 @@ public sealed partial class AIMarkdown(HttpClient http, string root, Func<string
     /// <summary>自定义风格最多几个字。</summary>
     public const int LongestStyle = 4000;
 
-    // 开机自启时网络常常还没通：报到没成功就隔一阵再试，越来越疏，之后每 10 分钟一次。
-    private static readonly int[] Retries = [30, 60, 120, 300, 600];
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10), ThinkingPatience = TimeSpan.FromSeconds(120);
     private readonly string _root = root.TrimEnd('/') + "/ai/markdown";
 
     /// <summary>
     /// 告诉服务端这台电脑又打开了一次，拿到 Machine Code；直到成功为止。已经有 Machine Code 也报：服务端靠它记 Last Seen。
     /// </summary>
-    public async Task Register(TimeProvider time, CancellationToken cancel)
+    public Task Register(TimeProvider time, CancellationToken cancel) => Retry.Until("向服务器报到", async () =>
     {
-        for (var attempt = 0; !await Try(); attempt++)
+        try
         {
-            var wait = Retries[Math.Min(attempt, Retries.Length - 1)];
-            Log.Info($"向服务器报到失败，{wait} 秒后重试");
-            await Task.Delay(TimeSpan.FromSeconds(wait), time, cancel);
+            using var response = await http.Post(_root + "/register", new JsonObject { ["machine_id"] = machine() }, Patience, cancel);
+            return await Answer(response, cancel) is { } answer && Remember(answer);
         }
-
-        async Task<bool> Try()
-        {
-            try
-            {
-                using var response = await http.Post(_root + "/register", new JsonObject { ["machine_id"] = machine() }, Patience, cancel);
-                return await Answer(response, cancel) is { } answer && Remember(answer);
-            }
-            catch (Exception e) when (e is HttpRequestException or IOException) { return false; }
-        }
-    }
+        catch (Exception e) when (e is HttpRequestException or IOException) { return false; }
+    }, time, cancel);
 
     /// <summary>问一次额度；问不到是 null。</summary>
     public async Task<Quota?> AskQuota(CancellationToken cancel = default)

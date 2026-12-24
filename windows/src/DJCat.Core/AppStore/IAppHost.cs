@@ -16,7 +16,10 @@ public interface IAppHost
     void Open(string address);
 
     /// <summary>有没有可执行文件在 <paramref name="folder"/> 下面的进程。</summary>
-    bool IsRunningUnder(string folder);
+    bool IsRunningUnder(string folder) => ProgramsUnder(folder).Count > 0;
+
+    /// <summary>可执行文件在这个文件夹下面的程序，不含自己。</summary>
+    IReadOnlyList<string> ProgramsUnder(string folder);
 
     /// <summary>强制关闭可执行文件在 <paramref name="folder"/> 下面的进程，返回关不掉的。</summary>
     IReadOnlyList<Survivor> CloseUnder(string folder);
