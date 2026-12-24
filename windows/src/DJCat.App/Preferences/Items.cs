@@ -2,6 +2,7 @@ using DJCat.App.Shell;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Settings;
 using DJCat.Core.Theming;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -60,6 +61,14 @@ internal static class Items
         return box;
     });
 
+    /// <summary>右边一个按钮；<paramref name="click"/> 拿到它，好在它的窗口里开对话框。</summary>
+    public static SettingItem Button(string icon, string title, string description, string text, Action<Button> click) => new(icon, title, description, _ =>
+    {
+        var button = new Button { Content = text };
+        button.Click += (_, _) => click(button);
+        return button;
+    });
+
     public static SettingItem Color(string icon, string title, string description, Setting<Argb> setting) => new(icon, title, description, bindings =>
     {
         var swatch = Swatch(setting.Value);
@@ -76,26 +85,33 @@ internal static class Items
         var button = new Button { Content = "选择图片" };
         button.Click += async (_, _) =>
         {
-            button.IsEnabled = false; // 选择窗口开着时不再开第二个
-            try
+            var file = await Pick(button, async window =>
             {
-                var picker = new FileOpenPicker(button.XamlRoot.ContentIslandEnvironment.AppWindowId);
+                var picker = new FileOpenPicker(window);
                 foreach (var type in types.Length > 0 ? types : [".png", ".jpg", ".jpeg", ".bmp", ".webp"]) picker.FileTypeFilter.Add(type);
-                if (await picker.PickSingleFileAsync() is not { } file) return;
-                path.Value = file.Path;
-                picked();
-            }
-            catch (Exception e)
-            {
-                Log.Error("打不开选择文件的窗口", e);
-            }
-            finally
-            {
-                button.IsEnabled = true;
-            }
+                return (await picker.PickSingleFileAsync())?.Path;
+            });
+            if (file is null) return;
+            path.Value = file;
+            picked();
         };
         return button;
     });
+
+    public static Task<string?> PickFolder(Button button) => Pick(button, async window => (await new FolderPicker(window).PickSingleFolderAsync())?.Path);
+
+    /// <summary>打开系统的选择窗口；开着时按钮按不动，不会开第二个。</summary>
+    public static async Task<T?> Pick<T>(Button button, Func<WindowId, Task<T?>> open) where T : class
+    {
+        button.IsEnabled = false;
+        try { return await open(button.XamlRoot.ContentIslandEnvironment.AppWindowId); }
+        catch (Exception e)
+        {
+            Log.Error("打不开选择文件的窗口", e);
+            return null;
+        }
+        finally { button.IsEnabled = true; }
+    }
 
     /// <summary>一小块颜色。</summary>
     public static Border Swatch(Argb color) => new() { Style = (Style)Application.Current.Resources["SwatchStyle"], Background = Brush(color) };

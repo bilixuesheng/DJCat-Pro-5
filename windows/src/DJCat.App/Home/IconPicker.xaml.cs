@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using DJCat.App.Shell;
+using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 using DJCat.Platform;
 using Microsoft.UI.Xaml;
@@ -39,6 +40,7 @@ public sealed partial class IconPicker : UserControl
     internal IconPicker(string current, Action<IconChoice> picked)
     {
         InitializeComponent();
+        BrowseButton.Content = CardFace.Labeled("FOLDER", "选择文件");
         _chosen = _library.First(c => c.Name == current);
         SourceBox.SelectedIndex = 0;
         Page = new("选择图标", this, "选择", () =>
@@ -88,7 +90,7 @@ public sealed partial class IconPicker : UserControl
         {
             Core.Diagnostics.Log.Warn("读不了选的图标", error);
             Choices.ItemsSource = null;
-            PreviewName.Text = error.Message;
+            PreviewName.Text = error.Reason();
         }
         finally
         {

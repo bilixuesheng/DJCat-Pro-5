@@ -1,5 +1,6 @@
 using DJCat.App.Shell;
 using DJCat.Core.Display;
+using DJCat.Core.Home;
 using DJCat.Core.Theming;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -25,7 +26,7 @@ internal sealed partial class FloatingButtonFace : UserControl
             Children =
             {
                 new Border { Background = _fill, Margin = new(-10000) },
-                new FontIcon { Glyph = "\uE740", FontFamily = new("Segoe Fluent Icons,Segoe MDL2 Assets"), FontSize = 24, Foreground = new SolidColorBrush(colors.Foreground.ToColor()) },
+                new FontIcon { Glyph = IconLibrary.Glyph("FULL_SCREEN"), Style = (Style)Application.Current.Resources["LibraryIconStyle"], FontSize = 24, Foreground = new SolidColorBrush(colors.Foreground.ToColor()) },
             },
         };
         AutomationProperties.SetName(this, "恢复");

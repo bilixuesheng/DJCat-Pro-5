@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="DJCat.App.Store.AppDetail"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:store="using:DJCat.App.Store">
+    <Grid Margin="20,12,12,0" RowSpacing="8" ColumnSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="220" />
+            <ColumnDefinition Width="2*" MinWidth="300" />
+        </Grid.ColumnDefinitions>
+        <Button x:Name="BackButton" Grid.ColumnSpan="2" AutomationProperties.Name="返回应用列表">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon x:Name="BackIcon" Style="{StaticResource LibraryIconStyle}" FontSize="14" />
+                <TextBlock Text="返回应用列表" />
+            </StackPanel>
+        </Button>
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Padding="8,8,16,24" Spacing="8">
+                <ContentPresenter x:Name="IconHost" Width="112" Height="112" HorizontalAlignment="Left" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                <TextBlock x:Name="NameText" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Name="DeveloperText" TextWrapping="Wrap" />
+                <TextBlock x:Name="VersionText" TextWrapping="Wrap" />
+                <store:WorkButton x:Name="Work" Height="48" Margin="0,8" />
+                <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer Grid.Row="1" Grid.Column="1">
+            <Border Style="{StaticResource CardPlateStyle}" Padding="16" Margin="0,8,12,24" VerticalAlignment="Top">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="主页预设卡片" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <InfoBar x:Name="Announcement" Severity="Warning" IsClosable="False" />
+                    <TextBlock x:Name="NoPresets" Text="该应用暂不支持预设卡片" />
+                    <StackPanel x:Name="Presets" Spacing="10" />
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </Grid>
+</Page>

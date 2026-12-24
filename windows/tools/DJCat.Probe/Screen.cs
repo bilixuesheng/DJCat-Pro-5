@@ -20,6 +20,15 @@ internal sealed record Shot(int Width, int Height, byte[] Pixels)
         }
     }
 
+    /// <summary>只留这一块。</summary>
+    public Shot Crop(int left, int top, int right, int bottom)
+    {
+        (left, top, right, bottom) = (Math.Max(left, 0), Math.Max(top, 0), Math.Min(right, Width), Math.Min(bottom, Height));
+        var pixels = new byte[(right - left) * (bottom - top) * 4];
+        for (var y = top; y < bottom; y++) Pixels.AsSpan((y * Width + left) * 4, (right - left) * 4).CopyTo(pixels.AsSpan((y - top) * (right - left) * 4));
+        return new(right - left, bottom - top, pixels);
+    }
+
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

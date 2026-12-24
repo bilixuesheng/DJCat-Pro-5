@@ -29,7 +29,8 @@ internal static class Touch
                 lock (s_lock)
                 {
                     if (s_at is not { } at) return;
-                    Send(at.X, at.Y, POINTER_FLAGS.POINTER_FLAG_UPDATE | POINTER_FLAGS.POINTER_FLAG_INRANGE | POINTER_FLAGS.POINTER_FLAG_INCONTACT);
+                    try { Send(at.X, at.Y, POINTER_FLAGS.POINTER_FLAG_UPDATE | POINTER_FLAGS.POINTER_FLAG_INRANGE | POINTER_FLAGS.POINTER_FLAG_INCONTACT); }
+                    catch (ProbeFailed) { return; } // 松开时会再报一次
                 }
             }
         }) { IsBackground = true }.Start();
@@ -57,9 +58,20 @@ internal static class Touch
 
     public static void Tap(int x, int y)
     {
-        Down(x, y);
-        Thread.Sleep(60);
-        Up();
+        // 机器一卡，位置报晚了，系统就当手指已经不在，松开时报错，这一下也没点着：再点一次。
+        try { Once(); }
+        catch (ProbeFailed)
+        {
+            Thread.Sleep(300);
+            Once();
+        }
+
+        void Once()
+        {
+            Down(x, y);
+            Thread.Sleep(60);
+            Up();
+        }
     }
 
     public static void Drag(int x, int y, int toX, int toY, int milliseconds = 300)

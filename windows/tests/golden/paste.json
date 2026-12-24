@@ -1,0 +1,384 @@
+{
+ "documents": [
+  {
+   "html": "<p>一段</p><p>两段</p>",
+   "markdown": null
+  },
+  {
+   "html": "<p><b>一</b></p>\n\n<p>二</p>\n",
+   "markdown": "**一**\n二"
+  },
+  {
+   "html": "<div><b>甲</b></div><div>乙</div><div><br></div><div>丙</div>",
+   "markdown": "**甲**\n乙\n\n丙"
+  },
+  {
+   "html": "<b>一行</b><br>二行<br><br>三行",
+   "markdown": "**一行**\n二行\n三行"
+  },
+  {
+   "html": "<p><b>甲</b></p><p>&nbsp;</p><p>乙</p>",
+   "markdown": "**甲**\n\n乙"
+  },
+  {
+   "html": "<p><b>甲</b></p><p><br></p><p>乙</p>",
+   "markdown": "**甲**\n\n乙"
+  },
+  {
+   "html": "<p><b>甲</b></p><p></p><p>乙</p>",
+   "markdown": "**甲**\n乙"
+  },
+  {
+   "html": "<p><b>甲</b></p><div><div></div></div><p>乙</p>",
+   "markdown": "**甲**\n乙"
+  },
+  {
+   "html": "<div><b>甲</b><p>乙</p>丙</div>",
+   "markdown": "**甲**\n乙\n丙"
+  },
+  {
+   "html": "<b>甲</b>  \n  乙\t丙",
+   "markdown": "**甲** 乙 丙"
+  },
+  {
+   "html": "<p>  <b> 前后有空格 </b>  后面</p>",
+   "markdown": "**前后有空格** 后面"
+  },
+  {
+   "html": "<p>a <b>b</b> c</p>",
+   "markdown": "a **b** c"
+  },
+  {
+   "html": "<p><b>a</b>&nbsp;&nbsp;b</p>",
+   "markdown": "**a**  b"
+  },
+  {
+   "html": "<pre>第一行\n  <b>第二行</b>\n</pre>",
+   "markdown": "第一行\n**第二行**"
+  },
+  {
+   "html": "<blockquote><p><b>引用</b></p></blockquote><p>后面</p>",
+   "markdown": "**引用**\n后面"
+  },
+  {
+   "html": "<section><article><p><b>套</b></p></article></section>",
+   "markdown": "**套**"
+  },
+  {
+   "html": "<p><strong>粗</strong><em>斜</em></p>",
+   "markdown": "**粗***斜*"
+  },
+  {
+   "html": "<p><b><i>粗斜</i></b></p>",
+   "markdown": "***粗斜***"
+  },
+  {
+   "html": "<p><b>粗<i>粗斜</i></b></p>",
+   "markdown": "**粗*****粗斜***"
+  },
+  {
+   "html": "<span style='font-weight:700'>粗</span>",
+   "markdown": "**粗**"
+  },
+  {
+   "html": "<span style='font-weight: bold'>粗</span>",
+   "markdown": "**粗**"
+  },
+  {
+   "html": "<span style='font-weight:600'>六百</span>",
+   "markdown": "**六百**"
+  },
+  {
+   "html": "<span style='font-weight:500'>五百</span>",
+   "markdown": null
+  },
+  {
+   "html": "<span style='font-style:italic'>斜</span>",
+   "markdown": "*斜*"
+  },
+  {
+   "html": "<b style='font-weight:normal'><p><span style='font-weight:400'>普通</span><span style='font-weight:700'>粗</span></p></b>",
+   "markdown": "普通**粗**"
+  },
+  {
+   "html": "<b><span style='font-weight:normal'>不粗</span>粗</b>",
+   "markdown": "不粗**粗**"
+  },
+  {
+   "html": "<h1>大标题</h1><h3>小标题 <i>斜</i></h3><p>字</p>",
+   "markdown": "**大标题**\n**小标题** ***斜***\n字"
+  },
+  {
+   "html": "<h2><span style='font-weight:normal'>标题</span></h2>",
+   "markdown": "**标题**"
+  },
+  {
+   "html": "<p><u>下划线</u><s>删除</s><b>粗</b><sup>2</sup></p>",
+   "markdown": "下划线删除**粗**2"
+  },
+  {
+   "html": "<p><a href='https://a.test'><b>链接</b></a></p>",
+   "markdown": "**链接**"
+  },
+  {
+   "html": "<p><font color=red><b>红</b></font></p>",
+   "markdown": "**红**"
+  },
+  {
+   "html": "<p><code>代码</code><b>粗</b></p>",
+   "markdown": "代码**粗**"
+  },
+  {
+   "html": "<p><b>注意：</b>明天带校服</p>",
+   "markdown": "**注意**：明天带校服"
+  },
+  {
+   "html": "<p>请<b>（注意）</b>明天</p>",
+   "markdown": "请（**注意**）明天"
+  },
+  {
+   "html": "<p>前<b>“引号”</b>后</p>",
+   "markdown": "前“**引号**”后"
+  },
+  {
+   "html": "<p><b>数学</b>：第 1 题</p>",
+   "markdown": "**数学**：第 1 题"
+  },
+  {
+   "html": "<p>第<b>一</b>题</p>",
+   "markdown": "第**一**题"
+  },
+  {
+   "html": "<p><b>打扫🧹</b>完再走</p>",
+   "markdown": "**打扫**🧹完再走"
+  },
+  {
+   "html": "<p><b>：</b>后</p>",
+   "markdown": "：后"
+  },
+  {
+   "html": "<p>a<b> b </b>c</p>",
+   "markdown": "a **b** c"
+  },
+  {
+   "html": "<p><i>x</i><b>y</b></p>",
+   "markdown": "*x***y**"
+  },
+  {
+   "html": "<p><b>跨<br>行</b></p>",
+   "markdown": "**跨\n行**"
+  },
+  {
+   "html": "<p><b>粗</b> a*b_c [d] `e` \\f # g</p>",
+   "markdown": "**粗** a\\*b\\_c \\[d\\] \\`e\\` \\\\f # g"
+  },
+  {
+   "html": "<ul><li>一</li><li>二</li></ul>",
+   "markdown": "- 一\n- 二"
+  },
+  {
+   "html": "<ol><li>一</li><li>二</li></ol><p>后面</p>",
+   "markdown": "1. 一\n2. 二\n\n后面"
+  },
+  {
+   "html": "<p>前面</p><ul><li>一<ul><li>一点一<ol><li>深</li></ol></li></ul></li><li>二</li></ul>",
+   "markdown": "前面\n\n- 一\n    - 一点一\n        1. 深\n- 二"
+  },
+  {
+   "html": "<ul><li><p>段落</p></li><li><p>第二</p></li></ul>",
+   "markdown": "- 段落\n- 第二"
+  },
+  {
+   "html": "<ul><li><b>粗</b>字</li></ul><ol><li>甲</li></ol>",
+   "markdown": "- **粗**字\n\n1. 甲"
+  },
+  {
+   "html": "<ul>\n  <li>一</li>\n  <li>二</li>\n</ul>",
+   "markdown": "- 一\n- 二"
+  },
+  {
+   "html": "<ol type=a><li>甲</li><li>乙</li></ol>",
+   "markdown": "1. 甲\n2. 乙"
+  },
+  {
+   "html": "<ul><li>一<br>接着</li></ul>",
+   "markdown": "- 一 接着"
+  },
+  {
+   "html": "<ul><li>一</li></ul><ul><li>另一个</li></ul>",
+   "markdown": "- 一\n\n- 另一个"
+  },
+  {
+   "html": "<ul><li>图<img src='https://a.test/a.png'></li></ul>",
+   "markdown": "- 图 ![](https://a.test/a.png)"
+  },
+  {
+   "html": "<ul><li><p>一</p><p>还是一</p></li><li>二</li></ul>",
+   "markdown": "- 一\n\n还是一\n\n- 二"
+  },
+  {
+   "html": "<ul><li>一</li><ul><li>直接套着的</li></ul><li>二</li></ul>",
+   "markdown": "- 一\n    - 直接套着的\n- 二"
+  },
+  {
+   "html": "<ul><li></li><li>二</li></ul>",
+   "markdown": "- 二"
+  },
+  {
+   "html": "<ul><li>一<ul><li>一点一</li></ul>一的后半</li></ul>",
+   "markdown": "- 一\n    - 一点一\n\n一的后半"
+  },
+  {
+   "html": "<ol><li>一</li></ol><p>中间</p><ol><li>又从一开始</li></ol>",
+   "markdown": "1. 一\n\n中间\n\n1. 又从一开始"
+  },
+  {
+   "html": "<ul><li><h3>标题</h3>字</li></ul>",
+   "markdown": "- **标题**\n\n字"
+  },
+  {
+   "html": "<p class=MsoListParagraph style='margin-left:18.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span lang=EN-US style='font-family:Wingdings'><span style='mso-list:Ignore'>·<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span style='font-family:宋体'>第一项</span></p><p class=MsoListParagraph style='margin-left:18.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span lang=EN-US style='font-family:Wingdings'><span style='mso-list:Ignore'>·<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span style='font-family:宋体'>第二项</span></p>",
+   "markdown": "- 第一项\n- 第二项"
+  },
+  {
+   "html": "<p class=MsoListParagraph style='margin-left:18.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span lang=EN-US style='font-family:Wingdings'><span style='mso-list:Ignore'>Ø<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span style='font-family:宋体'>箭头</span></p>",
+   "markdown": "- 箭头"
+  },
+  {
+   "html": "<p class=MsoListParagraph style='margin-left:18.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span lang=EN-US style='font-family:Wingdings'><span style='mso-list:Ignore'>1.<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span style='font-family:宋体'>数字</span></p><p class=MsoListParagraph style='margin-left:18.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span lang=EN-US style='font-family:Wingdings'><span style='mso-list:Ignore'>2.<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span style='font-family:宋体'>数字二</span></p>",
+   "markdown": "1. 数字\n2. 数字二"
+  },
+  {
+   "html": "<p class=MsoListParagraph style='margin-left:18.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span lang=EN-US style='font-family:Wingdings'><span style='mso-list:Ignore'>1)<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span style='font-family:宋体'>括号</span></p>",
+   "markdown": "1. 括号"
+  },
+  {
+   "html": "<p>1、第一题</p><p>2、第二题</p><p>后面</p>",
+   "markdown": null
+  },
+  {
+   "html": "<p>3.5 不是列表 <b>粗</b></p>",
+   "markdown": "3.5 不是列表 **粗**"
+  },
+  {
+   "html": "<p>·没有空格<b>粗</b></p>",
+   "markdown": "·没有空格**粗**"
+  },
+  {
+   "html": "<p>标题</p><p>• 一</p><p>• 二</p><p>1. 甲</p><p>2. 乙</p>",
+   "markdown": "标题\n\n- 一\n- 二\n\n1. 甲\n2. 乙"
+  },
+  {
+   "html": "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\"><head><meta charset=utf-8><title>标题不要</title><style><!--\n /* Font Definitions */\n @font-face {font-family:宋体;}\n p.MsoNormal {margin:0cm; font-size:10.5pt;}\n--></style></head><body lang=ZH-CN><!--StartFragment--><p class=MsoNormal><b style='mso-bidi-font-weight:normal'><span style='font-family:宋体'>【语文】</span></b><span lang=EN-US><o:p></o:p></span></p><p class=MsoNormal><span lang=EN-US><o:p>&nbsp;</o:p></span></p><p class=MsoNormal><span lang=EN-US><!--[if gte vml 1]><v:shape><v:imagedata src=\"file:///C:/a/clip_image001.png\"/></v:shape><![endif]--><![if !vml]><img width=100 height=50 src=\"file:///C:/a/clip_image002.png\"><![endif]></span></p><!--EndFragment--></body></html>",
+   "markdown": "**【语文】**\n\n![](file:///C:/a/clip_image002.png)"
+  },
+  {
+   "html": "<table><tr><th>科目</th><th>作业</th></tr><tr><td>语文</td><td><b>背诵</b></td></tr></table>",
+   "markdown": "| 科目 | 作业 |\n| --- | --- |\n| 语文 | **背诵** |"
+  },
+  {
+   "html": "<table><tbody><tr><td><p><b>甲</b></p></td><td><p>乙</p><p>丙</p></td></tr></tbody></table><p>后面</p>",
+   "markdown": "| 甲 | 乙 丙 |\n| --- | --- |\n\n后面"
+  },
+  {
+   "html": "<p>前面</p><table><tr><td colspan=2>合并</td></tr><tr><td>一</td><td>二</td></tr></table>",
+   "markdown": "前面\n\n| 合并 |  |\n| --- | --- |\n| 一 | 二 |"
+  },
+  {
+   "html": "<table><tr><td rowspan=2>竖</td><td>一</td></tr><tr><td>二</td></tr></table>",
+   "markdown": "| 竖 | 一 |\n| --- | --- |\n|  | 二 |"
+  },
+  {
+   "html": "<table><thead><tr><th>A|B</th></tr></thead><tbody><tr><td>1|2</td></tr></tbody></table>",
+   "markdown": "| A\\|B |\n| --- |\n| 1\\|2 |"
+  },
+  {
+   "html": "<table><tr><th>题</th></tr><tr><td>看图<img src='https://a.test/x.png'></td></tr></table>",
+   "markdown": "| 题 |\n| --- |\n| 看图 |\n\n![](https://a.test/x.png)"
+  },
+  {
+   "html": "<table><tr><td>一</td><td>二</td></tr><tr><td>缺一格</td></tr></table>",
+   "markdown": "| 一 | 二 |\n| --- | --- |\n| 缺一格 |  |"
+  },
+  {
+   "html": "<table><tr><td><ul><li>甲</li><li>乙</li></ul></td></tr></table>",
+   "markdown": "| 甲 乙 |\n| --- |"
+  },
+  {
+   "html": "<table><tr><td>一<br>二</td><td></td></tr></table>",
+   "markdown": "| 一 二 |  |\n| --- | --- |"
+  },
+  {
+   "html": "<html><head><style><!--table {mso-displayed-decimal-separator:\"\\.\";}\n.xl65 {font-weight:700; mso-pattern:auto;}\n.xl66, .xl67\n\t{font-style:italic;}\n--></style></head><body><table><tr><td>科目</td><td>分数</td></tr><tr><td class=xl65>语文</td><td class=xl66>99</td></tr></table></body></html>",
+   "markdown": "| 科目 | 分数 |\n| --- | --- |\n| 语文 | 99 |"
+  },
+  {
+   "html": "<img src='https://a.test/a.png'>",
+   "markdown": "![](https://a.test/a.png)"
+  },
+  {
+   "html": "<p>看图 <img src='https://a.test/a.png'> 后文</p>",
+   "markdown": "看图\n![](https://a.test/a.png)\n后文"
+  },
+  {
+   "html": "<p><img src='https://a.test/x y.png'><img src='ftp://b/c.png'>文字</p>",
+   "markdown": "![](<https://a.test/x y.png>)\n文字"
+  },
+  {
+   "html": "<img src='https://a.test/a(1).png'>",
+   "markdown": "![](<https://a.test/a(1).png>)"
+  },
+  {
+   "html": "<p>只有字<img src='ftp://b/c.png'></p>",
+   "markdown": null
+  },
+  {
+   "html": "<div><img src='https://a.test/a.png'></div><div><img src='https://a.test/b.png'></div>",
+   "markdown": "![](https://a.test/a.png)\n![](https://a.test/b.png)"
+  },
+  {
+   "html": "<a href='https://a.test'><img src='https://a.test/a.png'></a>",
+   "markdown": "![](https://a.test/a.png)"
+  },
+  {
+   "html": "<p>纯文字</p>",
+   "markdown": null
+  },
+  {
+   "html": "<div style='font-family:Consolas'><div><span style='color:#000'>**粗**</span></div><div>- 列表</div></div>",
+   "markdown": null
+  },
+  {
+   "html": "<span>一</span>",
+   "markdown": null
+  },
+  {
+   "html": "",
+   "markdown": null
+  },
+  {
+   "html": "<meta charset='utf-8'><span>字</span>",
+   "markdown": null
+  },
+  {
+   "html": "<p> </p>",
+   "markdown": null
+  },
+  {
+   "html": "<p><b>字</b><script>alert(1)</script><style>b{}</style></p>",
+   "markdown": "**字**"
+  },
+  {
+   "html": "<p><b>字</b></p><hr><p>后面</p>",
+   "markdown": "**字**\n\n后面"
+  },
+  {
+   "html": "<p><b>&lt;标签&gt; &amp; “引号”</b></p>",
+   "markdown": "**<标签> & “引号”**"
+  },
+  {
+   "html": "<title>题</title><p><b>字</b></p>",
+   "markdown": "**字**"
+  }
+ ]
+}

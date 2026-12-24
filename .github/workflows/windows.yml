@@ -53,7 +53,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
-        what: [shell, settings, home, display]
+        what: [shell, settings, home, display, projection, paste, ai, timers, data, store, schedule, tour]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -68,7 +68,7 @@ jobs:
           name: probe
           path: probe
       - name: Probe
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: ./probe/DJCat.Probe.exe ${{ matrix.what }} app/DJCat-Pro-6/djcat.exe shots
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

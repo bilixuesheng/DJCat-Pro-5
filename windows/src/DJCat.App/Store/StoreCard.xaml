@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Store.StoreCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:store="using:DJCat.App.Store">
+    <Grid>
+        <Button x:Name="Face" Style="{StaticResource HomeCardStyle}" Padding="14,14,14,12">
+            <Grid RowSpacing="7" ColumnSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="54" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="54" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock x:Name="NameText" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="CountText" Style="{StaticResource CardCaptionStyle}" />
+                </StackPanel>
+                <!-- 给盖在上面的固定按钮让出地方。 -->
+                <Border x:Name="PinSpace" Grid.Column="2" Width="32" />
+                <TextBlock x:Name="DescriptionText" Grid.Row="1" Grid.ColumnSpan="3" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </Button>
+        <ToggleButton x:Name="PinButton" Width="36" Height="32" Padding="0" Margin="0,25,14,0" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <FontIcon x:Name="PinIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+        </ToggleButton>
+        <Grid Margin="14,0,14,12" Height="32" VerticalAlignment="Bottom" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <store:WorkButton x:Name="Work" />
+            <Button x:Name="RemoveButton" Grid.Column="1" Width="36" Height="32" Padding="0" Style="{StaticResource DangerButtonStyle}" ToolTipService.ToolTip="卸载">
+                <FontIcon x:Name="RemoveIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>

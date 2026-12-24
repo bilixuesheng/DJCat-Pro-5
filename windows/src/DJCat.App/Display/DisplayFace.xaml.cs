@@ -1,5 +1,6 @@
 using DJCat.App.Shell;
 using DJCat.Core.Display;
+using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using DJCat.Core.Theming;
 using Microsoft.UI.Input;
@@ -7,34 +8,33 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace DJCat.App.Display;
 
 /// <summary>Display Window 的一张面：背景、正文、Corner Button 和窗口化时的细边。全屏和窗口化各是一张，切换时两张交叉淡入。</summary>
 public sealed partial class DisplayFace : UserControl
 {
-    private static readonly FontFamily s_icons = new("Segoe Fluent Icons,Segoe MDL2 Assets");
     private readonly bool _windowed, _atLeft;
 
     /// <param name="alwaysBlack">没选背景时一律黑底，否则跟随深浅主题。</param>
-    internal DisplayFace(bool windowed, UIElement body, DisplaySettings settings, bool alwaysBlack)
+    internal DisplayFace(bool windowed, UIElement body, DisplaySettings settings, Backdrop picture, bool alwaysBlack)
     {
         InitializeComponent();
         _windowed = windowed;
         Body.Content = body;
-        if (alwaysBlack) Base.Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
-        Backdrop.Background = Chosen(settings);
+        if (alwaysBlack) (RequestedTheme, Base.Background) = (ElementTheme.Dark, new SolidColorBrush(Microsoft.UI.Colors.Black)); // 黑底上的按钮也用深色的样子
+        Behind.Background = Chosen(settings, picture);
         Edge.Visibility = windowed ? Visibility.Visible : Visibility.Collapsed;
-        Edge.CornerRadius = Base.CornerRadius = Backdrop.CornerRadius = new(windowed ? CardLayout.CornerRadius : 0);
+        Edge.CornerRadius = Base.CornerRadius = Behind.CornerRadius = new(windowed ? CardLayout.CornerRadius : 0);
         _atLeft = settings.ActionButtonPosition.Value == ButtonCorner.Left;
         Buttons.HorizontalAlignment = _atLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
     }
 
     /// <summary>最后加的总在最靠角落的位置，所以关闭最后加。</summary>
-    internal Button AddButton(string glyph, string text, Action click, CloseButtonColors? colors = null)
+    /// <param name="name">图标在 <see cref="IconLibrary"/> 里的名字。</param>
+    internal Button AddButton(string name, string text, Action click, CloseButtonColors? colors = null)
     {
-        var icon = new FontIcon { Glyph = glyph, FontFamily = s_icons, FontSize = _windowed ? 16 : 18 };
+        var icon = new FontIcon { Glyph = IconLibrary.Glyph(name), Style = (Style)Application.Current.Resources["LibraryIconStyle"], FontSize = 20 };
         var button = new Button
         {
             Width = _windowed ? 50 : 80, Height = _windowed ? 40 : 65, Padding = new(0), CornerRadius = new(8),
@@ -74,12 +74,12 @@ public sealed partial class DisplayFace : UserControl
     }
 
     /// <summary>设置里另选的背景；没选或图片不在了是 null，露出底色。</summary>
-    private static Brush? Chosen(DisplaySettings settings) => settings.BackgroundMode.Value switch
+    private static Brush? Chosen(DisplaySettings settings, Backdrop picture) => settings.BackgroundMode.Value switch
     {
         BackgroundMode.Solid => new SolidColorBrush(settings.BackgroundColor.Value.ToColor()),
         BackgroundMode.Image when File.Exists(settings.BackgroundImagePath.Value) => new ImageBrush
         {
-            ImageSource = new BitmapImage(new Uri(settings.BackgroundImagePath.Value)),
+            ImageSource = picture.Show(settings.BackgroundImagePath.Value),
             Stretch = settings.BackgroundScale.Value == ImageScale.Stretch ? Stretch.Fill : Stretch.UniformToFill,
             AlignmentY = settings.BackgroundScale.Value switch { ImageScale.CoverTop => AlignmentY.Top, ImageScale.CoverBottom => AlignmentY.Bottom, _ => AlignmentY.Center },
         },

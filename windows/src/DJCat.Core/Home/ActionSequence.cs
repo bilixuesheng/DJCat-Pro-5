@@ -1,3 +1,5 @@
+using DJCat.Core.Diagnostics;
+
 namespace DJCat.Core.Home;
 
 public static class ActionSequence
@@ -22,7 +24,7 @@ public static class ActionSequence
             catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
-                failures.Add($"{action.Label}：{e.Message}");
+                failures.Add($"{action.Label}：{e.Reason()}");
             }
         }
         return failures;

@@ -7,12 +7,22 @@ namespace DJCat.Probe;
 /// <summary>真实的键盘和鼠标输入。</summary>
 internal static class Input
 {
-    public static void Key(VIRTUAL_KEY key)
+    /// <param name="held">按着哪个键（Ctrl、Shift）再按它。</param>
+    public static void Key(VIRTUAL_KEY key, VIRTUAL_KEY held = default)
     {
-        Send(new INPUT { type = INPUT_TYPE.INPUT_KEYBOARD, Anonymous = { ki = new() { wVk = key } } });
+        if (held != default) Send(held, 0);
+        Send(key, 0);
+        Send(key, KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP);
+        if (held != default) Send(held, KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP);
         Thread.Sleep(30);
-        Send(new INPUT { type = INPUT_TYPE.INPUT_KEYBOARD, Anonymous = { ki = new() { wVk = key, dwFlags = KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP } } });
-        Thread.Sleep(60);
+    }
+
+    private static void Send(VIRTUAL_KEY key, KEYBD_EVENT_FLAGS flags)
+    {
+        // 小键盘以外的 Insert、Home、End 要标成扩展键，不然按着 Shift 时会被当成小键盘上的数字。
+        if (key is VIRTUAL_KEY.VK_INSERT or VIRTUAL_KEY.VK_HOME or VIRTUAL_KEY.VK_END) flags |= KEYBD_EVENT_FLAGS.KEYEVENTF_EXTENDEDKEY;
+        Send(new INPUT { type = INPUT_TYPE.INPUT_KEYBOARD, Anonymous = { ki = new() { wVk = key, dwFlags = flags } } });
+        Thread.Sleep(30);
     }
 
     /// <summary>像真鼠标那样送移动，不用 SetCursorPos：那样按住时界面收不到移动。</summary>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="DJCat.App.Projection.ConversionDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    Title="AI 整理 Markdown"
+    PrimaryButtonText="开始整理"
+    CloseButtonText="取消"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False"
+    PrimaryButtonClick="OnPrimary"
+    Closing="OnClosing">
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">760</x:Double>
+    </ContentDialog.Resources>
+    <Grid x:Name="Layout" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="将作业清单或任务填入下面的输入框，即可整理为标准 Markdown 格式。" TextWrapping="Wrap" />
+        <InfoBar x:Name="Problem" Grid.Row="1" Severity="Error" />
+        <TextBox x:Name="Input" Grid.Row="2" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="在此输入要整理的内容" AutomationProperties.Name="要整理的内容" TextChanged="OnTextChanged" />
+        <Grid x:Name="Glow" Grid.Row="2" IsHitTestVisible="False" />
+        <TextBlock x:Name="QuotaText" Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Grid>
+</ContentDialog>

@@ -1,16 +1,34 @@
+using System.Runtime.InteropServices;
 using DJCat.App.Home;
+using DJCat.App.Display;
 using DJCat.App.Projection;
 using DJCat.App.Shell;
+using DJCat.App.Timers;
+using DJCat.Core;
+using DJCat.Core.AI;
+using DJCat.Core.AppStore;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
+using DJCat.Core.Markdown;
+using DJCat.Core.Network;
+using DJCat.Core.Projection;
+using DJCat.Core.Schedule;
 using DJCat.Core.Settings;
+using DJCat.Core.Speech;
 using DJCat.Core.Storage;
+using DJCat.Core.Time;
 using DJCat.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace DJCat.App;
+
+/// <summary>一直在的那些东西。</summary>
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
+
+/// <summary>各类 Scheduled Task 和到点时做事的那几样。</summary>
+internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
@@ -20,28 +38,36 @@ public partial class App : Application
     private readonly DataFolder _folder;
     private readonly SingleInstance _instance;
     private readonly bool _silent;
+    private readonly string? _movedFrom;
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private SettingsFile _file = null!;
-    private Theme _theme = null!;
     private TrayIcon _tray = null!;
-    private HomeBoard _board = null!;
-    private CardRunner _runner = null!;
+    private MemoryRelease _memory = null!;
     private MainWindow? _window;
-    private ProjectionWindow? _projection;
+    private readonly Dictionary<Type, DisplayWindow> _displays = []; // 开着的展示窗口，每种至多一扇
+    private readonly CancellationTokenSource _quitting = new();
     private bool _started;
+    private Action? _missed; // 主窗口还没建时要说的一句话，建好了再说
 
-    public App(DataFolder folder, SingleInstance instance, bool silent)
+    /// <param name="movedFrom">刚换了存储模式，原来的数据留在这里。</param>
+    public App(DataFolder folder, SingleInstance instance, bool silent, string? movedFrom)
     {
-        (_folder, _instance, _silent) = (folder, instance, silent);
+        (_folder, _instance, _silent, _movedFrom) = (folder, instance, silent, movedFrom);
         UnhandledException += (_, e) =>
         {
             if (!_started) return; // 还没起来就出错，交给 Program 说明后结束
             e.Handled = true;
             Log.Error("未处理的程序异常", e.Exception);
-            _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", e.Exception.Message, 10);
+            Program.Errors!.Report(e.Exception);
+            var logs = new Button { Content = "打开日志目录" };
+            logs.Click += (_, _) => Services.Keeper.OpenLogs();
+            _window?.Notify(InfoBarSeverity.Error, "软件可能遇到异常", "报错会在联网时自动发给开发者。", 8, logs);
         };
         InitializeComponent();
     }
+
+    /// <summary>界面从这里取长期活着的东西：页面由 Frame 自己新建，构造时传不进参数。</summary>
+    internal static Services Services { get; private set; } = null!;
 
     public AppSettings Settings { get; private set; } = null!;
 
@@ -59,11 +85,23 @@ public partial class App : Application
         _file.SaveFailed += e => Log.Warn("设置存盘失败，稍后再试", e);
         Settings = new AppSettings(_file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
         SettingsMigration.Run(Settings);
-        _theme = new Theme(Settings.Personalization);
 
-        _board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送" }); // 做好一项加一项
-        _runner = new CardRunner(_board);
-        _runner.Failed += failures =>
+        var clock = new Clock(Settings.Time, TimeProvider.System);
+        var board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送", "考试倒计时", "全屏时钟", "定时播报" }); // 做好一项加一项
+        var (web, location) = (Web.Create(), new InstallLocation(Settings.AppStore, _folder.Programs));
+        var images = new ImageCache(_folder.AppStoreCache, web, StoreImage.Check);
+        var (host, messages) = (new AppHost(), new Messages(this));
+        var apps = new ApplicationStore(location, host, RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x86_64");
+        var store = new StoreSession(apps, location, new StoreApi(web, ServerApi.Root), images, Settings.HomePage.PinnedApplicationCards, _folder.AppStoreDownloads, messages);
+        var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
+        store.ImageReady += _ => board.Refresh();
+        var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
+        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, clock, messages), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
+        Services.Sync.Start();
+        _ = Services.Schedule.Scheduler.Run(_quitting.Token); // 主窗口开没开过，到点的任务都有人管
+        CheckIn();
+        TidyStore(apps);
+        Services.Runner.Failed += failures =>
         {
             ShowMainWindow();
             _window!.Notify(InfoBarSeverity.Error, "卡片执行完成但有失败动作", string.Join("；", failures));
@@ -80,10 +118,91 @@ public partial class App : Application
                 case 2: Quit(); break;
             }
         };
+        Settings.Software.AutoRun.Changed += RunAtLogin.Set; // 改不动注册表时照未处理的异常办：记日志、上报、提示
+
+        _memory = Memory();
         _instance.WhenOpenedAgain(() => _queue.TryEnqueue(ShowMainWindow));
 
         _started = true;
-        if (!_silent) ShowMainWindow();
+        // 上次投送着就断电或被关掉了：设了要恢复就接着投，主窗口先不出来。
+        if (new ProjectionRecord(Settings.Projection).Unfinished() is { } unfinished) Project(unfinished);
+        else if (!_silent) ShowMainWindow();
+        if (_silent) _memory.StartedSilently();
+        var (last, before) = (new ProjectionRecord(Settings.Projection).Last?.Content ?? "", DateTime.UtcNow);
+        Task.Run(() => Services.Pasted.Tidy(last, before)); // 出错只记日志
+        if (_movedFrom is not null) TellMoved(_movedFrom);
+        if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
+    }
+
+    /// <summary>告诉服务端这台电脑打开了一次（Last Seen），第一次还会分到 Machine Code。没网时一直重试到成功或退出。</summary>
+    private async void CheckIn()
+    {
+        try { await Services.AI.Register(TimeProvider.System, _quitting.Token); }
+        catch (OperationCanceledException) { }
+    }
+
+    private Schedules Schedule(HttpClient web, Clock clock, Messages messages)
+    {
+        var s = Settings.Schedule;
+        var edge = new EdgeSpeech(web, TimeProvider.System);
+        var audio = new BroadcastQueue(new Speaker(Path.Combine(_folder.App, "Assets", "Sounds"), edge).Play);
+        audio.Failed += (task, e) => messages.Show(NoticeLevel.Error, $"“{task.Name}”播报失败", e is HttpRequestException ? "连不上在线语音，请检查网络连接后重试。" : e.Reason(), 8);
+        audio.Finished += () => Ticker.After(TimeSpan.FromSeconds(2), Platform.Memory.Collect);
+        var broadcasts = new TaskList<BroadcastTask>(s.BroadcastTasks, s.BroadcastTasksEnabled, BroadcastTask.Read, t => t.Write());
+        var scheduler = new Scheduler(clock, TimeProvider.System);
+        scheduler.Add(ScheduledTaskKind.Broadcast, broadcasts, Scheduler.CatchUp, task => _ = audio.Add(task));
+        return new(scheduler, broadcasts, audio, edge);
+    }
+
+    private void TellMoved(string old)
+    {
+        var open = new Button { Content = "打开所在文件夹" };
+        open.Click += (_, _) => ActionRunner.Open(Path.GetDirectoryName(old)!);
+        _window?.Notify(InfoBarSeverity.Success, $"已切换到{(_folder.IsPortable ? "便携版" : "安装版")}", $"原来的数据还留在「{old}」，确认没问题后可以删掉。", 15, open);
+    }
+
+    /// <summary>收拾上次没搬完、没装完的应用，把主页卡片缺的图标补回来。</summary>
+    private async void TidyStore(ApplicationStore apps)
+    {
+        await Services.Relocation.Recover();
+        try { await Task.Run(apps.Recover); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("收拾没装完的应用失败", e); }
+        await Services.Store.RefillPins();
+    }
+
+    /// <summary>应用市场要说的话，显示在主窗口上。</summary>
+    private sealed class Messages(App app) : IMessages
+    {
+        public void Show(NoticeLevel level, string title, string text, int seconds)
+        {
+            void Notify() => app._window!.Notify(level switch { NoticeLevel.Success => InfoBarSeverity.Success, NoticeLevel.Warning => InfoBarSeverity.Warning, NoticeLevel.Error => InfoBarSeverity.Error, _ => InfoBarSeverity.Informational }, title, text, seconds);
+            if (app._window is { AppWindow.IsVisible: true }) Notify();
+            else app._missed = Notify; // 藏在托盘里时说了也没人看见，等打开再说
+        }
+
+        public Task<bool> Ask(string title, string text, string yes) => app._window?.Ask(title, text, yes) ?? Task.FromResult(false);
+    }
+
+    private MemoryRelease Memory()
+    {
+        // 探测不等十分钟，用环境变量把每次等待都换成几秒。
+        TimeSpan? soon = int.TryParse(Environment.GetEnvironmentVariable("DJCAT_RELEASE_SECONDS"), out var seconds) ? TimeSpan.FromSeconds(seconds) : null;
+        var before = Platform.Memory.Now;
+        Ticker timer = null!;
+        var memory = new MemoryRelease(() =>
+        {
+            before = Platform.Memory.Now;
+            if (_window is null) return true;
+            if (!_window.CanRelease) return false;
+            CloseWindow();
+            return true;
+        }, () => _displays.Count > 0, () => _queue.TryEnqueue(DispatcherQueuePriority.Low, () => Task.Run(() => Platform.Memory.Trim(before))), after =>
+        {
+            if (after is null) timer.Stop();
+            else timer.Start(soon ?? after.Value);
+        });
+        timer = new(memory.Tick);
+        return memory;
     }
 
     private static string Name(string custom) => custom.Trim() is { Length: > 0 } name ? name : Program.Name;
@@ -92,34 +211,79 @@ public partial class App : Application
     {
         if (_window is null)
         {
-            _window = new MainWindow(Settings, _theme, _board, _runner, _folder.HomeCardIcons);
+            _window = new MainWindow(Services);
             _window.ProjectionRequested += Project;
+            _window.CountdownRequested += plan => Display(new CountdownWindow(plan, Settings, Services.Theme), Settings.Countdown);
+            _window.ClockRequested += () => Display(new ClockWindow(Services.Clock, Settings, Services.Theme), Settings.Clock, Settings.Clock.StartWindowed.Value);
+            _window.AppWindow.Changed += (window, e) =>
+            {
+                if (!e.DidVisibilityChange || _window is null) return;
+                _memory.WindowChanged(window.IsVisible);
+                if (!window.IsVisible) Platform.Memory.Collect(); // 不等到关窗口那时：开着时收过一遍，关掉的窗口才一次就放得掉
+            };
         }
         _window.Open();
+        _missed?.Invoke();
+        _missed = null;
     }
 
-    private void Project(string title, string content)
+    private void Project(ProjectionSnapshot snapshot)
     {
-        if (_projection is not null) return;
-        Settings.Projection.Title.Value = title;
-        _projection = new ProjectionWindow(title, content, Settings, _theme);
-        _projection.Closed += (_, _) => _projection = null;
-        _projection.EditRequested += ShowMainWindow;
-        _projection.Dismissed += () =>
+        var record = new ProjectionRecord(Settings.Projection);
+        var projection = new ProjectionWindow(snapshot, Settings, Services.Theme, _folder.Root);
+        projection.EditRequested += () =>
         {
-            _window?.ClearContent();
-            if (Settings.Projection.ShowMainWindowAfterClose.Value) ShowMainWindow();
+            record.End();
+            ShowMainWindow();
+            _window!.Edit(snapshot);
         };
-        _projection.Start();
+        projection.Dismissed += () =>
+        {
+            record.End();
+            _window?.LeaveEditor();
+        };
+        record.Begin(snapshot);
+        Display(projection, Settings.Projection);
+    }
+
+    /// <summary>打开一扇展示窗口，主窗口让开；同一种的旧窗口（比如收成了悬浮按钮的）换成这一扇。</summary>
+    private void Display(DisplayWindow window, DisplaySettings settings, bool windowed = false)
+    {
+        var kind = window.GetType();
+        _displays.GetValueOrDefault(kind)?.Close();
+        _displays[kind] = window;
+        window.Closed += (_, _) =>
+        {
+            if (_displays.GetValueOrDefault(kind) == window) _displays.Remove(kind);
+            Ticker.After(TimeSpan.FromSeconds(2), Platform.Memory.Collect); // 等主窗口露面以后再收
+        };
+        window.Dismissed += () =>
+        {
+            _window?.GoHome();
+            if (settings.ShowMainWindowAfterClose.Value) ShowMainWindow();
+        };
+        window.Start(windowed);
         _window?.HideToTray();
+    }
+
+    private void CloseWindow()
+    {
+        var window = _window;
+        _window = null;
+        window?.CloseForGood();
     }
 
     private void Quit()
     {
+        _quitting.Cancel();
+        Services.Schedule.Audio.Stop();
         _tray.Dispose();
-        _runner.Shutdown();
-        _projection?.Close();
-        _window?.CloseForGood();
+        Services.Sync.Stop();
+        Services.Relocation.Stop();
+        Services.Store.Dispose();
+        Services.Runner.Shutdown();
+        foreach (var window in _displays.Values.ToList()) window.Close();
+        CloseWindow();
         try { _file.Dispose(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("退出时设置没能存盘", e); }
         Exit();

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<UserControl
+<Page
     x:Class="DJCat.App.Preferences.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -14,6 +15,6 @@
                 <x:Double x:Key="BreadcrumbBarChevronFontSize">16</x:Double>
             </BreadcrumbBar.Resources>
         </BreadcrumbBar>
-        <Grid x:Name="Stage" Grid.Row="1" />
+        <Frame x:Name="Stage" Grid.Row="1" IsNavigationStackEnabled="False" />
     </Grid>
-</UserControl>
+</Page>

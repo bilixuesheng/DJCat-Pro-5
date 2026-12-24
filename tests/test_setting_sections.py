@@ -714,7 +714,7 @@ class SettingSectionTest(TestCase):
         self.assertFalse(cfg.receiveWinUIPreview.value)
         self.assertIn(
             page.winUIPreviewCard.titleLabel.text(),
-            [suggestion.text for suggestion in page.searchSuggestions("WinUI")],
+            [suggestion.text for suggestion in page.searchSuggestions("C#")],
         )
         for accepted in (False, True):
             with patch("app.view.pages.setting_page.MessageBox") as box:

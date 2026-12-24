@@ -1,15 +1,16 @@
+using DJCat.Core.AppStore;
 using DJCat.Core.Settings;
 
 namespace DJCat.Core.Home;
 
-public enum HomeCardSource { Default, Custom }
+public enum HomeCardSource { Default, Custom, Application }
 
 /// <summary>主页上的一张卡片。<see cref="Key"/> 稳定不变，排序、托盘和自动任务都靠它认卡片。</summary>
 public sealed record HomeCard(string Key, HomeCardSource Source, string Title, string Description, CardIcon Icon);
 
 /// <summary>
 /// 主页有哪些卡片、按什么顺序，以及对它们的改动；设置是唯一的来源，这里不另存一份。
-/// 顺序里认不出的卡片（来自应用市场的，或这个版本还没有的功能）留在原来的位置，不因为别的改动而丢。
+/// 顺序里认不出的卡片（这个版本还没有的功能）留在原来的位置，不因为别的改动而丢。
 /// </summary>
 /// <param name="ready">这个版本已经有的 Default Home Card；其余的不出现。</param>
 public sealed class HomeBoard
@@ -36,7 +37,17 @@ public sealed class HomeBoard
         Cards = Read();
         settings.CardOrder.Changed += _ => Refresh();
         settings.VisibleDefaultCards.Changed += _ => Refresh();
-        settings.CustomCards.Changed += _ => Refresh();
+        settings.CustomCards.Changed += cards =>
+        {
+            CustomCards = CustomCard.ReadAll(cards.Node());
+            Refresh();
+        };
+        settings.PinnedApplicationCards.Changed += _ =>
+        {
+            Refresh();
+            // 刚固定的排在最后，位置要存下来。
+            Arrange([.. Cards.Select(c => c.Key)]);
+        };
     }
 
     public IReadOnlyList<HomeCard> Cards { get; private set; }
@@ -46,6 +57,7 @@ public sealed class HomeBoard
     public event Action? Changed;
 
     public CustomCard? Custom(string key) => CustomCards.FirstOrDefault(c => c.Key == key);
+    public PinnedCard? Pinned(string key) => PinnedCard.ReadAll(_settings.PinnedApplicationCards.Value).FirstOrDefault(c => c.Key == key);
 
     /// <summary>主页上的卡片排成 <paramref name="keys"/> 这个顺序。</summary>
     public void Arrange(IReadOnlyList<string> keys)
@@ -62,13 +74,14 @@ public sealed class HomeBoard
         Arrange([.. Cards.Select(c => c.Key)]);
     }
 
-    /// <summary>移除一张卡片；Custom Home Card 就是删掉。</summary>
+    /// <summary>移除一张卡片；Custom Home Card 就是删掉，Application Home Card 是取消固定，应用还在。</summary>
     public void Remove(string key)
     {
         _settings.CardOrder.Value = new(_settings.CardOrder.Value.Where(k => k != key));
         _settings.VisibleDefaultCards.Value = new(_settings.VisibleDefaultCards.Value.Where(k => k != key));
         CustomCards = new(CustomCards.Where(c => c.Key != key));
         SaveCustomCards();
+        if (Pinned(key) is not null) _settings.PinnedApplicationCards.Value = PinnedCard.WriteAll(PinnedCard.ReadAll(_settings.PinnedApplicationCards.Value).Where(c => c.Key != key));
     }
 
     /// <summary>新建，或者换掉 ID 相同的那一张。</summary>
@@ -82,7 +95,8 @@ public sealed class HomeBoard
 
     private void SaveCustomCards() => _settings.CustomCards.Value = new(CustomCard.WriteAll(CustomCards).ToJsonString());
 
-    private void Refresh()
+    /// <summary>重新读一遍卡片；应用的图片下回来以后也要调，设置没变，图标变了。</summary>
+    public void Refresh()
     {
         var cards = Read();
         if (Cards.SequenceEqual(cards)) return;
@@ -93,7 +107,8 @@ public sealed class HomeBoard
     private HomeCard[] Read()
     {
         var cards = _ready.Where(c => _settings.VisibleDefaultCards.Value.Contains(c.Key))
-            .Concat(CustomCards.Select(c => new HomeCard(c.Key, HomeCardSource.Custom, c.Title, c.Description, c.Icon))).ToList();
+            .Concat(CustomCards.Select(c => new HomeCard(c.Key, HomeCardSource.Custom, c.Title, c.Description, c.Icon)))
+            .Concat(PinnedCard.ReadAll(_settings.PinnedApplicationCards.Value).Select(c => new HomeCard(c.Key, HomeCardSource.Application, c.Title, c.Description, new(IconLibrary.Fallback, File.Exists(c.IconPath) ? c.IconPath : null)))).ToList();
         var order = _settings.CardOrder.Value.Distinct().ToList();
         return [.. cards.OrderBy(c => order.IndexOf(c.Key) is >= 0 and var i ? i : int.MaxValue)];
     }

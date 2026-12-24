@@ -14,6 +14,9 @@ public static class CardLayout
     /// <summary>窗口化的初始位置：工作区正中，长宽各一半。</summary>
     public static Box Windowed(Box work) => new(work.X + work.Width / 4, work.Y + work.Height / 4, work.Width / 2, work.Height / 2);
 
+    /// <summary>考试倒计时和全屏时钟窗口化的初始位置：工作区正中，大小固定。</summary>
+    public static Box WindowedTimer(Box work) => new(work.X + (work.Width - 600) / 2, work.Y + (work.Height - 190) / 2, 600, 190);
+
     /// <summary>收起后 Floating Button 的初始位置。</summary>
     public static Box FloatingButton(Box work, bool atLeft) =>
         new(atLeft ? work.X + 50 : work.Right - 150, work.Bottom - 150, ButtonSize, ButtonSize);

@@ -29,6 +29,7 @@ internal static class ShellProbe
         var shot = Screen.Capture();
         shot.Save(Path.Combine(shots, "shell-dark.png"));
         var rect = target.Windows().First(w => w.Handle == window).Rect;
+        Check("默认大小和 Pro 5 一样", Seen(window) is { Width: 800, Height: 450 }, $"{Seen(window).Width} × {Seen(window).Height}");
         var inside = shot[Math.Clamp(rect.left + 20, 0, shot.Width - 1), Math.Clamp((rect.top + rect.bottom) / 2, 0, shot.Height - 1)]; // 侧边栏
         Check("深色主题", inside.R < 80 && inside.G < 80 && inside.B < 80, $"侧边栏是 {inside}");
 
@@ -62,6 +63,14 @@ internal static class ShellProbe
 
         var log = target.Log();
         Check("日志里没有错误", log.Length > 0 && !log.Contains("| ERROR"), log);
+    }
+
+    /// <summary>窗口看得见的那一块，不算外面那圈看不见的边。</summary>
+    private static unsafe RECT Seen(nint window)
+    {
+        RECT seen;
+        PInvoke.DwmGetWindowAttribute(new HWND(window), Windows.Win32.Graphics.Dwm.DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, &seen, (uint)sizeof(RECT)).ThrowOnFailure();
+        return seen;
     }
 
     private static void OpenAgain(Target target)

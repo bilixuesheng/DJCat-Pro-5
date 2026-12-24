@@ -9,15 +9,17 @@ namespace DJCat.App.Preferences;
 /// <summary>Setting Card 的内容：图标、标题、说明和右边的控件。标题放不下时省略，说明放不下时换行。底板由外面给。</summary>
 public sealed partial class SettingCard : UserControl
 {
-    public SettingCard(string icon, string title, string description, FrameworkElement side)
+    public SettingCard(string icon, string title, string description, FrameworkElement? side)
     {
         InitializeComponent();
         Icon.Glyph = IconLibrary.Glyph(icon);
-        TitleText.Text = title;
-        DescriptionText.Text = description;
+        Label(title, description);
         Side.Content = side;
         AutomationProperties.SetAccessibilityView(Icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        IsEnabledChanged += (_, _) => Icon.Opacity = TitleText.Opacity = DescriptionText.Opacity = IsEnabled ? 1 : 0.4; // 右边的控件自己会变灰
     }
+
+    internal void Label(string title, string description) => (TitleText.Text, DescriptionText.Text) = (title, description);
 
     /// <summary>进入下一级的一行。</summary>
     internal static Button Entry(SettingSection section, Action open)
@@ -32,10 +34,11 @@ public sealed partial class SettingCard : UserControl
 
     internal static FrameworkElement For(SettingItem item, Bindings bindings)
     {
-        var card = new SettingCard(item.Icon, item.Title, item.Description, item.Control(bindings));
+        var card = new SettingCard(item.Icon, item.Title, item.Description, item.Control?.Invoke(bindings));
+        item.Describe?.Invoke(bindings, text => card.DescriptionText.Text = text);
         if (item.Details is null) return card;
+        card.Margin = new(-16, 0, 0, 0); // 展开卡片的表头自带 16 的左边距，抵掉才和别的卡片对齐
         var expander = new Expander { Header = card, Content = item.Details(bindings), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        expander.Resources["ExpanderHeaderPadding"] = new Thickness(0); // 卡片自己有留白，图标才和别的卡片对齐
         AutomationProperties.SetName(expander, item.Title);
         return expander;
     }

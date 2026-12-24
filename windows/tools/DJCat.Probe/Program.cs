@@ -1,38 +1,40 @@
 using System.IO;
 using DJCat.Probe;
 
-// 用法：DJCat.Probe <shell|settings|home|display> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store|schedule|tour> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
+if (args is ["drag-source", .. var files]) return PasteProbe.OfferDrag(files); // 它自己启动的那一份
 var (what, exe, shots) = (args[0], args[1], args[2]);
 Directory.CreateDirectory(shots);
-using var target = new Target(exe);
+using var target = new Target(exe) { IsOrdinary = what == "paste" };
 // 卡死时也要留下截图和日志，不能等 CI 掐掉。
 using var watchdog = new Timer(_ =>
 {
     Console.WriteLine($"超过 {clock.Elapsed.TotalSeconds:F0} 秒没做完");
     Report();
     Environment.Exit(2);
-}, null, TimeSpan.FromSeconds(150), Timeout.InfiniteTimeSpan);
+}, null, TimeSpan.FromSeconds(what is "data" or "tour" ? 300 : 150), Timeout.InfiniteTimeSpan);
 try
 {
-    switch (what)
+    Action<Target, string> run = what switch
     {
-        case "shell": ShellProbe.Run(target, shots); break;
-        case "settings":
-            Screen.TryResize(1920, 1080);
-            SettingsProbe.Run(target, shots);
-            break;
-        case "home":
-            Screen.TryResize(1920, 1080);
-            HomeProbe.Run(target, shots);
-            break;
-        case "display":
-            Screen.TryResize(1920, 1080);
-            DisplayProbe.Run(target, shots);
-            break;
-        default: throw new ProbeFailed($"不认识的探测：{what}");
-    }
+        "shell" => ShellProbe.Run,
+        "settings" => SettingsProbe.Run,
+        "home" => HomeProbe.Run,
+        "display" => DisplayProbe.Run,
+        "projection" => ProjectionProbe.Run,
+        "paste" => PasteProbe.Run,
+        "timers" => TimersProbe.Run,
+        "data" => DataProbe.Run,
+        "ai" => AIProbe.Run,
+        "store" => StoreProbe.Run,
+        "schedule" => ScheduleProbe.Run,
+        "tour" => TourProbe.Run,
+        _ => throw new ProbeFailed($"不认识的探测：{what}"),
+    };
+    if (what != "shell") Screen.TryResize(1920, 1080);
+    run(target, shots);
     if (ShellProbe.Failures.Count > 0) throw new ProbeFailed(string.Join("、", ShellProbe.Failures));
     return 0;
 }

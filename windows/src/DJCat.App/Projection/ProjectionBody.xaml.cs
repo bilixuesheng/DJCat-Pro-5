@@ -1,8 +1,9 @@
+using DJCat.App.Markdown;
 using DJCat.App.Shell;
+using DJCat.Core.Projection;
 using DJCat.Core.Theming;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace DJCat.App.Projection;
@@ -10,17 +11,16 @@ namespace DJCat.App.Projection;
 /// <summary>投送的标题和正文。全屏时手指和滚轮滚动正文；窗口化时拖正文是移动窗口，只有滚动条能滚。</summary>
 public sealed partial class ProjectionBody : UserControl
 {
-    internal ProjectionBody(string title, string content, bool windowed, Argb themeColor, ProjectionBody? previous)
+    internal ProjectionBody(ProjectionSnapshot snapshot, bool windowed, Argb themeColor, Pictures pictures, ProjectionBody? previous)
     {
         InitializeComponent();
-        (TitleText.Text, ContentText.Text) = (title, content);
+        TitleText.Text = snapshot.Title;
+        Touchable.Children.Add(snapshot.IsMarkdown
+            ? new MarkdownView(snapshot.Content, pictures, large: true, inert: windowed)
+            : new TextBlock { Text = snapshot.Content, FontSize = 34.67, LineHeight = 44, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextWrapping = TextWrapping.Wrap });
         ActualThemeChanged += (_, _) => Tint();
         Loaded += (_, _) => Tint();
-        if (windowed)
-        {
-            Touchable.ManipulationMode = ManipulationModes.None; // 不让滚动区接走手指，事件冒泡给窗口去拖
-            Touchable.PointerWheelChanged += (_, e) => e.Handled = true;
-        }
+        if (windowed) MarkdownView.Still(Touchable); // 事件冒泡给窗口去拖
         if (previous is not null)
         {
             var offset = previous.Scroller.VerticalOffset;

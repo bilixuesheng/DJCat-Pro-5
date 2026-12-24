@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="DJCat.App.Store.AllPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:store="using:DJCat.App.Store"
+    NavigationCacheMode="Required">
+    <ScrollViewer x:Name="Scroller">
+        <StackPanel Padding="20,0,20,24" Spacing="8">
+            <store:AdBanner x:Name="Ads" />
+            <SelectorBar x:Name="Categories" Margin="-12,0,0,0" SelectionChanged="OnCategory">
+                <SelectorBarItem x:Name="RecommendedItem" Text="推荐" FontSize="16" />
+                <SelectorBarItem x:Name="EveryItem" Text="全部" FontSize="16" />
+            </SelectorBar>
+            <store:EmptyCard x:Name="Empty" />
+            <Frame x:Name="Turner" IsNavigationStackEnabled="False" />
+            <PipsPager x:Name="Pager" HorizontalAlignment="Center" Margin="0,6,0,0" PreviousButtonVisibility="Visible" NextButtonVisibility="Visible" SelectedIndexChanged="OnPage">
+                <PipsPager.Transitions>
+                    <!-- 两页的行数不同时滑到新的位置，不跳。 -->
+                    <RepositionThemeTransition />
+                </PipsPager.Transitions>
+            </PipsPager>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

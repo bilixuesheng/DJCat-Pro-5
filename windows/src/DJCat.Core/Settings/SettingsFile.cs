@@ -12,7 +12,7 @@ namespace DJCat.Core.Settings;
 /// </summary>
 public sealed class SettingsFile : IDisposable
 {
-    private static readonly JsonSerializerOptions Format = new()
+    internal static readonly JsonSerializerOptions Format = new()
     {
         WriteIndented = true, IndentSize = 4, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
@@ -87,6 +87,22 @@ public sealed class SettingsFile : IDisposable
         {
             if (_root[group] is not JsonObject section) _root[group] = section = [];
             section[name] = value;
+            _dirty = true;
+        }
+        _wake.Set();
+    }
+
+    /// <summary>每一项的内容都经 <paramref name="change"/> 改一遍，连这个版本还不认识的也改；<paramref name="except"/> 里的不动。</summary>
+    public void Rewrite(Func<JsonNode?, JsonNode?> change, params Setting[] except)
+    {
+        foreach (var setting in _settings.Except(except)) setting.Rewrite(change);
+        lock (_lock)
+        {
+            foreach (var (group, section) in _root)
+            {
+                if (section is not JsonObject items) continue;
+                foreach (var name in items.Select(i => i.Key).Where(n => !_settings.Exists(s => s.Group == group && s.Name == n)).ToList()) items[name] = change(items[name]);
+            }
             _dirty = true;
         }
         _wake.Set();

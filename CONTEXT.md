@@ -346,8 +346,8 @@ _Avoid_: 补丁版、预发布（kb 不是 pre，排序在正式版之后而不�
 接替 DJCat Pro 5 的下一代客户端，界面换成 Windows 原生的 WinUI。布局、功能和操作流程与 Pro 5 相同，沿用同一个 App Data Directory；Client Version 从 6.0.0 起。
 _Avoid_: WinUI 版（只在和 Pro 5 对比时用）、新 UI、皮肤（换的是整个客户端，不只是外观）
 
-**WinUI Preview（WinUI 预览体验版）**:
-Pro 6 转正之前发给自愿用户的版本，版本号带 `-pre`。Pro 5 里打开「接收 WinUI 预览体验版的更新」后，Client Update 才会提示它；更新过去以后，不重新安装就不能退回 Pro 5。默认关。
+**WinUI Preview（WinUI 预览体验版，界面上叫「C# 通道」）**:
+Pro 6 转正之前发给自愿用户的版本，版本号带 `-pre`。Pro 5 里打开「接收 C# 通道的更新」后，Client Update 才会提示它；更新过去以后，不重新安装就不能退回 Pro 5。默认关。
 _Avoid_: 测试版、内测版、KB Release（那是正式版之后的修订）
 
 **Promotion（转正）**:

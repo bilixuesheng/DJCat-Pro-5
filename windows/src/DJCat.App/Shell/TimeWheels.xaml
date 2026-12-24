@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Shell.TimeWheels"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
+    xmlns:shell="using:DJCat.App.Shell"
+    KeyDown="OnKey">
+    <UserControl.Resources>
+        <Style x:Key="AnswerStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Plate" Background="{ThemeResource SubtleFillColorTransparentBrush}" CornerRadius="{ThemeResource ControlCornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Plate.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Plate.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <!-- 尺寸和画笔照系统的 TimePickerFlyoutPresenter。 -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="354" />
+            <RowDefinition Height="41" />
+        </Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <shell:Wheel x:Name="Hours" Grid.Column="0" />
+            <shell:Wheel x:Name="Minutes" Grid.Column="2" />
+            <shell:Wheel x:Name="Seconds" Grid.Column="4" />
+            <Border Grid.ColumnSpan="5" Height="40" Margin="4,2" VerticalAlignment="Center" CornerRadius="{ThemeResource ControlCornerRadius}" Background="{ThemeResource TimePickerFlyoutPresenterHighlightFill}" IsHitTestVisible="False" />
+            <!-- 盖在主题色上的那一截字换成反色，滚动时一半在里一半在外也对。 -->
+            <primitives:MonochromaticOverlayPresenter x:Name="HoursOverlay" Grid.Column="0" Height="40" Margin="3,0" VerticalAlignment="Center" ReplacementColor="{ThemeResource TimePickerFlyoutPresenterHighlightForegroundColor}" IsHitTestVisible="False" />
+            <primitives:MonochromaticOverlayPresenter x:Name="MinutesOverlay" Grid.Column="2" Height="40" Margin="3,0" VerticalAlignment="Center" ReplacementColor="{ThemeResource TimePickerFlyoutPresenterHighlightForegroundColor}" IsHitTestVisible="False" />
+            <primitives:MonochromaticOverlayPresenter x:Name="SecondsOverlay" Grid.Column="4" Height="40" Margin="3,0" VerticalAlignment="Center" ReplacementColor="{ThemeResource TimePickerFlyoutPresenterHighlightForegroundColor}" IsHitTestVisible="False" />
+            <Rectangle Grid.Column="1" Width="1" Fill="{ThemeResource TimePickerFlyoutPresenterSpacerFill}" IsHitTestVisible="False" />
+            <Rectangle Grid.Column="3" Width="1" Fill="{ThemeResource TimePickerFlyoutPresenterSpacerFill}" IsHitTestVisible="False" />
+        </Grid>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Rectangle Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Fill="{ThemeResource TimePickerFlyoutPresenterSpacerFill}" />
+            <Button Style="{StaticResource AnswerStyle}" Margin="4,5,2,4" AutomationProperties.Name="确定" Click="OnAccept">
+                <FontIcon Glyph="&#xE8FB;" FontSize="16" />
+            </Button>
+            <Button Grid.Column="1" Style="{StaticResource AnswerStyle}" Margin="2,5,4,4" AutomationProperties.Name="取消" Click="OnDismiss">
+                <FontIcon Glyph="&#xE711;" FontSize="16" />
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -15,10 +15,30 @@ internal sealed class Target(string exe) : IDisposable
     public string Data => Path.Combine(Folder, "DJCatPro");
     public string SettingsFile => Path.Combine(Data, "UserConfig.json");
     public Process Process { get; private set; } = null!;
+    /// <summary>电教猫连哪个服务端；平时哪里都连不上，不碰线上的。</summary>
+    public string Server { get; set; } = "http://127.0.0.1:9";
+
+    /// <summary>
+    /// 像普通用户那样启动。CI 上的账号是管理员，启动的程序也是，而 WinUI 的拖放在管理员权限下不能用
+    /// （https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.uielement.startdragasync）。
+    /// </summary>
+    public bool IsOrdinary { get; init; }
 
     public void Start(params string[] arguments) => Process = Launch(arguments);
 
-    public Process Launch(params string[] arguments) => Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments) { UseShellExecute = false })!;
+    public Process Launch(params string[] arguments) => IsOrdinary ? Ordinary.Start(Path.GetFullPath(exe), arguments, Server) : Process.Start(new ProcessStartInfo(Path.GetFullPath(exe), arguments)
+    {
+        UseShellExecute = false,
+        Environment = { ["DJCATAI_API_BASE_URL"] = Server },
+    })!;
+
+    /// <summary>它退出以后自己又打开了一个，以后看那一个。</summary>
+    public void Follow()
+    {
+        var old = Process;
+        if (!old.WaitForExit(20_000)) throw new ProbeFailed("没有退出");
+        Process = Wait("自己重新打开", () => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).FirstOrDefault(p => p.Id != old.Id), 30);
+    }
 
     /// <summary>这个进程现在看得见的顶层窗口。</summary>
     public unsafe IReadOnlyList<(nint Handle, string Title, RECT Rect)> Windows()
@@ -70,7 +90,7 @@ internal sealed class Target(string exe) : IDisposable
 
     public void Dispose()
     {
-        try { if (!Process.HasExited) Process.Kill(); }
+        try { if (Process?.HasExited == false) Process.Kill(); }
         catch (InvalidOperationException) { }
     }
 }

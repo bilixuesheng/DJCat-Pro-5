@@ -1971,7 +1971,7 @@ class MainWindow(MSFluentWindow):
             icon=FIF.UPDATE,
             title=f"检测到新版本: v{latestVersion}",
             content=(
-                "WinUI 预览体验版，更新后除非重新安装，否则不能退回"
+                "C# 通道的预览版，更新后除非重新安装，否则不能退回"
                 if self._isPreviewVersion(latestVersion)
                 else "请及时下载更新以体验最新功能"
             ),

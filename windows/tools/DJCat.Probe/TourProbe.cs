@@ -1,0 +1,189 @@
+using System.IO;
+using System.Text.Json.Nodes;
+using System.Windows.Automation;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
+using static DJCat.Probe.ShellProbe;
+
+namespace DJCat.Probe;
+
+/// <summary>窗口是默认大小、设置是默认值时，每一页、每一级设置、每种对话框和展示窗口各截一张，给人看。</summary>
+internal static class TourProbe
+{
+    // 设置的各级；上一级用“›”隔开。
+    private static readonly string[] Sections = ["全屏投送", "全屏投送›背景", "全屏投送›AI 整理", "考试倒计时", "考试倒计时›背景", "全屏时钟", "全屏时钟›背景", "时间", "个性化", "个性化›外观", "个性化›主页横幅", "应用", "应用›应用市场", "关于"];
+
+    public static void Run(Target target, string shots)
+    {
+        using var server = new StoreServer(Directory.CreateTempSubdirectory().FullName);
+        target.Server = StoreServer.Address;
+        Directory.CreateDirectory(target.Data);
+        var ui = new Ui(target, shots, "tour");
+        var count = 0;
+        Walk("Light", full: true);
+        Walk("Dark", full: false);
+        var log = target.Log();
+        Check("日志里没有错误", !log.Contains("| ERROR"), log);
+
+        void Walk(string theme, bool full)
+        {
+            if (File.Exists(target.SettingsFile)) File.Delete(target.SettingsFile);
+            File.WriteAllText(target.SettingsFile, new JsonObject { ["Personalization"] = new JsonObject { ["ThemeMode"] = theme }, ["HomePage"] = new JsonObject { ["SchemaVersion"] = 3 } }.ToJsonString());
+            ui.Start();
+            Window("主页");
+            if (full)
+            {
+                ui.Tap("调整卡片顺序", ControlType.Button);
+                Window("主页-调整卡片");
+                ui.Tap("新建主页卡片", ControlType.Button);
+                Window("主页-新建菜单");
+                ui.Tap("自定义", ControlType.MenuItem);
+                Window("主页-新建卡片");
+                ui.Tap("选择图标", ControlType.Button);
+                Window("主页-选择图标");
+                for (var i = 0; i < 2; i++) // 先回到新建卡片，再关掉
+                {
+                    Input.Key(VIRTUAL_KEY.VK_ESCAPE);
+                    Thread.Sleep(600);
+                }
+                ui.Tap("完成调整", ControlType.Button);
+                ui.Scroll(100);
+                Window("主页-下半");
+            }
+
+            ui.Tap("应用下载");
+            Thread.Sleep(1500); // 图片
+            if (full) Window("应用下载-已安装");
+            ui.Tap("全部应用");
+            Window("应用下载-全部应用");
+            Below("应用下载-全部应用");
+            ui.Scroll(0);
+            Go("画板");
+            Window("应用下载-详情");
+            ui.Tap("返回应用列表", ControlType.Button);
+            if (full)
+            {
+                ui.Tap("特别鸣谢");
+                Window("特别鸣谢");
+                Below("特别鸣谢");
+            }
+
+            ui.Tap("设置");
+            Window("设置");
+            Below("设置");
+            foreach (var section in full ? Sections : ["时间", "个性化›外观"])
+            {
+                var route = section.Split('›');
+                foreach (var name in route) Go(name);
+                Window($"设置-{string.Join('-', route)}");
+                Below($"设置-{string.Join('-', route)}");
+                ui.Tap("设置", ControlType.Button); // 面包屑
+            }
+
+            Card("全屏投送");
+            ui.Tap("导入");
+            ui.Tap("中午作业模板");
+            Window("全屏投送");
+            if (full)
+            {
+                ui.Tap("MarkdownBox");
+                ui.Tap("OrganizeBox");
+                Window("全屏投送-整理并投送");
+                ui.Tap("AI 整理 Markdown", ControlType.Button);
+                Thread.Sleep(500);
+                Window("全屏投送-AI 整理");
+                ui.Tap("取消", ControlType.Button);
+                ui.Tap("OrganizeBox");
+                Thread.Sleep(300);
+            }
+            ui.Tap("ProjectButton");
+            Showing("投送", "投送窗口");
+
+            Card("考试倒计时");
+            Window("考试倒计时");
+            if (full)
+            {
+                Go("倒计时时长：1时0分0秒");
+                Window("考试倒计时-选时间");
+                Input.Key(VIRTUAL_KEY.VK_ESCAPE);
+                Thread.Sleep(400);
+            }
+            ui.Tap("开始倒计时");
+            Showing("考试倒计时", "倒计时窗口");
+            Card("全屏时钟");
+            Showing("全屏时钟", "时钟窗口");
+
+            Card("定时播报");
+            if (full) Window("定时播报-没有任务");
+            ui.Tap("添加播报任务", ControlType.Button);
+            if (full)
+            {
+                Window("定时播报-添加");
+                ui.Pick("播报类型", "Edge TTS（需要联网）");
+                ui.Scroll(100);
+                Window("定时播报-添加-下半");
+            }
+            ui.Tap("添加", ControlType.Button);
+            Window("定时播报");
+            ui.Expand("未命名任务");
+            Window("定时播报-展开");
+            Below("定时播报-展开");
+            target.Process.Kill();
+            target.Process.WaitForExit();
+        }
+
+        void Card(string card)
+        {
+            ui.Tap("主页", ControlType.RadioButton);
+            Go(card);
+        }
+
+        void Go(string button)
+        {
+            ui.Reveal(button);
+            ui.Tap(button, ControlType.Button);
+        }
+
+        void Window(string name)
+        {
+            Thread.Sleep(700);
+            var rect = target.Windows().First(w => w.Handle == ui.Window).Rect;
+            Save(name, Screen.Capture().Crop(rect.left - 8, rect.top - 8, rect.right + 8, rect.bottom + 8));
+        }
+
+        // 一屏放不下的，滚到底再来一张。
+        void Below(string name)
+        {
+            if (!ui.CanScroll) return;
+            ui.Scroll(100);
+            Window(name + "-下半");
+        }
+
+        // 一打开是全屏，再切成窗口化，最后关掉。
+        void Showing(string title, string name)
+        {
+            var window = Target.Wait(name, () => target.Windows().FirstOrDefault(w => w.Title == title).Handle);
+            Thread.Sleep(900);
+            Save(name + "-全屏", Screen.Capture());
+            Press("窗口化");
+            Thread.Sleep(900);
+            Save(name + "-窗口化", Screen.Capture());
+            Press("关闭");
+            Thread.Sleep(600);
+            if (target.Windows().Any(w => w.Title == title))
+            {
+                Save(name + "-退出前询问", Screen.Capture());
+                TimersProbe.Confirm(target, "关闭");
+            }
+            Target.Wait("回到主窗口", target.MainWindow);
+            Thread.Sleep(600);
+
+            void Press(string button)
+            {
+                var (x, y) = Ui.Center(Target.Find(window, button, ControlType.Button));
+                Input.Click(x, y);
+            }
+        }
+
+        void Save(string name, Shot shot) => shot.Save(Path.Combine(shots, $"tour-{++count:00}-{name}.png"));
+    }
+}

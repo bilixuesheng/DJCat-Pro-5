@@ -28,10 +28,12 @@ NIN_SELECT
 // 内存
 SetProcessWorkingSetSize
 EmptyWorkingSet
+HeapSetInformation
 GetSystemMetrics
 NOTIFYICON_VERSION_4
 TRACK_POPUP_MENU_FLAGS
 GetDpiForMonitor
+GetSystemMetricsForDpi
 
 // 展示窗口
 SetWindowSubclass
@@ -40,6 +42,7 @@ DefSubclassProc
 SetWindowLongPtr
 GetWindowLongPtr
 SetWindowPos
+IsIconic
 ShowWindow
 SetWindowRgn
 CreateRectRgn
@@ -71,3 +74,36 @@ GetDC
 ReleaseDC
 GetObject
 BITMAP
+
+// 提示音
+PlaySound
+
+// 机器标识
+UuidCreateSequential
+
+// 应用市场：找进程、关进程、叫出窗口
+EnumProcesses
+OpenProcess
+TerminateProcess
+WaitForSingleObject
+QueryFullProcessImageName
+CreateFile
+GetFinalPathNameByHandle
+EnumWindows
+IsWindowVisible
+GetWindow
+GetWindowTextLength
+GetWindowThreadProcessId
+BringWindowToTop
+WM_USER
+WIN32_ERROR
+
+// 退出以后的进度窗口
+TaskDialogIndirect
+TASKDIALOG_MESSAGES
+TASKDIALOG_ELEMENTS
+TASKDIALOG_NOTIFICATIONS
+SendMessage
+MESSAGEBOX_RESULT
+S_OK
+S_FALSE

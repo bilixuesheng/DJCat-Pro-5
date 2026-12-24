@@ -1,0 +1,675 @@
+{
+ "versions": [
+  [
+   "0"
+  ],
+  [
+   "1.0.0-rc.1"
+  ],
+  [
+   "1.0.0-rc.2"
+  ],
+  [
+   "1.0.0-rc.10"
+  ],
+  [
+   "1.0",
+   "1.0.0",
+   "v1",
+   "1.0.0+build7"
+  ],
+  [
+   "1.0.0-kb1"
+  ],
+  [
+   "1.0.1"
+  ],
+  [
+   "1.0b2"
+  ],
+  [
+   "1.1.0"
+  ],
+  [
+   "1.9.0"
+  ],
+  [
+   "1.10"
+  ],
+  [
+   "2.0.0"
+  ],
+  [
+   " V3.0 "
+  ],
+  [
+   "5.1.4-alpha"
+  ],
+  [
+   "5.1.4-pre.1"
+  ],
+  [
+   "5.1.4"
+  ],
+  [
+   "5.1.4-kb20260901"
+  ],
+  [
+   "5.1.4-kb20260914"
+  ],
+  [
+   "2026.09",
+   "2026.9.0"
+  ],
+  [
+   "99999999999999999999.1"
+  ],
+  [
+   "abc 3"
+  ],
+  [
+   "beta"
+  ],
+  [
+   "r9"
+  ],
+  [
+   "r12"
+  ]
+ ],
+ "folders": {
+  "demo": true,
+  "Demo App": true,
+  "../Demo App": false,
+  "Demo/App": false,
+  "Demo\\App": false,
+  "CON": false,
+  "con": false,
+  "LPT1.tools": false,
+  "LPT10": true,
+  "Demo.": false,
+  "Demo ": false,
+  " demo": false,
+  ".demo": false,
+  "_demo": false,
+  "中文": false,
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": true,
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": false,
+  "": false,
+  "a.b-c_d": true,
+  "COM0": true
+ },
+ "entries": {
+  "root/app.exe": [
+   "root",
+   "app.exe"
+  ],
+  "../escape.exe": null,
+  "root/CON.txt": null,
+  "/abs": null,
+  "C:/x": null,
+  "C:x": null,
+  "a\\b.txt": [
+   "a",
+   "b.txt"
+  ],
+  "\\\\server\\x": null,
+  "./a": [
+   "a"
+  ],
+  "a//b": [
+   "a",
+   "b"
+  ],
+  "a/./b": [
+   "a",
+   "b"
+  ],
+  ".": null,
+  "": null,
+  "a/../b": null,
+  "a:b": null,
+  "a?.txt": null,
+  "a/b ": null,
+  "a/b.": null,
+  "a/": [
+   "a"
+  ],
+  "目录/程序.exe": [
+   "目录",
+   "程序.exe"
+  ],
+  "a\tb": null,
+  "nul": null,
+  "a/aux.d/b": null,
+  "x/COM5": null,
+  "é/ü": [
+   "é",
+   "ü"
+  ]
+ },
+ "programs": {
+  "app.exe": [
+   "app.exe"
+  ],
+  "bin/app.EXE": [
+   "bin",
+   "app.EXE"
+  ],
+  "bin\\app.exe": [
+   "bin",
+   "app.exe"
+  ],
+  "bad?.exe": null,
+  "CON.exe": null,
+  "folder./app.exe": null,
+  "app.bat": null,
+  "/app.exe": null,
+  "\\app.exe": null,
+  "C:\\app.exe": null,
+  "../app.exe": null,
+  "a//b.exe": null,
+  "a/./b.exe": null,
+  ".exe": [
+   ".exe"
+  ],
+  "a b/程序.exe": [
+   "a b",
+   "程序.exe"
+  ],
+  "app.exe ": null,
+  "a|b.exe": null
+ },
+ "addresses": {
+  "https://example.test/a.png": "https://example.test/a.png",
+  " HTTPS://Example.test/A?b=c ": "https://Example.test/A?b=c",
+  "http://example.test": null,
+  "https://": null,
+  "https://user@example.test": null,
+  "https://user:pw@example.test": null,
+  "https://[": null,
+  "ftp://a": null,
+  "example.test": null,
+  "": null,
+  "https://a\nb": null,
+  "https://例子.测试/图.png": "https://例子.测试/图.png"
+ },
+ "images": {
+  "https://example.test/icon.png": "83975c1fda2bf5c5a5cd699fb7fa93ecae94f4ddaefc11937aa86b58afd48bab.png",
+  "https://example.test/icon.ICO?revision=2": "352160a678ccaf1a7548194aaca653bf4290e338827dbc98466fc665cb085a02.png",
+  "https://example.test/a.webp#x": "a6d6c26714be3437c64e7b93ca641c7f856e7617ac4801cd3a620293425880d0.webp",
+  "https://example.test/icon": "cad740f1c955ccdf83cf6b02575504e043174c443889c2fb3932093a80a35648.img",
+  "https://example.test/a.tiff": "3c436a3462347f3ae5cde6a502e5c40731c5f384ca6309fea842216dbd2d08ee.img",
+  "https://example.test/图标.JPEG?x=a.png": "6cc37d76c47e8ce5863087c43ab99f80aefcae46b20fc58a8a0c16f06ce5f08b.jpeg"
+ },
+ "live": [
+  {
+   "action": {
+    "type": "url",
+    "target": "https://example.test/a"
+   },
+   "live": true
+  },
+  {
+   "action": {
+    "type": "URL",
+    "target": "http://example.test/a"
+   },
+   "live": false
+  },
+  {
+   "action": {
+    "type": "url",
+    "target": "https://u@example.test"
+   },
+   "live": false
+  },
+  {
+   "action": {
+    "type": "uri",
+    "target": "classisland://app/a"
+   },
+   "live": true
+  },
+  {
+   "action": {
+    "type": "uri",
+    "target": "ClassIsland://app"
+   },
+   "live": true
+  },
+  {
+   "action": {
+    "type": "uri",
+    "target": "other://app"
+   },
+   "live": false
+  },
+  {
+   "action": {
+    "type": "program",
+    "target": "https://example.test"
+   },
+   "live": false
+  },
+  {
+   "action": {
+    "type": "uri"
+   },
+   "live": false
+  }
+ ],
+ "pins": {
+  "raw": [
+   {
+    "app_id": 7,
+    "preset_id": 0,
+    "title": " 课程 ",
+    "description": "说明",
+    "action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    },
+    "install_dir": "demo",
+    "icon_url": "https://a/b.png",
+    "icon_path": "C:\\a.png"
+   },
+   {
+    "app_id": "7",
+    "preset_id": "3",
+    "title": null,
+    "action": {}
+   },
+   {
+    "app_id": 7,
+    "preset_id": 0,
+    "title": "重复",
+    "action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    }
+   },
+   {
+    "app_id": 0,
+    "preset_id": 1,
+    "action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    }
+   },
+   {
+    "app_id": 1,
+    "preset_id": -1,
+    "action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    }
+   },
+   {
+    "app_id": 2,
+    "preset_id": 1
+   },
+   {
+    "preset_id": 1,
+    "action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    }
+   },
+   "坏的"
+  ],
+  "cards": [
+   {
+    "app_id": 7,
+    "preset_id": 0,
+    "title": "课程",
+    "description": "说明",
+    "action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    },
+    "install_dir": "demo",
+    "icon_url": "https://a/b.png",
+    "icon_path": "C:\\a.png"
+   },
+   {
+    "app_id": 7,
+    "preset_id": 3,
+    "title": "",
+    "description": "",
+    "action": {},
+    "install_dir": "",
+    "icon_url": "",
+    "icon_path": ""
+   }
+  ]
+ },
+ "apps": {
+  "catalog": [
+   null,
+   {
+    "id": "bad"
+   },
+   {
+    "id": 1,
+    "name": "没有安装包",
+    "packages": [],
+    "presets": "bad"
+   },
+   {
+    "id": 2,
+    "name": "别的架构",
+    "version": "1",
+    "packages": {
+     "arm64": {
+      "enabled": true
+     }
+    }
+   },
+   {
+    "id": 3,
+    "name": "停用",
+    "packages": {
+     "x86_64": {
+      "enabled": false
+     }
+    }
+   },
+   {
+    "id": 4,
+    "name": "装着旧版",
+    "version": "2.0",
+    "install_dir": "four",
+    "manifest_revision": 1,
+    "packages": {
+     "x86_64": {
+      "enabled": true,
+      "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+     }
+    },
+    "open_action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    },
+    "presets": [
+     {
+      "id": 1,
+      "title": "新"
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "name": "只改了说明",
+    "version": "1.0",
+    "install_dir": "five",
+    "manifest_revision": 3,
+    "developer": "电教猫",
+    "packages": {
+     "x86_64": {
+      "enabled": true
+     }
+    },
+    "open_action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    },
+    "presets": [
+     {
+      "id": 9,
+      "title": "加的",
+      "description": "",
+      "action": {
+       "type": "program",
+       "target": "app.exe",
+       "arguments": {
+        "args": [
+         "--课程"
+        ]
+       }
+      }
+     },
+     "坏的"
+    ]
+   },
+   {
+    "id": 6,
+    "name": "装着但不再支持",
+    "version": "9.0",
+    "install_dir": "six",
+    "packages": {}
+   }
+  ],
+  "installed": {
+   "four": {
+    "id": 4,
+    "name": "旧名字",
+    "version": "1.0",
+    "install_dir": "four",
+    "open_action": {
+     "type": "program",
+     "target": "old.exe"
+    }
+   },
+   "four-old": {
+    "id": 4,
+    "name": "更旧",
+    "version": "0.9",
+    "install_dir": "four"
+   },
+   "five": {
+    "id": 5,
+    "name": "五",
+    "version": "1.0",
+    "install_dir": "别处",
+    "manifest_revision": 2,
+    "open_action": null,
+    "extra": 1
+   },
+   "six": {
+    "id": "6",
+    "name": "六",
+    "version": "1.0",
+    "install_dir": "six"
+   },
+   "local": {
+    "id": 8,
+    "name": "只在本机",
+    "version": "3",
+    "description": "离线",
+    "open_action": {
+     "type": "program",
+     "target": "app.exe",
+     "arguments": {
+      "args": [
+       "--课程"
+      ]
+     }
+    },
+    "presets": [
+     {
+      "id": 2,
+      "title": "预设",
+      "action": {
+       "type": "program",
+       "target": "app.exe",
+       "arguments": {
+        "args": [
+         "--课程"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   ".hidden": {
+    "id": 10,
+    "name": "藏起来的"
+   },
+   "broken": "不是 JSON",
+   "no-id": {
+    "name": "没有编号"
+   }
+  },
+  "synced": 1,
+  "merged": [
+   {
+    "id": 1,
+    "listed": true,
+    "installed": null,
+    "supported": false,
+    "update": false,
+    "action": null,
+    "presets": [],
+    "installed_presets": []
+   },
+   {
+    "id": 2,
+    "listed": true,
+    "installed": null,
+    "supported": false,
+    "update": false,
+    "action": null,
+    "presets": [],
+    "installed_presets": []
+   },
+   {
+    "id": 3,
+    "listed": true,
+    "installed": null,
+    "supported": false,
+    "update": false,
+    "action": null,
+    "presets": [],
+    "installed_presets": []
+   },
+   {
+    "id": 4,
+    "listed": true,
+    "installed": "1.0",
+    "supported": true,
+    "update": true,
+    "action": "old.exe",
+    "presets": [
+     "新"
+    ],
+    "installed_presets": []
+   },
+   {
+    "id": 5,
+    "listed": true,
+    "installed": "1.0",
+    "supported": true,
+    "update": false,
+    "action": "app.exe",
+    "presets": [
+     "加的"
+    ],
+    "installed_presets": [
+     "加的"
+    ]
+   },
+   {
+    "id": 6,
+    "listed": true,
+    "installed": "1.0",
+    "supported": false,
+    "update": false,
+    "action": null,
+    "presets": [],
+    "installed_presets": []
+   },
+   {
+    "id": 8,
+    "listed": false,
+    "installed": "3",
+    "supported": true,
+    "update": false,
+    "action": "app.exe",
+    "presets": [
+     "预设"
+    ],
+    "installed_presets": [
+     "预设"
+    ]
+   }
+  ],
+  "manifest": {
+   "id": 5,
+   "name": "只改了说明",
+   "version": "1.0",
+   "install_dir": "别处",
+   "manifest_revision": 3,
+   "open_action": {
+    "type": "program",
+    "target": "app.exe",
+    "arguments": {
+     "args": [
+      "--课程"
+     ]
+    }
+   },
+   "extra": 1,
+   "developer": "电教猫",
+   "description": "",
+   "icon_url": "",
+   "announcement": "",
+   "presets": [
+    {
+     "id": 9,
+     "title": "加的",
+     "description": "",
+     "action": {
+      "type": "program",
+      "target": "app.exe",
+      "arguments": {
+       "args": [
+        "--课程"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+}

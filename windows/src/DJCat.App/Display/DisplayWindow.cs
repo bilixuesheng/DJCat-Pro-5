@@ -2,6 +2,7 @@ using System.Diagnostics;
 using DJCat.App.Shell;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Display;
+using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using DJCat.Core.Theming;
 using DJCat.Platform;
@@ -28,6 +29,7 @@ public abstract partial class DisplayWindow : Window
     private readonly PersonalizationSettings _personalization;
     private readonly StageWindow _stage;
     private readonly Bindings _bindings = new();
+    private readonly Backdrop _backdrop = new();
     private readonly Grid _root = new(), _mover = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, _clipper = new();
     private readonly Morph _morph;
 
@@ -67,6 +69,7 @@ public abstract partial class DisplayWindow : Window
         {
             _bindings.Dispose();
             _stage.Dispose();
+            Memory.LetGo(this);
         };
 
         _bindings.Watch(display.BackgroundMode, _ => Restyle());
@@ -90,7 +93,10 @@ public abstract partial class DisplayWindow : Window
     /// <summary>关闭前问的那句话下面的说明。</summary>
     protected abstract string CloseWarning { get; }
 
-    /// <summary>最小化、窗口化和关闭之外，排在最前面的 Corner Button。</summary>
+    /// <summary>窗口化时能不能拖边缩放。</summary>
+    protected virtual bool CanResize => false;
+
+    /// <summary>窗口化和关闭之外，排在最前面的 Corner Button。</summary>
     protected virtual void AddButtons(DisplayFace face) { }
 
     protected FrameworkElement? CurrentBody { get; private set; }
@@ -137,17 +143,17 @@ public abstract partial class DisplayWindow : Window
         if (look == Look.Button) return new FloatingButtonFace(colors);
         var windowed = look == Look.Windowed;
         CurrentBody = CreateBody(windowed, CurrentBody);
-        var face = new DisplayFace(windowed, CurrentBody, _display, AlwaysBlack) { Width = box.Width, Height = box.Height };
+        var face = new DisplayFace(windowed, CurrentBody, _display, _backdrop, AlwaysBlack) { Width = box.Width, Height = box.Height };
         AddButtons(face);
-        face.AddButton("\uE921", "最小化", Collapse);
-        if (windowed) face.AddButton("\uE740", "全屏", () => Change(Look.Full, BoxOf(Look.Full)));
-        else face.AddButton("\uE73F", "窗口化", () => Change(Look.Windowed, BoxOf(Look.Windowed)));
+        if (windowed) face.AddButton("FULL_SCREEN", "全屏", () => Change(Look.Full, BoxOf(Look.Full)));
+        else face.AddButton("COPY", "窗口化", () => Change(Look.Windowed, BoxOf(Look.Windowed)));
         Button close = null!;
-        close = face.AddButton("\uE8BB", "关闭", () => ConfirmClose(close), colors);
+        close = face.AddButton("CLOSE", "关闭", () => ConfirmClose(close), colors);
         return face;
     }
 
-    private void Collapse()
+    /// <summary>收成 Floating Button，点它恢复原来的样子。</summary>
+    protected void Collapse()
     {
         (_beforeButton, _boxBeforeButton) = (_look, _box);
         Change(Look.Button, BoxOf(Look.Button));
@@ -175,14 +181,13 @@ public abstract partial class DisplayWindow : Window
             }
 
             _root.IsHitTestVisible = false;
-            face.Opacity = 0;
+            face.Opacity = 1 / 256.0; // 看不出来，但不是 0：完全透明的 WinUI 不画，会攒到动画第一帧才画
             _clipper.Children.Add(face);
             _clipper.UpdateLayout();
-            await NextFrame(); // 新的一面先画好，动画第一帧才不卡
-            await NextFrame();
             _stage.Clip(null);
-            _stage.CoversTaskbar = false;
+            _stage.CoversTaskbar = false; // 窗口差一个像素也是改大小，要在动画之前改完
             _stage.Topmost = true; // 动画途中不让别的窗口插到上面
+            for (var i = 0; i < 3; i++) await NextFrame(); // 新的一面先画好、显示过，动画第一帧才不卡
             var prepared = clock.ElapsedMilliseconds;
             var ended = new TaskCompletionSource();
             _morph.Start(from, new(old, old.ActualWidth, old.ActualHeight, old is DisplayFace), to, new(face, box.Width, box.Height, face is DisplayFace),
@@ -255,6 +260,8 @@ public abstract partial class DisplayWindow : Window
 
     // ---- 拖动、缩放和悬浮按钮的点击 ----
 
+    private Edges EdgesAt(double x, double y) => CanResize && _look == Look.Windowed ? CardLayout.EdgesAt(_box, x, y) : Edges.None;
+
     private void Hover(bool over)
     {
         _hovered = over;
@@ -266,7 +273,7 @@ public abstract partial class DisplayWindow : Window
         if (_busy || _drag is not null || _look == Look.Full || !e.GetCurrentPoint(_root).Properties.IsLeftButtonPressed) return;
         var at = e.GetCurrentPoint(_root).Position;
         if (!_mover.CapturePointer(e.Pointer)) return;
-        _drag = new(e.Pointer.PointerId, _look == Look.Windowed ? CardLayout.EdgesAt(_box, at.X, at.Y) : Edges.None, at.X, at.Y, _box);
+        _drag = new(e.Pointer.PointerId, EdgesAt(at.X, at.Y), at.X, at.Y, _box);
         if (_face is FloatingButtonFace button)
         {
             button.Pressed = true;
@@ -280,7 +287,7 @@ public abstract partial class DisplayWindow : Window
         var at = e.GetCurrentPoint(_root).Position;
         if (_drag is not { } drag)
         {
-            if (_look == Look.Windowed && !_busy) ((DisplayFace)_face!).Cursor = CardLayout.EdgesAt(_box, at.X, at.Y);
+            if (_look == Look.Windowed && !_busy) ((DisplayFace)_face!).Cursor = EdgesAt(at.X, at.Y);
             return;
         }
         if (e.Pointer.PointerId != drag.Pointer) return;
@@ -335,26 +342,42 @@ public abstract partial class DisplayWindow : Window
 
     private void ConfirmClose(FrameworkElement button)
     {
-        if (!_display.ConfirmBeforeClose.Value)
-        {
-            Dismiss();
-            return;
-        }
+        if (_display.ConfirmBeforeClose.Value) Confirm(button, "确认关闭？", CloseWarning, "关闭", Dismiss);
+        else Dismiss();
+    }
+
+    /// <summary>在按钮旁边再问一句，点了 <paramref name="yes"/> 才做；点「取消」或别处都不做。</summary>
+    protected void Confirm(FrameworkElement button, string title, string text, string yes, Action act)
+    {
         if (_confirm is { IsOpen: true }) return;
-        var yes = new Button { Content = "关闭", Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 96 };
-        yes.Click += (_, _) => Dismiss();
+        var no = new Button { Content = "取消", MinWidth = 80 };
+        no.Click += (_, _) => _confirm!.Hide();
+        var ok = new Button { Content = yes, Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 80 };
+        ok.Click += (_, _) =>
+        {
+            _confirm!.Hide();
+            act();
+        };
         _confirm = new Flyout
         {
             // 弹在窗口外面也要能看见：窗口按卡片裁过。
             ShouldConstrainToRootBounds = false,
             Content = new StackPanel
             {
-                Spacing = 12, MaxWidth = 320,
+                Orientation = Orientation.Horizontal, Spacing = 12,
                 Children =
                 {
-                    new TextBlock { Text = "确认关闭？", Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
-                    new TextBlock { Text = CloseWarning, TextWrapping = TextWrapping.Wrap },
-                    yes,
+                    new FontIcon { Glyph = IconLibrary.Glyph("QUESTION"), FontSize = 18, Style = (Style)Application.Current.Resources["LibraryIconStyle"], VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 1, 0, 0) },
+                    new StackPanel
+                    {
+                        Spacing = 12, MaxWidth = 320,
+                        Children =
+                        {
+                            new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
+                            new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, ok } },
+                        },
+                    },
                 },
             },
         };
@@ -363,7 +386,6 @@ public abstract partial class DisplayWindow : Window
 
     private void Dismiss()
     {
-        _confirm?.Hide();
         Dismissed?.Invoke();
         Close();
     }

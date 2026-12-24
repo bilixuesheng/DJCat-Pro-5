@@ -53,7 +53,7 @@ internal static class HomeProbe
         ui.Tap("调整卡片顺序", ControlType.Button);
         ui.Save("editing");
         var a = Box("全屏投送");
-        var b = Box("写一个文件");
+        var b = Box("考试倒计时");
         var step = (int)(b.Left - a.Left);
         Touch.Down((int)a.Left + 60, (int)a.Bottom - 30);
         for (var i = 1; i <= 20; i++)
@@ -64,10 +64,10 @@ internal static class HomeProbe
         Thread.Sleep(400);
         ui.Save("dragging");
         Touch.Up();
-        Target.Wait("手指拖完的顺序存盘", () => Order() == "custom:write,考试倒计时,全屏投送,app:somewhere,custom:fail");
+        Target.Wait("手指拖完的顺序存盘", () => Order() == "考试倒计时,全屏投送,custom:write,app:somewhere,custom:fail,全屏时钟,定时播报");
         Thread.Sleep(400);
         Check("卡片落在第二格", Math.Abs(Box("全屏投送").Left - b.Left) <= 1, $"{Box("全屏投送").Left} / {b.Left}");
-        var c = Box("写一个文件");
+        var c = Box("考试倒计时");
         Input.Move((int)c.Left + 60, (int)c.Bottom - 30);
         Input.Nudge();
         Input.Down();
@@ -79,7 +79,7 @@ internal static class HomeProbe
         Input.Nudge();
         Thread.Sleep(200);
         Input.Up();
-        Target.Wait("鼠标拖完的顺序存盘", () => Order() == "全屏投送,考试倒计时,custom:write,app:somewhere,custom:fail");
+        Target.Wait("鼠标拖完的顺序存盘", () => Order() == "全屏投送,考试倒计时,custom:write,app:somewhere,custom:fail,全屏时钟,定时播报");
 
         // 新建一张：Shell 动作，图标从系统的 DLL 里选。
         ui.Tap("新建主页卡片", ControlType.Button);
@@ -139,6 +139,30 @@ internal static class HomeProbe
         ui.Save("banner-settings");
         ui.Tap("主页", ControlType.RadioButton);
         ui.Save("banner-dim");
+
+        // 竖着拍的照片，像素是横着存的：上半红、下半蓝，按拍摄方向转过来是左蓝右红。
+        var photo = Path.Combine(target.Data, "照片.jpg");
+        using (var picture = new System.Drawing.Bitmap(800, 1200))
+        {
+            using (var g = System.Drawing.Graphics.FromImage(picture))
+            {
+                g.FillRectangle(System.Drawing.Brushes.Red, 0, 0, 800, 600);
+                g.FillRectangle(System.Drawing.Brushes.Blue, 0, 600, 800, 600);
+            }
+            var orientation = (System.Drawing.Imaging.PropertyItem)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(System.Drawing.Imaging.PropertyItem));
+            (orientation.Id, orientation.Type, orientation.Len, orientation.Value) = (0x112, 3, 2, [6, 0]);
+            picture.SetPropertyItem(orientation);
+            picture.Save(photo, System.Drawing.Imaging.ImageFormat.Jpeg);
+        }
+        ui.Tap("设置", ControlType.RadioButton);
+        ui.Pick("主页图片来源", "自定义");
+        ui.Tap("选择图片", ControlType.Button);
+        ChooseFile(target, ui, photo);
+        Target.Wait("存下图片", () => (string?)ui.Saved("Banner", "BannerImagePath") == photo);
+        ui.Tap("主页", ControlType.RadioButton);
+        ui.Save("banner-photo");
+        var screen = Screen.Capture();
+        Check("竖拍的照片摆正了", screen[700, 170] is var left && left.B > left.R + 40 && screen[1200, 170] is var right && right.R > right.B + 40, $"{screen[700, 170]} {screen[1200, 170]}");
         QuitFromTray(target);
         var log = target.Log();
         Check("日志里没有错误", !log.Contains("| ERROR"), log);
@@ -149,7 +173,7 @@ internal static class HomeProbe
     }
 
     /// <summary>在系统的文件选择窗口里填路径，按回车。</summary>
-    private static void ChooseFile(Target target, Ui ui, string path)
+    internal static void ChooseFile(Target target, Ui ui, string path)
     {
         var dialog = Target.Wait("文件选择窗口", () => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(
                 new PropertyCondition(AutomationElement.ProcessIdProperty, target.Process.Id), new PropertyCondition(AutomationElement.ClassNameProperty, "#32770")))
