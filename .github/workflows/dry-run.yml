@@ -13,6 +13,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  key:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 和作者在自己电脑上敲的是同一条命令。
+      - name: Create a throwaway release key
+        shell: powershell
+        run: |
+          irm "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.pull_request.head.sha }}/scripts/release/new-key.ps1" | iex
+          $file = Get-Item "$([Environment]::GetFolderPath('DesktopDirectory'))\*.pem"
+          Write-Host $file.Name
+          if ((Get-Clipboard -Raw) -ne [IO.File]::ReadAllText($file)) { throw 'The clipboard is not the key.' }
+          Move-Item $file "$env:RUNNER_TEMP\key.pem"
+      # Secret 的输入框会去掉末尾的换行，行尾可能是 CRLF。
+      - name: Sign with it
+        shell: bash
+        run: |
+          mkdir signed && echo zip > signed/a.zip && echo exe > signed/b.exe
+          key=$(cygpath "$RUNNER_TEMP")/key.pem
+          openssl pkey -in "$key" -pubout -out public.pem
+          RELEASE_SIGNING_KEY=$(cat "$key") scripts/release/sign-list.sh signed public.pem
+          RELEASE_SIGNING_KEY=$(sed 's/$/\r/' "$key") scripts/release/sign-list.sh signed public.pem
   old:
     uses: ./.github/workflows/build.yml
     with:
