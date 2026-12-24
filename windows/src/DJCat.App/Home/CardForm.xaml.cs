@@ -10,6 +10,7 @@ namespace DJCat.App.Home;
 /// <summary>新建或编辑 Custom Home Card。</summary>
 public sealed partial class CardForm : UserControl
 {
+    private const double IconSize = 28;
     private readonly PagedDialog _dialog;
     private readonly string _icons;
     private readonly ActionList _actions;
@@ -22,9 +23,8 @@ public sealed partial class CardForm : UserControl
         (_dialog, _icons, _id, _icon) = (dialog, icons, card?.Id ?? HomeAction.NewId(), card?.Icon ?? new(IconLibrary.Fallback));
         InitializeComponent();
         (TitleBox.Text, DescriptionBox.Text) = (card?.Title ?? "", card?.Description ?? "");
-        IconHost.Content = CardFace.Icon(_icon, icons, 40);
-        IconButton.Content = CardFace.Labeled("PALETTE", "选择图标");
-        ActionsHost.Content = _actions = new ActionList(dialog, card?.Actions ?? new(Enumerable.Repeat(new HomeAction(HomeAction.NewId(), ActionKind.Program), 1)));
+        IconHost.Content = CardFace.Icon(_icon, icons, IconSize);
+        ActionsHost.Content = _actions = new ActionList(dialog.Push, card?.Actions ?? new([]));
         Page = new(card is null ? "新建主页卡片" : "编辑主页卡片", this, "保存", Commit);
     }
 
@@ -48,6 +48,6 @@ public sealed partial class CardForm : UserControl
     {
         _picture = choice.Image;
         if (choice.Image is null) _icon = new(choice.Name);
-        IconHost.Content = choice.Picture is null ? CardFace.Glyph(choice.Name, 40) : new Image { Source = choice.Picture, Width = 40, Height = 40 };
+        IconHost.Content = choice.Picture is null ? CardFace.Glyph(choice.Name, IconSize) : new Image { Source = choice.Picture, Width = IconSize, Height = IconSize };
     }).Page);
 }

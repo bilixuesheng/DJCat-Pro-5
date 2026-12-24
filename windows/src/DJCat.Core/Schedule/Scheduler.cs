@@ -17,16 +17,20 @@ public sealed class Scheduler(Clock clock, TimeProvider time)
     public void Add<T>(ScheduledTaskKind kind, TaskList<T> list, TimeSpan catchUp, Action<T> run) where T : ScheduledTask
     {
         var due = new DueTasks<T>(catchUp);
-        _kinds.Add((kind, now =>
-        {
-            foreach (var task in due.Take(list.Enabled.Value ? list.All : [], now))
-            {
-                Log.Info($"{kind.Name}“{task.Name}”到点（{task.TimeText}）");
-                try { run(task); }
-                catch (Exception e) { Log.Error($"{kind.Name}“{task.Name}”出错", e); } // 一条出错，后面的照样到点
-            }
-        }));
+        Add(kind, now => due.Take(list.Enabled.Value ? list.All : [], now), run);
     }
+
+    /// <summary>另有一套到点规则的任务。</summary>
+    /// <param name="take">现在该做的，每秒问一次；取走就算做过。</param>
+    public void Add<T>(ScheduledTaskKind kind, Func<DateTime, IReadOnlyList<T>> take, Action<T> run) where T : ScheduledTask => _kinds.Add((kind, now =>
+    {
+        foreach (var task in take(now))
+        {
+            Log.Info($"{kind.Name}“{task.Name}”到点");
+            try { run(task); }
+            catch (Exception e) { Log.Error($"{kind.Name}“{task.Name}”出错", e); } // 一条出错，后面的照样到点
+        }
+    }));
 
     /// <summary>每到一个整秒看一次，直到取消。在界面线程上叫。</summary>
     public async Task Run(CancellationToken cancel)

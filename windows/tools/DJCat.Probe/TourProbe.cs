@@ -38,6 +38,13 @@ internal static class TourProbe
                 Window("主页-新建菜单");
                 ui.Tap("自定义", ControlType.MenuItem);
                 Window("主页-新建卡片");
+                ui.Tap("添加动作", ControlType.Button);
+                Window("主页-添加动作");
+                ui.Tap("直接启动程序", ControlType.MenuItem);
+                Thread.Sleep(400);
+                Window("主页-启动程序");
+                Input.Key(VIRTUAL_KEY.VK_ESCAPE);
+                Thread.Sleep(600);
                 ui.Tap("选择图标", ControlType.Button);
                 Window("主页-选择图标");
                 for (var i = 0; i < 2; i++) // 先回到新建卡片，再关掉
@@ -127,6 +134,51 @@ internal static class TourProbe
             ui.Expand("未命名任务");
             Window("定时播报-展开");
             Below("定时播报-展开");
+
+            Card("自动任务");
+            if (full) Window("自动任务-没有任务");
+            ui.Tap("添加自动任务", ControlType.Button);
+            if (full)
+            {
+                Window("自动任务-添加");
+                Below("自动任务-添加");
+                ui.Pick("任务类型", "自定义");
+                Window("自动任务-添加-自定义动作");
+                ui.Pick("触发时机", "进程守护");
+                Window("自动任务-添加-进程守护");
+                ui.Pick("触发时机", "间隔时间");
+                Window("自动任务-添加-间隔时间");
+                ui.Pick("任务类型", "更换壁纸");
+                ui.Pick("怎么换", "按列表轮换");
+                ui.Scroll(100);
+                Window("自动任务-添加-更换壁纸");
+                ui.Tap("编辑轮换列表", ControlType.Button);
+                Thread.Sleep(400);
+                Window("自动任务-添加-轮换列表");
+                Input.Key(VIRTUAL_KEY.VK_ESCAPE);
+                Thread.Sleep(600);
+                ui.Pick("任务类型", "已有卡片");
+                ui.Pick("触发时机", "固定时间");
+            }
+            ui.Tap("添加", ControlType.Button);
+            Window("自动任务");
+            ui.Expand("未命名任务");
+            Window("自动任务-展开");
+            Below("自动任务-展开");
+
+            Card("定时关机");
+            if (full) Window("定时关机-没有任务");
+            ui.Tap("添加关机任务", ControlType.Button);
+            if (full)
+            {
+                Window("定时关机-添加");
+                Below("定时关机-添加");
+            }
+            ui.Tap("添加", ControlType.Button);
+            Window("定时关机");
+            ui.Expand("未命名任务");
+            Window("定时关机-展开");
+            Below("定时关机-展开");
             target.Process.Kill();
             target.Process.WaitForExit();
         }

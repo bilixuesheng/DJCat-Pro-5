@@ -14,11 +14,25 @@ namespace DJCat.App.Schedule;
 /// <param name="Empty">一条都没有时的话。</param>
 /// <param name="Fresh">新任务一开始是什么样。</param>
 /// <param name="Buttons">已有任务左下角的按钮；拿到的函数返回任务现在的样子。</param>
-internal sealed record TaskKind<T>(string Title, string Icon, string NewTitle, string Empty, TaskList<T> Tasks, Func<T> Fresh, Func<T, TaskForm<T>> Form, Func<Func<T>, IEnumerable<Button>> Buttons) where T : ScheduledTask;
+internal sealed record TaskKind<T>(string Title, string Icon, string NewTitle, string Empty, TaskList<T> Tasks, Func<T> Fresh, Func<T, FormPlace, TaskForm<T>> Form, Func<Func<T>, IEnumerable<Button>> Buttons) where T : ScheduledTask
+{
+    /// <summary>卡片上名字下面的那句话。</summary>
+    public Func<T, string> Describe { get; init; } = task => task.Summary;
+
+    /// <summary>外面的东西变了以后，这条任务该变成什么样。</summary>
+    public Func<T, T> Renew { get; init; } = task => task;
+}
+
+/// <summary>表单摆在哪。</summary>
+/// <param name="IsNew">在新建对话框里，点了「添加」才算数；不然改了当场存。</param>
+/// <param name="Open">在对话框里再打开一页。</param>
+internal sealed record FormPlace(bool IsNew, Action<DialogPage> Open);
 
 /// <summary>一类 Scheduled Task 的列表：总开关、新建和一张张展开就能改的卡片，改了当场存。三类任务共用。</summary>
 public sealed partial class TaskBoard : UserControl
 {
+    private readonly Dictionary<UIElement, Action> _renewals = [];
+
     public TaskBoard()
     {
         InitializeComponent();
@@ -28,6 +42,12 @@ public sealed partial class TaskBoard : UserControl
 
     /// <summary>点了「返回」。</summary>
     internal event Action? Left;
+
+    /// <summary>任务用到的东西在外面变了，卡片跟着变。</summary>
+    internal void Renew()
+    {
+        foreach (var renew in _renewals.Values.ToList()) renew();
+    }
 
     /// <summary>只叫一次。</summary>
     internal void Show<T>(TaskKind<T> kind, Bindings bindings) where T : ScheduledTask
@@ -45,9 +65,13 @@ public sealed partial class TaskBoard : UserControl
         Master.Toggled += (_, _) => kind.Tasks.Enabled.Value = Master.IsOn;
         AddButton.Click += async (_, _) =>
         {
-            var form = kind.Form(kind.Fresh());
-            var view = new ScrollViewer { Content = form.Lay("CardPlateStyle", 4), Padding = new(0, 0, 16, 0), Margin = new(0, 0, -16, 0) };
-            if (!await PagedDialog.Show(this, _ => new(kind.NewTitle, view, "添加", () => Task.FromResult(form.Problem)))) return;
+            TaskForm<T> form = null!;
+            if (!await PagedDialog.Show(this, dialog =>
+            {
+                form = kind.Form(kind.Fresh(), new(true, dialog.Push));
+                var view = new ScrollViewer { Content = form.Lay("CardPlateStyle", 4), Padding = new(0, 0, 16, 0), Margin = new(0, 0, -16, 0) };
+                return new(kind.NewTitle, view, "添加", () => Task.FromResult(form.Problem));
+            })) return;
             var task = form.Value;
             kind.Tasks.Add(task);
             Cards.Children.Insert(0, Card(task));
@@ -57,16 +81,23 @@ public sealed partial class TaskBoard : UserControl
         Expander Card(T task)
         {
             var toggle = new ToggleSwitch { IsOn = task.Enabled, OnContent = "", OffContent = "", MinWidth = 0, Margin = new(0, 0, -12, 0) };
-            var header = new SettingCard(kind.Icon, task.Name, task.Summary, toggle) { Margin = new(-16, 0, 0, 0) }; // 表头自带 16 的左边距，抵掉才和表单对齐
+            var header = new SettingCard(kind.Icon, task.Name, "", toggle) { Margin = new(-16, 0, 0, 0) }; // 表头自带 16 的左边距，抵掉才和表单对齐
             var card = new Expander { Header = header, Padding = new(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            TaskForm<T>? form = null;
             Label();
+            _renewals[card] = () =>
+            {
+                form?.Renew();
+                Save(kind.Renew(task));
+                Label();
+            };
             toggle.Toggled += (_, _) => Save((T)(task with { Enabled = toggle.IsOn }));
             card.Expanding += (_, _) => card.Content ??= Details(); // 表单第一次展开才建
             return card;
 
             StackPanel Details()
             {
-                var form = kind.Form(task);
+                form = kind.Form(task, new(false, async page => await PagedDialog.Show(this, _ => page)));
                 form.Edited += () => Save((T)(form.Value with { Enabled = task.Enabled }));
                 var delete = CardFace.Button("DELETE", "删除任务");
                 delete.HorizontalAlignment = HorizontalAlignment.Right;
@@ -75,6 +106,7 @@ public sealed partial class TaskBoard : UserControl
                     var index = Cards.Children.IndexOf(card);
                     kind.Tasks.Remove(index);
                     Cards.Children.RemoveAt(index);
+                    _renewals.Remove(card);
                     ShowEmpty();
                 };
                 var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -94,7 +126,7 @@ public sealed partial class TaskBoard : UserControl
 
             void Label()
             {
-                header.Label(task.Name, task.Summary);
+                header.Label(task.Name, kind.Describe(task));
                 AutomationProperties.SetName(card, task.Name);
                 AutomationProperties.SetName(toggle, $"启用“{task.Name}”");
             }

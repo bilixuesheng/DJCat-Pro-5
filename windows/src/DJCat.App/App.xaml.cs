@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using DJCat.App.Home;
 using DJCat.App.Display;
 using DJCat.App.Projection;
+using DJCat.App.Schedule;
 using DJCat.App.Shell;
 using DJCat.App.Timers;
 using DJCat.Core;
@@ -28,13 +29,15 @@ namespace DJCat.App;
 internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
 
 /// <summary>各类 Scheduled Task 和到点时做事的那几样。</summary>
-internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge);
+internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge, AutoTasks Auto, TaskList<ShutdownTask> Shutdowns, ShutdownRunner Shutdown);
 
 /// <summary>
 /// 组合根：一直在的东西（设置、主题、托盘）归它，窗口用到时才建。关闭主窗口只是藏起来，从托盘退出才结束。
 /// </summary>
 public partial class App : Application
 {
+    /// <summary>关机被人拦下以后，过多久接着守护。</summary>
+    private static readonly TimeSpan AfterSessionEnd = TimeSpan.FromMinutes(5);
     private readonly DataFolder _folder;
     private readonly SingleInstance _instance;
     private readonly bool _silent;
@@ -46,7 +49,8 @@ public partial class App : Application
     private MainWindow? _window;
     private readonly Dictionary<Type, DisplayWindow> _displays = []; // 开着的展示窗口，每种至多一扇
     private readonly CancellationTokenSource _quitting = new();
-    private bool _started;
+    private TaskHost _tasks = null!;
+    private bool _started, _leaving;
     private Action? _missed; // 主窗口还没建时要说的一句话，建好了再说
 
     /// <param name="movedFrom">刚换了存储模式，原来的数据留在这里。</param>
@@ -86,17 +90,27 @@ public partial class App : Application
         Settings = new AppSettings(_file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
         SettingsMigration.Run(Settings);
 
-        var clock = new Clock(Settings.Time, TimeProvider.System);
-        var board = new HomeBoard(Settings.HomePage, new HashSet<string> { "全屏投送", "考试倒计时", "全屏时钟", "定时播报" }); // 做好一项加一项
+        var (clock, theme) = (new Clock(Settings.Time, TimeProvider.System), new Theme(Settings.Personalization));
+        var board = new HomeBoard(Settings.HomePage);
         var (web, location) = (Web.Create(), new InstallLocation(Settings.AppStore, _folder.Programs));
         var images = new ImageCache(_folder.AppStoreCache, web, StoreImage.Check);
         var (host, messages) = (new AppHost(), new Messages(this));
         var apps = new ApplicationStore(location, host, RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x86_64");
+        _tasks = new(this);
         var store = new StoreSession(apps, location, new StoreApi(web, ServerApi.Root), images, Settings.HomePage.PinnedApplicationCards, _folder.AppStoreDownloads, messages);
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
         var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
-        Services = new Services(Settings, _folder, new Theme(Settings.Personalization), clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, clock, messages), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
+        Services = new Services(Settings, _folder, theme, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
+        var auto = Services.Schedule.Auto;
+        store.IsGuarded = auto.IsGuarding;
+        auto.Failed += (task, problem) =>
+        {
+            Log.Warn($"自动任务“{task}”执行失败：{problem}");
+            if (_leaving) return;
+            ShowMainWindow();
+            _window!.Notify(InfoBarSeverity.Error, "自动任务执行失败", $"{task}：{problem}");
+        };
         Services.Sync.Start();
         _ = Services.Schedule.Scheduler.Run(_quitting.Token); // 主窗口开没开过，到点的任务都有人管
         CheckIn();
@@ -115,8 +129,16 @@ public partial class App : Application
             switch (_tray.ShowMenu(at, "主页", null, "退出程序"))
             {
                 case 0: ShowMainWindow(); break;
-                case 2: Quit(); break;
+                case 2: Leave(); break;
             }
+        };
+        // 关机、注销时程序一个个退出，退掉的不能又被拉起来；有人拦下了这次关机，过一会儿再接着守。
+        _tray.SessionEndAsked += () => auto.Guard.Hold(AfterSessionEnd);
+        _tray.SessionEnding += () =>
+        {
+            auto.Guard.Shutdown();
+            try { _file.Flush(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("关机时设置没能存盘", e); }
         };
         Settings.Software.AutoRun.Changed += RunAtLogin.Set; // 改不动注册表时照未处理的异常办：记日志、上报、提示
 
@@ -127,7 +149,14 @@ public partial class App : Application
         // 上次投送着就断电或被关掉了：设了要恢复就接着投，主窗口先不出来。
         if (new ProjectionRecord(Settings.Projection).Unfinished() is { } unfinished) Project(unfinished);
         else if (!_silent) ShowMainWindow();
-        if (_silent) _memory.StartedSilently();
+        if (_silent)
+        {
+            _memory.StartedSilently();
+            auto.Guard.Hold(ProcessGuard.StartupHold); // 要守的程序可能也在开机自启
+        }
+        auto.Guard.Start();
+        _ = auto.Runner.Happened(SoftwareEvent.Start);
+        if (_silent) _ = auto.Runner.Happened(SoftwareEvent.SilentStart);
         var (last, before) = (new ProjectionRecord(Settings.Projection).Last?.Content ?? "", DateTime.UtcNow);
         Task.Run(() => Services.Pasted.Tidy(last, before)); // 出错只记日志
         if (_movedFrom is not null) TellMoved(_movedFrom);
@@ -141,7 +170,7 @@ public partial class App : Application
         catch (OperationCanceledException) { }
     }
 
-    private Schedules Schedule(HttpClient web, Clock clock, Messages messages)
+    private Schedules Schedule(HttpClient web, Theme theme, Clock clock, Messages messages, HomeBoard board, InstallLocation location)
     {
         var s = Settings.Schedule;
         var edge = new EdgeSpeech(web, TimeProvider.System);
@@ -151,7 +180,16 @@ public partial class App : Application
         var broadcasts = new TaskList<BroadcastTask>(s.BroadcastTasks, s.BroadcastTasksEnabled, BroadcastTask.Read, t => t.Write());
         var scheduler = new Scheduler(clock, TimeProvider.System);
         scheduler.Add(ScheduledTaskKind.Broadcast, broadcasts, Scheduler.CatchUp, task => _ = audio.Add(task));
-        return new(scheduler, broadcasts, audio, edge);
+        var auto = new AutoTasks(s, board, clock, location, _tasks, scheduler);
+        var shutdowns = new TaskList<ShutdownTask>(s.ShutdownTasks, s.ShutdownTasksEnabled, ShutdownTask.Read, t => t.Write());
+        var shutdown = new ShutdownRunner(shutdowns, new ShutdownHost(theme, () =>
+        {
+            auto.Guard.Hold(AfterSessionEnd);
+            return Computer.ShutDown(Environment.GetEnvironmentVariable("DJCAT_SHUTDOWN"));
+        }), TimeProvider.System);
+        shutdown.Failed += problem => messages.Show(NoticeLevel.Error, "定时关机失败", problem, 8);
+        scheduler.Add(ScheduledTaskKind.Shutdown, shutdowns, Scheduler.ShutdownCatchUp, task => _ = shutdown.Run(task));
+        return new(scheduler, broadcasts, audio, edge, auto, shutdowns, shutdown);
     }
 
     private void TellMoved(string old)
@@ -181,6 +219,40 @@ public partial class App : Application
         }
 
         public Task<bool> Ask(string title, string text, string yes) => app._window?.Ask(title, text, yes) ?? Task.FromResult(false);
+    }
+
+    /// <summary>自动任务要做的事。</summary>
+    private sealed class TaskHost(App app) : IHomeTaskHost
+    {
+        public Task? Open(string card)
+        {
+            var board = Services.Board;
+            if (board.Cards.All(c => c.Key != card)) return null;
+            if (board.Pinned(card) is { } pinned) return OpenApplication(pinned);
+            if (board.Custom(card) is { } custom) return Services.Runner.IsRunning(custom.Id) ? null : Services.Runner.Start(custom.Id);
+            if (card == "全屏时钟") app.ShowClock();
+            else
+            {
+                app.ShowMainWindow();
+                app._window!.OpenCard(card);
+            }
+            return Task.CompletedTask;
+        }
+
+        private async Task OpenApplication(PinnedCard card)
+        {
+            if (!await Services.Store.OpenPinned(card) && !app._leaving) app.ShowMainWindow(); // 为什么没打开写在主窗口上
+        }
+
+        public void Close(string card)
+        {
+            var kind = card switch { "全屏投送" => typeof(ProjectionWindow), "考试倒计时" => typeof(CountdownWindow), "全屏时钟" => typeof(ClockWindow), _ => null };
+            if (kind is null) app._window?.Leave(card);
+            else app._displays.GetValueOrDefault(kind)?.Dismiss();
+        }
+
+        public Task<string?> Execute(HomeAction action, CancellationToken cancel) => ActionRunner.Run(action, cancel);
+        public string? SetWallpaper(string picture) => Wallpaper.Set(picture);
     }
 
     private MemoryRelease Memory()
@@ -214,7 +286,7 @@ public partial class App : Application
             _window = new MainWindow(Services);
             _window.ProjectionRequested += Project;
             _window.CountdownRequested += plan => Display(new CountdownWindow(plan, Settings, Services.Theme), Settings.Countdown);
-            _window.ClockRequested += () => Display(new ClockWindow(Services.Clock, Settings, Services.Theme), Settings.Clock, Settings.Clock.StartWindowed.Value);
+            _window.ClockRequested += ShowClock;
             _window.AppWindow.Changed += (window, e) =>
             {
                 if (!e.DidVisibilityChange || _window is null) return;
@@ -226,6 +298,8 @@ public partial class App : Application
         _missed?.Invoke();
         _missed = null;
     }
+
+    private void ShowClock() => Display(new ClockWindow(Services.Clock, Settings, Services.Theme), Settings.Clock, Settings.Clock.StartWindowed.Value);
 
     private void Project(ProjectionSnapshot snapshot)
     {
@@ -273,9 +347,29 @@ public partial class App : Application
         window?.CloseForGood();
     }
 
+    /// <summary>从托盘退出：先做完“电教猫关闭时”的自动任务。等着的时候再点一次就不等了。</summary>
+    private async void Leave()
+    {
+        try
+        {
+            if (_leaving) return;
+            _leaving = true;
+            var auto = Services.Schedule.Auto;
+            auto.Guard.Shutdown(); // 那些任务可能正要关掉守着的程序
+            var work = auto.Runner.Happened(SoftwareEvent.Quit);
+            if (!work.IsCompleted) _window?.Notify(InfoBarSeverity.Informational, "正在退出", "正在执行“电教猫关闭时”的自动任务。从托盘再点一次“退出程序”就不等了。", 60);
+            await work;
+        }
+        finally { Quit(); }
+    }
+
     private void Quit()
     {
+        if (_quitting.IsCancellationRequested) return;
         _quitting.Cancel();
+        Services.Schedule.Auto.Guard.Shutdown();
+        Services.Schedule.Auto.Runner.Stop();
+        Services.Schedule.Shutdown.Stop();
         Services.Schedule.Audio.Stop();
         _tray.Dispose();
         Services.Sync.Stop();

@@ -8,7 +8,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace DJCat.Platform;
 
-/// <summary>Tray Icon。只管图标、提示和点击，菜单由调用方弹。属于创建它的线程，那个线程要有消息循环。</summary>
+/// <summary>Tray Icon。只管图标、提示和点击，菜单由调用方弹；它的窗口一直都在，关机的消息也从这里来。属于创建它的线程，那个线程要有消息循环。</summary>
 public sealed unsafe partial class TrayIcon : IDisposable
 {
     private const uint Callback = PInvoke.WM_APP + 1, Id = 1;
@@ -29,6 +29,12 @@ public sealed unsafe partial class TrayIcon : IDisposable
 
     /// <summary>左键点了图标，手指轻点也是。</summary>
     public event Action? Clicked;
+
+    /// <summary>Windows 问能不能关机或注销，别的程序可能马上就要关了；也可能有程序不肯，最后没关成。</summary>
+    public event Action? SessionEndAsked;
+
+    /// <summary>真的要关机或注销了，返回以后进程随时会被结束。</summary>
+    public event Action? SessionEnding;
 
     /// <summary>右键、长按或键盘要求菜单；参数是屏幕上的位置。</summary>
     public event Action<Point>? MenuRequested;
@@ -80,6 +86,8 @@ public sealed unsafe partial class TrayIcon : IDisposable
     private LRESULT? OnMessage(uint message, WPARAM wParam, LPARAM lParam)
     {
         if (message == _taskbarCreated) Add(); // 资源管理器重启了
+        if (message == PInvoke.WM_QUERYENDSESSION) SessionEndAsked?.Invoke();
+        if (message == PInvoke.WM_ENDSESSION && wParam.Value != 0) SessionEnding?.Invoke();
         if (message != Callback) return null;
         switch ((uint)lParam.Value & 0xFFFF)
         {

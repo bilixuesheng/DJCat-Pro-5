@@ -384,7 +384,7 @@ public abstract partial class DisplayWindow : Window
         _confirm.ShowAt(button);
     }
 
-    private void Dismiss()
+    internal void Dismiss()
     {
         Dismissed?.Invoke();
         Close();

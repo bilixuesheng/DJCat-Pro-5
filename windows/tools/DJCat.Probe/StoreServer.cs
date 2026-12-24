@@ -79,17 +79,20 @@ internal sealed class StoreServer : IDisposable
     ];
 
     /// <summary>用系统自带的编译器做一个小程序。</summary>
-    public static byte[] Compile(string folder)
-    {
-        string source = Path.Combine(folder, "board.cs"), exe = Path.Combine(folder, Program);
-        File.WriteAllText(source, """
-            class Board {
-                [System.STAThread] static void Main(string[] args) {
-                    var form = new System.Windows.Forms.Form { Text = ("画板 " + string.Join(" ", args)).Trim(), Width = 400, Height = 200, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(20, 700) };
-                    System.Windows.Forms.Application.Run(form);
-                }
+    public static byte[] Compile(string folder) => Compile(Path.Combine(folder, Program), """
+        class Board {
+            [System.STAThread] static void Main(string[] args) {
+                var form = new System.Windows.Forms.Form { Text = ("画板 " + string.Join(" ", args)).Trim(), Width = 400, Height = 200, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(20, 700) };
+                System.Windows.Forms.Application.Run(form);
             }
-            """, new UTF8Encoding(true));
+        }
+        """);
+
+    /// <summary>用系统自带的编译器编译一个小程序。</summary>
+    public static byte[] Compile(string exe, string code)
+    {
+        var source = Path.ChangeExtension(exe, ".cs");
+        File.WriteAllText(source, code, new UTF8Encoding(true));
         var csc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Microsoft.NET\Framework64\v4.0.30319\csc.exe");
         using var compile = Process.Start(new ProcessStartInfo(csc, ["/nologo", "/target:winexe", $"/out:{exe}", source]) { UseShellExecute = false })!;
         compile.WaitForExit();
@@ -113,7 +116,7 @@ internal sealed class StoreServer : IDisposable
         return zip.ToArray();
     }
 
-    private static byte[] Picture(int width, int height, Color from, Color to)
+    public static byte[] Picture(int width, int height, Color from, Color to)
     {
         var drawing = new DrawingVisual();
         using (var context = drawing.RenderOpen())

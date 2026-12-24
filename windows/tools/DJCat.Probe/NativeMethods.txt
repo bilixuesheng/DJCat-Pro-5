@@ -41,3 +41,5 @@ ConvertStringSidToSid
 GetCurrentProcess
 CloseHandle
 TOKEN_MANDATORY_LABEL
+WindowFromPoint
+GetAncestor

@@ -137,12 +137,18 @@ public sealed partial class MainWindow : Window
 
     internal void GoHome() => HomeItem.IsChecked = true;
 
-    private const string HomePageName = "主页", StorePageName = "应用下载", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟", BroadcastPageName = "定时播报";
+    /// <summary>停在这张主页卡片的页面上就回主页。</summary>
+    internal void Leave(string card)
+    {
+        if (_pages.GetValueOrDefault(card) is { } page && page == _page) GoHome();
+    }
+
+    private const string HomePageName = "主页", StorePageName = "应用下载", SettingsPageName = "设置", CreditsPageName = "特别鸣谢", ProjectionPage = "全屏投送", CountdownPage = "考试倒计时", ClockCard = "全屏时钟", BroadcastPageName = "定时播报", AutoPageName = "自动任务", ShutdownPageName = "定时关机";
 
     private void OnRailItem(object sender, RoutedEventArgs e) => Show(ReferenceEquals(sender, HomeItem) ? HomePageName : ReferenceEquals(sender, StoreItem) ? StorePageName : ReferenceEquals(sender, CreditsItem) ? CreditsPageName : SettingsPageName);
 
     /// <summary>从主页卡片进来的页面不属于侧边栏的哪一项，都不选；点「主页」就回去。</summary>
-    private void OpenCard(string card)
+    internal void OpenCard(string card)
     {
         if (card == ClockCard)
         {
@@ -165,6 +171,8 @@ public sealed partial class MainWindow : Window
             ProjectionPage => typeof(ProjectionEditor),
             CountdownPage => typeof(CountdownEditor),
             BroadcastPageName => typeof(BroadcastPage),
+            AutoPageName => typeof(HomeCardTaskPage),
+            ShutdownPageName => typeof(ShutdownPage),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
         };
         PageHost.Navigate(kind, null, _page is null ? new SuppressNavigationTransitionInfo() : new DrillInNavigationTransitionInfo());
@@ -213,6 +221,7 @@ public sealed partial class MainWindow : Window
         (_page as SettingsPage)?.NotifyShown();
         (_page as StorePage)?.NotifyShown();
         (_page as ProjectionEditor)?.NotifyShown();
+        (_page as ITaskPage)?.NotifyShown();
     }
 
     // ---- 标题栏里的搜索框 ----

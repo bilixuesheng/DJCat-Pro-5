@@ -19,7 +19,15 @@ public sealed partial class SettingCard : UserControl
         IsEnabledChanged += (_, _) => Icon.Opacity = TitleText.Opacity = DescriptionText.Opacity = IsEnabled ? 1 : 0.4; // 右边的控件自己会变灰
     }
 
-    internal void Label(string title, string description) => (TitleText.Text, DescriptionText.Text) = (title, description);
+    internal void Label(string title, string description) =>
+        (TitleText.Text, DescriptionText.Text, DescriptionText.Visibility) = (title, description, description.Length > 0 ? Visibility.Visible : Visibility.Collapsed);
+
+    /// <summary>表单里的一行：矮一点，一屏放得下更多项。</summary>
+    internal SettingCard Compact()
+    {
+        (Line.MinHeight, Line.Padding) = (52, new(16, 8, 16, 8));
+        return this;
+    }
 
     /// <summary>进入下一级的一行。</summary>
     internal static Button Entry(SettingSection section, Action open)

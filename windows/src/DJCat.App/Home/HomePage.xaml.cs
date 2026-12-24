@@ -63,7 +63,7 @@ public sealed partial class HomePage : Page, IReleasable
     {
         if (_board.Pinned(card.Key) is { } pinned) await _store.OpenPinned(pinned);
         else if (_board.Custom(card.Key) is not { } custom) Opened?.Invoke(card.Key);
-        else if (!_runner.IsRunning(custom.Id) || await Dialogs.Ask(this, "卡片正在运行", "是否再运行一遍该卡片的动作？", "运行")) _runner.Start(custom.Id);
+        else if (!_runner.IsRunning(custom.Id) || await Dialogs.Ask(this, "卡片正在运行", "是否再运行一遍该卡片的动作？", "运行")) await _runner.Start(custom.Id);
     }
 
     private void OnEdit(object sender, RoutedEventArgs e)

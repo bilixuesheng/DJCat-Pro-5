@@ -9,11 +9,11 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace DJCat.App.Schedule;
 
-/// <summary>一条任务的表单，一行一项。新建对话框里每行各成一张卡，展开的任务里只画分割线。</summary>
+/// <summary>一条任务的表单，一行一项，分成“什么时候”和“做什么”。新建对话框里每行各成一张卡，展开的任务里只画分割线。</summary>
 internal abstract class TaskForm<T> where T : ScheduledTask
 {
     private static readonly string[] DayNames = ["一", "二", "三", "四", "五", "六", "日"];
-    private readonly List<(FrameworkElement Content, Func<bool> Applies)> _rows = [];
+    private readonly List<(FrameworkElement Content, Func<bool> Applies, bool IsHeading)> _rows = [];
     private readonly List<(Border Row, Func<bool> Applies)> _laid = [];
     private bool _ready;
 
@@ -26,14 +26,18 @@ internal abstract class TaskForm<T> where T : ScheduledTask
     /// <summary>还不能添加的原因；能就是空的。</summary>
     public virtual string? Problem => null;
 
+    /// <summary>表单里显示的东西在外面变了。</summary>
+    public virtual void Renew() { }
+
     /// <summary>排成一列；只叫一次。</summary>
     /// <param name="rowStyle">每一行外面那层的样式。</param>
     public StackPanel Lay(string rowStyle, double spacing)
     {
         var column = new StackPanel { Spacing = spacing };
-        foreach (var (content, applies) in _rows)
+        foreach (var (content, applies, isHeading) in _rows)
         {
-            var row = new Border { Style = (Style)Application.Current.Resources[rowStyle], Child = content };
+            var row = new Border { Child = content };
+            if (!isHeading) row.Style = (Style)Application.Current.Resources[rowStyle];
             _laid.Add((row, applies));
             column.Children.Add(row);
         }
@@ -56,10 +60,13 @@ internal abstract class TaskForm<T> where T : ScheduledTask
     }
 
     /// <param name="applies">什么时候才显示。</param>
-    protected void Add(string icon, string title, string description, FrameworkElement control, Func<bool>? applies = null) => Add(new SettingCard(icon, title, description, control), applies);
+    protected void Add(string icon, string title, FrameworkElement control, Func<bool>? applies = null, string description = "") => Add(new SettingCard(icon, title, description, control).Compact(), applies);
 
     /// <summary>占满一整行的内容。</summary>
-    protected void Add(FrameworkElement content, Func<bool>? applies = null) => _rows.Add((content, applies ?? (() => true)));
+    protected void Add(FrameworkElement content, Func<bool>? applies = null) => _rows.Add((content, applies ?? (() => true), false));
+
+    /// <summary>下面几行说的是什么。</summary>
+    protected void Group(string title) => _rows.Add((new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], Margin = new(16, 16, 16, 4) }, () => true, true));
 
     protected TextBox Line(string name, string text, string placeholder)
     {

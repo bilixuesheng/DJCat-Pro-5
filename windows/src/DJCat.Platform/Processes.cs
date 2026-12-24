@@ -50,6 +50,20 @@ public static class Processes
         return [.. Under(folder).Select(p => new Survivor(p.Program, denied.Contains(p.Id)))];
     }
 
+    /// <summary>当前登录会话里开着的程序，不含自己；快速切换用户、远程桌面里别人开着的不算。</summary>
+    public static IEnumerable<string> InThisSession()
+    {
+        var mine = SessionOf((uint)Environment.ProcessId);
+        // 普通权限读不出管理员进程的会话，读不出的当成自己这边的：别的用户的进程连可执行文件都看不到。
+        return All().Where(p => (SessionOf(p.Id) ?? mine) == mine).Select(p => p.Program);
+    }
+
+    private static unsafe uint? SessionOf(uint process)
+    {
+        uint session;
+        return PInvoke.ProcessIdToSessionId(process, &session) ? session : null;
+    }
+
     /// <summary>进程的可执行文件；看不到的是 null。</summary>
     public static string? Program(uint id)
     {
@@ -69,12 +83,13 @@ public static class Processes
         return ids.Take((int)size / sizeof(uint)).Where(id => id != 0 && id != Environment.ProcessId).Select(id => (id, Program(id))).Where(p => p.Item2 is not null)!;
     }
 
-    private static string? RealPath(string folder)
+    /// <summary>去掉目录联接和 subst 以后真正的路径；打不开是 null。</summary>
+    internal static string? RealPath(string path)
     {
-        using var handle = PInvoke.CreateFile(folder, 0, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS, null);
+        using var handle = PInvoke.CreateFile(path, 0, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS, null);
         if (handle.IsInvalid) return null;
         var buffer = new char[32768];
         var length = PInvoke.GetFinalPathNameByHandle(handle, buffer, GETFINALPATHNAMEBYHANDLE_FLAGS.FILE_NAME_NORMALIZED);
-        return length == 0 ? null : new string(buffer, 0, (int)length).Replace(@"\\?\", "");
+        return length == 0 ? null : new string(buffer, 0, (int)length).Replace(@"\\?\UNC\", @"\\").Replace(@"\\?\", "");
     }
 }

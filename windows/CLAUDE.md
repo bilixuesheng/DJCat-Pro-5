@@ -42,13 +42,16 @@
 - **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
 - **换页用 `Frame`。** 要留着的页面是带 `NavigationCacheMode="Required"` 的 `Page`，构造函数没有参数，长期对象从 `App.Services` 取；每次新建的内容（设置的一级、应用市场的一页）放进空的 `HostPage`，用 `frame.Show(内容, 过渡)`。同一个控件不能放进第二个 `HostPage`，会崩溃。
 - **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
-- **主页有哪些卡片只问 `HomeBoard`。** 做完一项功能，把它的 Default Home Card 加进 `App.xaml.cs` 里的那一组，没做完的不出现；设置里认不出的卡片留着原来的位置。
+- **主页有哪些卡片只问 `HomeBoard`。** 设置里认不出的卡片留着原来的位置。
 - **拖动排序用 `Shell/SortPanel.cs`**，占哪个格子的规则在 `SortSlots`（与 Pro 5 相同）；**对话框里还要再选东西用 `Shell/PagedDialog.cs` 往里换一页**，WinUI 一次只许开一个对话框。
 - **Markdown 只有一套读法。** `DJCat.Core/Markdown` 把正文读成一块一块的内容（与 GitHub 不同的四处见 `docs/adr/0015`），`DJCat.App/Markdown` 只管画，投送和更新日志共用。`tests/golden/markdown.json` 由 Pro 5 的解析器给出；比 Pro 5 读得好的几处写在 `ReadsBetterThanPro5`。图片能不能读只问 `ImageAddress`，网上的图只经 `ImageDownload`。
 - **往正文里粘贴只走 `Projection/ContentPaster.cs`**（按钮、快捷键、右键菜单、拖入、「插入图片」），先看什么、贴成什么在 `DJCat.Core/Projection/Paste.cs`，网页和 Word 的 HTML 由 `RichText` 转成 Markdown（与 Pro 5 相同，标准答案在 `tests/golden/paste.json`）。图片经 `PastedImages` 存，正文只写短名字；一次粘贴是一步撤销。系统不让以管理员身份运行的程序收拖放，所以 `paste` 探测以普通用户启动。
 - **AI 整理的规则在 `DJCat.Core/AI`**，接口和说法与 Pro 5 相同；边收边显示和光带只走 `Projection/LiveConversion.cs`，额度只经 `QuotaWatch` 问。光带 `Shell/BusyGlow.cs` 是合成器里的几张九宫格图片乘渐变，图片由 `tools/make_glow.py` 画出来，整理时界面线程不参与动画。
 - **“现在几点”只问 `Clock`**，校准只由 `TimeSync` 做（与 Pro 5 相同，理由见 `docs/adr/0012`）；界面和调度都不直接取系统时间。走着的时间用 `Timers/TimeText.cs` 画，每个数字占一格，走秒不晃；它按 Segoe UI 的字高摆，中文字体的行框偏高，直接居中会歪。
 - **到点的事只由 `Schedule/Scheduler.cs` 管**，它在主窗口之外一直跑，开没开过页面都准点；补多久、怎么不重复与 Pro 5 相同。三类任务的页面共用 `App/Schedule/TaskBoard`（列表、总开关、新建），各自只写一份 `TaskForm` 表单；任务的读写和校验在 `Core/Schedule` 的记录里，存法与 Pro 5 相同。
+- **自动任务**：做事的是 `HomeTaskRunner`（同一条还在跑就跳过，退出时等它做完），间隔和补执行在 `IntervalTasks`，守护在 `ProcessGuard`，都与 Pro 5 相同（理由见 `docs/adr/0011`、`0013`），由 `App/Schedule/AutoTasks` 拼起来。从托盘退出先让守护放手，再做「电教猫关闭时」的任务，做完才走。
+- **定时关机**：提醒、等一分钟、睡醒不补都在 `ShutdownRunner`；提醒每块屏幕上都有一份（`ShutdownHost`），在哪块上点都算。探测用环境变量 `DJCAT_SHUTDOWN` 换掉真正的关机程序。
+- **新建和编辑的窗口先放最要紧的。** 默认窗口只有 800×450：标题和图标占一行，动作从菜单里选好种类直接填；任务表单按“什么时候”“做什么”分组，说明只在光看名字看不懂时才写。
 - **声音只经 `BroadcastQueue` 放**，一条接一条；`Speaker` 不出声时抛的说明直接给人看。Edge TTS 的协议在 `Speech/EdgeSpeech.cs`，移植自 edge-tts。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。

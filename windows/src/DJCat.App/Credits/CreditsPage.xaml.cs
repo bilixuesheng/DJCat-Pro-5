@@ -46,8 +46,6 @@ public sealed partial class CreditsPage : Page, IReleasable
             new(".NET", null, "Pro 6 的运行时", Link.GitHub("dotnet/runtime")),
             new("Markdig", null, "投送的 Markdown 解析", Link.GitHub("xoofx/markdig")),
             new("ColorCode", null, "投送里代码的颜色", Link.GitHub("CommunityToolkit/ColorCode-Universal")),
-            new("PySide6-Fluent-Widgets", "py.png", "界面图标，以及 Pro 5 的界面", Link.GitHub("zhiyiYo/PyQt-Fluent-Widgets/tree/PySide6")),
-            new("PySide 6", "py.png", "Pro 5 的界面"),
         ]),
     ];
 

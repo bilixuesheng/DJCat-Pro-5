@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Windows.Win32;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace DJCat.Probe;
 
@@ -38,6 +39,9 @@ internal sealed class Desk : IDisposable
 
     /// <summary>标题恰好是这个的窗口，没有是 0。</summary>
     public static unsafe nint Find(string title) => (nint)PInvoke.FindWindow(null, title).Value;
+
+    /// <summary>这一点上最靠前的顶层窗口。</summary>
+    public static unsafe nint At(int x, int y) => (nint)PInvoke.GetAncestor(PInvoke.WindowFromPoint(new(x, y)), GET_ANCESTOR_FLAGS.GA_ROOT).Value;
 
     public static unsafe nint Foreground() => (nint)PInvoke.GetForegroundWindow().Value;
 

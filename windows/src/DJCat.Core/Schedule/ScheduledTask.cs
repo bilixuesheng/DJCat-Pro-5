@@ -20,14 +20,14 @@ public abstract record ScheduledTask(string Name, TimeSpan Time, EquatableList<i
     internal virtual object Identity => this;
 
     /// <summary>这一天要不要执行；<see cref="Weeks"/> 里 0 是星期一。</summary>
-    internal bool IsOn(DateTime day) => Enabled && Weeks.Contains(((int)day.DayOfWeek + 6) % 7);
+    internal virtual bool IsOn(DateTime day) => Enabled && Weeks.Contains(((int)day.DayOfWeek + 6) % 7);
 
-    /// <summary>四项共有的：名字、时间、星期和开关。时间读不懂的当作关着，不会在零点执行。</summary>
-    internal static (string Name, TimeSpan Time, EquatableList<int> Weeks, bool Enabled) ReadCommon(JsonObject o)
+    /// <summary>三项共有的：名字、时间和星期。时间读不懂的要当作关着，不能在零点执行。</summary>
+    internal static (string Name, TimeSpan Time, EquatableList<int> Weeks, bool HasTime) ReadCommon(JsonObject o)
     {
         var valid = TimeSpan.TryParseExact(o.Text("time"), @"h\:m\:s", CultureInfo.InvariantCulture, out var time);
         return (o.Text("name") is { Length: > 0 } name ? name : Unnamed, time,
-            new((o["weeks"] as JsonArray ?? []).Select(w => w.Whole(-1)).Where(w => w is >= 0 and < 7).Distinct().Order()), valid && o.Flag("enabled"));
+            new((o["weeks"] as JsonArray ?? []).Select(w => w.Whole(-1)).Where(w => w is >= 0 and < 7).Distinct().Order()), valid);
     }
 
     protected JsonObject WriteCommon() => new()

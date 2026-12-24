@@ -81,5 +81,5 @@ internal sealed partial class PagedDialog : ContentDialog
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => Fit();
 
     /// <summary>标题和按钮之外都给内容；窗口小就跟着小。</summary>
-    private void Fit() => (_host.Width, _host.Height) = (Math.Clamp(XamlRoot.Size.Width - 120, 240, 600), Math.Clamp(XamlRoot.Size.Height - 220, 120, 520));
+    private void Fit() => (_host.Width, _host.Height) = (Math.Clamp(XamlRoot.Size.Width - 120, 240, 600), Math.Clamp(XamlRoot.Size.Height - 196, 120, 520));
 }

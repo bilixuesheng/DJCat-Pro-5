@@ -107,3 +107,4 @@ SendMessage
 MESSAGEBOX_RESULT
 S_OK
 S_FALSE
+ProcessIdToSessionId

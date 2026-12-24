@@ -13,7 +13,8 @@ internal sealed class CardRunner(HomeBoard board)
 
     public bool IsRunning(string id) => _running.Exists(r => r.Id == id);
 
-    public async void Start(string id)
+    /// <summary>跑一遍，做完才返回。</summary>
+    public async Task Start(string id)
     {
         var cancel = new CancellationTokenSource();
         var work = Task.Run(() => ActionSequence.Run(() => board.CustomCards.FirstOrDefault(c => c.Id == id)?.Actions, ActionRunner.Run, cancel.Token));

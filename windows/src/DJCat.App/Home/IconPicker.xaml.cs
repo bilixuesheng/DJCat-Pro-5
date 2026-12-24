@@ -57,7 +57,7 @@ public sealed partial class IconPicker : UserControl
     private void OnSource(object sender, SelectionChangedEventArgs e)
     {
         SearchBox.Visibility = FromLibrary ? Visibility.Visible : Visibility.Collapsed;
-        BrowseButton.Visibility = FromLibrary ? Visibility.Collapsed : Visibility.Visible;
+        BrowseButton.Visibility = PreviewCard.Visibility = FromLibrary ? Visibility.Collapsed : Visibility.Visible; // 图标库里选中的那个已经描了边
         if (FromLibrary) Filter();
         else Choices.ItemsSource = null;
     }
