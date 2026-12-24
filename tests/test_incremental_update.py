@@ -101,12 +101,12 @@ class Web:
         return Answer(url, self.pages[url], (headers or {}).get("Range"))
 
     def publish(self, source, version, files, changed=None, latest=True):
-        """在一个来源上发布一版；changed 是 update.zip 里带的文件。"""
+        """在一个来源上发布一版；changed 是增量包里带的文件。"""
         name = f"DJCat-Pro-v{version}-Windows-x86_64"
         changed = changed or ("djcat.exe", "updater.exe")
         assets = {
             f"{name}.zip": packed(files),
-            f"{name}-update.zip": packed(
+            f"Update-v{version}-Windows-x86_64.pack": packed(
                 {n: files[n] for n in changed} | {FILES_NAME: sums(files).encode()}
             ),
         }
@@ -118,7 +118,7 @@ class Web:
 
     def downloads(self):
         """真的去下载过的包，去掉来源。"""
-        return {url.rpartition("/")[2] for url in self.asked if url.endswith(".zip")}
+        return {url.rpartition("/")[2] for url in self.asked if url.endswith((".zip", ".pack"))}
 
 
 @pytest.fixture
@@ -235,7 +235,7 @@ def testOnlyTheUpdatePackageIsDownloadedAndTheTreeIsComplete(web, install):
     outcome = download(web, install)
 
     assert tree(install / "Updata" / outcome.path) == NEW
-    assert web.downloads() == {"DJCat-Pro-v5.3.0-Windows-x86_64-update.zip"}
+    assert web.downloads() == {"Update-v5.3.0-Windows-x86_64.pack"}
     assert outcome.prepared == 1
     # 正在用着的程序目录一点没动，下载的包也没留下。
     assert OLD.items() <= tree(install).items()
@@ -264,7 +264,7 @@ def testFilesAreCopiedWhereHardLinksDoNotWork(web, install, monkeypatch):
 def testAnAlteredFileFromAMirrorIsReplacedByTheNextSource(web, install, monkeypatch):
     web.publish(MIRROR, "5.3.0", NEW)
     web.publish("", "5.3.0", NEW)
-    update = f"{RELEASES}/download/v5.3.0/DJCat-Pro-v5.3.0-Windows-x86_64-update.zip"
+    update = f"{RELEASES}/download/v5.3.0/Update-v5.3.0-Windows-x86_64.pack"
     web.pages[MIRROR + update] = packed(NEW | {"djcat.exe": b"MZ evil"})
     release = latestRelease()
     # 让被改过的那个镜像最先答复。
@@ -298,7 +298,7 @@ def testTheFullPackageIsUsedWhenTheUpdatePackageLacksAChangedFile(web, install):
 
     assert tree(install / "Updata" / outcome.path) == files
     assert web.downloads() == {
-        "DJCat-Pro-v5.3.0-Windows-x86_64-update.zip",
+        "Update-v5.3.0-Windows-x86_64.pack",
         "DJCat-Pro-v5.3.0-Windows-x86_64.zip",
     }
 
@@ -313,7 +313,7 @@ def testADamagedInstallIsRepairedFromTheFullPackage(web, install):
 
 def failReleaseDownloads(web):
     """清单还问得到，包都下不了。"""
-    for url in [url for url in web.pages if url.endswith(".zip")]:
+    for url in [url for url in web.pages if url.endswith((".zip", ".pack"))]:
         del web.pages[url]
 
 

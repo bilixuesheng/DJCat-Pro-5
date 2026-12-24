@@ -1,6 +1,6 @@
 """列出增量更新包里装什么，并写好说明这一版全部文件的 files.txt。
 
-用法：python scripts/release/update_files.py <程序目录> [上一版的 update.zip]
+用法：python scripts/release/update_files.py <程序目录> [上一版的增量包]
 
 files.txt 写进程序目录，要打进增量包的相对路径写到标准输出、一行一个，直接交给 7z。
 装的是每版都变的主程序和更新器，加上和上一版相比变了的文件；没有上一版可比时只有前两个，

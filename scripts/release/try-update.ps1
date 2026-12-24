@@ -104,11 +104,11 @@ Save-Screen '3-updated'
 Get-App | Stop-Process -Force
 Save-Logs
 
-$name = "DJCat-Pro-v$([regex]::Escape($Version))-Windows-x86_64"
+$name = "v$([regex]::Escape($Version))-Windows-x86_64"
 $log = (Get-Content "$folder\DJCatPro\Log\*" -Encoding utf8) -join "`n"
 $log -split "`n" | Select-String '下载了|增量更新没成|没成：|没有采用' | ForEach-Object { Write-Host $_.Line }
-if ($log -notmatch "下载了 $name-update\.zip") { throw '没有走增量更新。' }
-if ($log -match "下载了 $name\.zip") { throw '下载了完整的包。' }
+if ($log -notmatch "下载了 Update-$name\.pack") { throw '没有走增量更新。' }
+if ($log -match "下载了 DJCat-Pro-$name\.zip") { throw '下载了完整的包。' }
 
 $different = Compare-Object (Get-Files $fresh) (Get-Files $folder)
 if ($different) { throw "和完整的包解压出来的不一样：$(($different | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '；')" }

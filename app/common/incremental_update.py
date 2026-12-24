@@ -99,7 +99,8 @@ class ReleaseList:
 
     @property
     def updatePackage(self) -> str:
-        return f"DJCat-Pro-v{self.version}-Windows-x86_64-update.zip"
+        """里面是 ZIP。不叫 .zip：维护更新服务器的脚本认的是 Release 里的 ZIP，不能让它拿错。"""
+        return f"Update-v{self.version}-Windows-x86_64.pack"
 
     @property
     def root(self) -> str:

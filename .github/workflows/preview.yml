@@ -51,10 +51,10 @@ jobs:
           cd packages
           sha256sum -c -- "DJCat-Pro-$TAG-Windows-x86_64-Setup.exe.sha256"
           unzip -tq "DJCat-Pro-$TAG-Windows-x86_64.zip"
-          unzip -tq "DJCat-Pro-$TAG-Windows-x86_64-update.zip"
+          unzip -tq "Update-$TAG-Windows-x86_64.pack"
       - name: List the checksums
         working-directory: packages
-        run: sha256sum -- *.zip *.exe > SHA256SUMS.txt
+        run: sha256sum -- *.exe *.pack *.zip > SHA256SUMS.txt
       # 附件一次带齐：客户端和服务端随时会来取。
       - name: Create release
         env:

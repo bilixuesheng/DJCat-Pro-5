@@ -135,17 +135,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*-update.zip' --output previous-update.zip \
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.pack' --output previous.pack \
             || echo "上一个正式版没有增量包"
 
       - name: Build update package
         shell: pwsh
         run: |
-          $previous = @('previous-update.zip' | Where-Object { Test-Path $_ })
+          $previous = @('previous.pack' | Where-Object { Test-Path $_ })
           python scripts/release/update_files.py dist/djcat.dist @previous | Set-Content -Encoding utf8NoBOM update-files.txt
           if ($LASTEXITCODE -ne 0) { throw "update_files.py failed with exit code $LASTEXITCODE." }
           Get-Content update-files.txt
-          $updateFile = "$PWD\DJCat-Pro-v$env:VERSION-Windows-$env:BUILD_ARCH-update.zip"
+          $updateFile = "$PWD\Update-v$env:VERSION-Windows-$env:BUILD_ARCH.pack"
           $list = "$PWD\update-files.txt"
           Push-Location dist/djcat.dist
           7z a -tzip -mx=9 -m0=LZMA -scsUTF-8 $updateFile "@$list"
@@ -157,7 +157,7 @@ jobs:
           name: DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64
           path: |
             DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64.zip
-            DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64-update.zip
+            Update-v${{ env.VERSION }}-Windows-x86_64.pack
             dist/DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64-Setup.exe
             dist/DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64-Setup.exe.sha256
           if-no-files-found: error

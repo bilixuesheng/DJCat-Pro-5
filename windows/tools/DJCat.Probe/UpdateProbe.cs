@@ -72,7 +72,7 @@ internal static class UpdateProbe
         ui.Tap("下载更新", ControlType.Button);
         Target.Wait("准备好了", () => ui.Exists("立即更新"), 60);
         Console.WriteLine($"只下变了的文件，下载和准备：{preparing.Elapsed.TotalSeconds:F1} 秒");
-        Check("只下了增量包", server.Packages is ["update.zip"], string.Join('、', server.Packages));
+        Check("只下了增量包", server.Packages is [var only] && only.EndsWith(".pack"), string.Join('、', server.Packages));
         var staged = Directory.GetDirectories(Path.Combine(target.Folder, "Updata")).Single();
         Check("拼出来的和完整的包一样", server.IsWhole(staged));
         Check("没变的不占地方", Links(Path.Combine(staged, "DJCat.Core.dll")) == 2 && Links(Path.Combine(staged, "djcat.exe")) == 1);
@@ -155,7 +155,7 @@ internal static class UpdateProbe
             _app.MapGet($"/releases/download/v{Version}/{{name}}", (string name) =>
             {
                 if (!_release.TryGetValue(name, out var content)) return Results.NotFound();
-                if (name.EndsWith(".zip")) _packages.Enqueue(name[(name.LastIndexOf('-') + 1)..]);
+                if (!name.EndsWith(".txt")) _packages.Enqueue(name);
                 return Results.File(content, "application/octet-stream", enableRangeProcessing: true);
             });
             _app.StartAsync().Wait();
@@ -178,8 +178,8 @@ internal static class UpdateProbe
                 foreach (var (name, sha256) in _files) list.Write($"{sha256}  {name}\n");
             }
             var prefix = $"DJCat-Pro-v{Version}-Windows-x86_64";
-            _release[$"{prefix}-update.zip"] = zip.ToArray();
-            _release["SHA256SUMS.txt"] = Encoding.ASCII.GetBytes($"{new string('0', 64)}  {prefix}.zip\n{Sha256(new MemoryStream(zip.ToArray()))}  {prefix}-update.zip\n");
+            _release[$"Update-v{Version}-Windows-x86_64.pack"] = zip.ToArray();
+            _release["SHA256SUMS.txt"] = Encoding.ASCII.GetBytes($"{new string('0', 64)}  {prefix}.zip\n{Sha256(new MemoryStream(zip.ToArray()))}  Update-v{Version}-Windows-x86_64.pack\n");
         }
 
         public bool IsWhole(string folder) => Directory.GetFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(f => Path.GetRelativePath(folder, f).Replace('\\', '/'), f => Sha256(File.OpenRead(f))) is var files

@@ -70,9 +70,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[].tag_name | select(startswith("v6."))][0] // empty'
-          if ($tag) { gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern '*-update.zip' --output previous.zip }
+          if ($tag) { gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern '*.pack' --output previous.pack }
       - name: Pack
-        run: ./windows/installer/pack.ps1 -Program app/DJCat-Pro -Output packages -Previous (Get-Item previous.zip -ErrorAction Ignore)
+        run: ./windows/installer/pack.ps1 -Program app/DJCat-Pro -Output packages -Previous (Get-Item previous.pack -ErrorAction Ignore)
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: packages

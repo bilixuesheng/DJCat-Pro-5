@@ -156,7 +156,7 @@ jobs:
           mkdir release-files
           expected=(
             "DJCat-Pro-${TAG}-Windows-x86_64.zip"
-            "DJCat-Pro-${TAG}-Windows-x86_64-update.zip"
+            "Update-${TAG}-Windows-x86_64.pack"
             "DJCat-Pro-${TAG}-Windows-x86_64-Setup.exe"
             "DJCat-Pro-${TAG}-Windows-x86_64-Setup.exe.sha256"
           )
@@ -178,7 +178,7 @@ jobs:
       # 客户端从 GitHub 和镜像取它，知道有哪个新版本、下载的对不对。
       - name: List the checksums
         working-directory: release-files
-        run: sha256sum -- *.zip *.exe > SHA256SUMS.txt
+        run: sha256sum -- *.exe *.pack *.zip > SHA256SUMS.txt
 
       # 附件一次带齐，否则别人会看到缺附件的「最新版」。
       - name: Create release

@@ -12,8 +12,8 @@ public sealed partial record ReleaseList(string Version, string Text, IReadOnlyD
     /// <summary>完整的包。</summary>
     internal string Package => $"DJCat-Pro-v{Version}-Windows-x86_64.zip";
 
-    /// <summary>只装着变了的文件的包。</summary>
-    internal string Changes => $"DJCat-Pro-v{Version}-Windows-x86_64-update.zip";
+    /// <summary>只装着变了的文件的 ZIP。不叫 .zip：维护更新服务器的脚本认的是 Release 里的 ZIP，不能让它拿错。</summary>
+    internal string Changes => $"Update-v{Version}-Windows-x86_64.pack";
 
     /// <exception cref="InvalidDataException">读不懂。</exception>
     internal static ReleaseList Read(string text)

@@ -68,7 +68,7 @@ public sealed class IncrementalUpdateTests : IDisposable
         var packages = new Dictionary<string, byte[]>
         {
             [$"{name}.zip"] = Zip(files),
-            [$"{name}-update.zip"] = Zip([.. files.Where(f => (changes ?? ["djcat.exe", "updater.exe", "DJCat.Core.dll"]).Contains(f.Key)), new("files.txt", Encoding.UTF8.GetBytes(Sums(files)))]),
+            [$"Update-v{version}-Windows-x86_64.pack"] = Zip([.. files.Where(f => (changes ?? ["djcat.exe", "updater.exe", "DJCat.Core.dll"]).Contains(f.Key)), new("files.txt", Encoding.UTF8.GetBytes(Sums(files)))]),
             [$"{name}-Setup.exe"] = [1],
         };
         packages["SHA256SUMS.txt"] = Encoding.ASCII.GetBytes(Sums(packages));
@@ -89,7 +89,7 @@ public sealed class IncrementalUpdateTests : IDisposable
     /// <summary>这一次真的去下过的包，去掉来源。</summary>
     private string[] Downloads()
     {
-        lock (_asked) return [.. _asked.Where(a => a.EndsWith(".zip")).Select(a => a[(a.LastIndexOf('/') + 1)..]).Distinct()];
+        lock (_asked) return [.. _asked.Where(a => a.EndsWith(".zip") || a.EndsWith(".pack")).Select(a => a[(a.LastIndexOf('/') + 1)..]).Distinct()];
     }
 
     private HttpClient Http => new(new FakeServer(request =>
@@ -123,7 +123,7 @@ public sealed class IncrementalUpdateTests : IDisposable
         var session = await Download();
 
         Assert.Equal((UpdateStep.Ready, ""), (session.Step, session.Problem));
-        Assert.Equal(["DJCat-Pro-v6.0.1-Windows-x86_64-update.zip"], Downloads());
+        Assert.Equal(["Update-v6.0.1-Windows-x86_64.pack"], Downloads());
         Assert.Equal(New, Read(Staged));
         Assert.Equal(["home.png", "updater.exe"], _host.Linked.Order());
 
@@ -193,10 +193,10 @@ public sealed class IncrementalUpdateTests : IDisposable
     {
         Publish(Mirror, "6.0.1");
         Publish(Another, "6.0.1");
-        _pages[$"{Mirror}{Releases}/download/v6.0.1/DJCat-Pro-v6.0.1-Windows-x86_64-update.zip"][40] ^= 1;
+        _pages[$"{Mirror}{Releases}/download/v6.0.1/Update-v6.0.1-Windows-x86_64.pack"][40] ^= 1;
 
         Assert.Equal(UpdateStep.Ready, (await Download()).Step);
-        Assert.Equal(["DJCat-Pro-v6.0.1-Windows-x86_64-update.zip"], Downloads());
+        Assert.Equal(["Update-v6.0.1-Windows-x86_64.pack"], Downloads());
         Assert.Equal(New, Read(Staged));
     }
 
@@ -206,7 +206,7 @@ public sealed class IncrementalUpdateTests : IDisposable
         Publish("", "6.0.1", changes: ["djcat.exe", "updater.exe"]);
 
         Assert.Equal(UpdateStep.Ready, (await Download()).Step);
-        Assert.Equal(["DJCat-Pro-v6.0.1-Windows-x86_64-update.zip", "DJCat-Pro-v6.0.1-Windows-x86_64.zip"], Downloads());
+        Assert.Equal(["Update-v6.0.1-Windows-x86_64.pack", "DJCat-Pro-v6.0.1-Windows-x86_64.zip"], Downloads());
         Assert.Equal(New, Read(Staged));
     }
 
@@ -215,7 +215,7 @@ public sealed class IncrementalUpdateTests : IDisposable
     {
         Publish("", "6.0.1");
         Serve("6.0.1");
-        foreach (var package in _pages.Keys.Where(p => p.StartsWith(Releases) && p.EndsWith(".zip")).ToArray()) _pages.Remove(package);
+        foreach (var package in _pages.Keys.Where(p => p.StartsWith(Releases) && !p.EndsWith(".txt")).ToArray()) _pages.Remove(package);
 
         Assert.Equal(UpdateStep.Ready, (await Download()).Step);
         Assert.True(File.Exists(Path.Combine(Staged, "whole.txt")));
@@ -226,7 +226,7 @@ public sealed class IncrementalUpdateTests : IDisposable
     {
         Publish("", "6.0.1");
         Serve("6.0.0");
-        foreach (var package in _pages.Keys.Where(p => p.StartsWith(Releases) && p.EndsWith(".zip")).ToArray()) _pages.Remove(package);
+        foreach (var package in _pages.Keys.Where(p => p.StartsWith(Releases) && !p.EndsWith(".txt")).ToArray()) _pages.Remove(package);
 
         var session = await Download();
 
@@ -243,7 +243,7 @@ public sealed class IncrementalUpdateTests : IDisposable
         _pages[Root + "/app-store/client-preview"] = Encoding.UTF8.GetBytes(new JsonObject { ["latest_version"] = Preview, ["update_note"] = "", ["url"] = "https://store.test/pre.zip", ["sha256"] = new string('0', 64) }.ToJsonString());
 
         Assert.Equal(UpdateStep.Ready, (await Download("6.0.0-pre.1")).Step);
-        Assert.Equal([$"DJCat-Pro-v{Preview}-Windows-x86_64-update.zip"], Downloads());
+        Assert.Equal([$"Update-v{Preview}-Windows-x86_64.pack"], Downloads());
         Assert.Equal(New, Read(Staged));
     }
 

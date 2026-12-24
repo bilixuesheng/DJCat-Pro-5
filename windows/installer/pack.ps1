@@ -24,6 +24,6 @@ if ((Get-FileHash $language).Hash -ne 'e0b0b350e2245f3c5e65586dfe43d574f6e7f06f2
 $list = New-TemporaryFile
 python "$PSScriptRoot/../../scripts/release/update_files.py" $Program @($Previous | Where-Object { $_ }) | Set-Content $list
 Push-Location $Program
-7z a -tzip -mx=9 -bso0 -scsUTF-8 "$Output\$name-update.zip" "@$list"
+7z a -tzip -mx=9 -bso0 -scsUTF-8 "$Output\Update-v$version-Windows-x86_64.pack" "@$list"
 Pop-Location
 Get-ChildItem $Output | ForEach-Object { '{0,8:N1} MB  {1}' -f ($_.Length / 1MB), $_.Name }
