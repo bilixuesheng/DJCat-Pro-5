@@ -179,10 +179,10 @@ public class NtpTests
     }
 
     /// <summary>起一个服务器，对第几问（从 0 数）回 <paramref name="answer"/> 给的那些包，再去问它。</summary>
-    private static NtpAnswer Ask(Func<int, byte[], IEnumerable<byte[]>> answer, double[] readings, int samples = 1, int timeout = 1000)
+    private static NtpAnswer Ask(Func<int, byte[], IEnumerable<byte[]>> answer, double[] readings, int samples = 1, int timeout = 10_000)
     {
         using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        var serving = Task.Run(() =>
+        var serving = Task.Factory.StartNew(() => // 自己一个线程：线程池忙的时候排不上，问的那头就等到超时了
         {
             for (var i = 0; ; i++)
             {
@@ -190,7 +190,7 @@ public class NtpTests
                 var request = server.Receive(ref from);
                 foreach (var packet in answer(i, request)) server.Send(packet, from);
             }
-        });
+        }, TaskCreationOptions.LongRunning);
         var time = new FakeTime(ServerTime);
         foreach (var reading in readings) time.Readings.Enqueue(reading);
         try { return Ntp.Ask("127.0.0.1", time, ((IPEndPoint)server.Client.LocalEndPoint!).Port, samples, timeout); }
