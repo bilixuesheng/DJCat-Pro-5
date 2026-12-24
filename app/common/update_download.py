@@ -55,6 +55,10 @@ def isHttpsResponseChain(response, requestedUrl: str) -> bool:
 def clearUpdateDirectory(directory: Path = UPDATE_DIR) -> list[Path]:
     """Remove every leftover update file while keeping the update directory."""
     failed = []
+
+    def skip(_function, path, _error):
+        failed.append(Path(path))
+
     try:
         directory.mkdir(parents=True, exist_ok=True)
         paths = tuple(directory.iterdir())
@@ -63,7 +67,7 @@ def clearUpdateDirectory(directory: Path = UPDATE_DIR) -> list[Path]:
     for path in paths:
         try:
             if path.is_dir() and not path.is_symlink():
-                shutil.rmtree(path)
+                shutil.rmtree(path, onexc=skip)  # 删不掉的跳过，其余照删
             else:
                 path.unlink()
         except OSError:
@@ -259,19 +263,10 @@ class UpdateDownloadWorker(QObject):
         expectedSha256: str | None = None,
     ):
         super().__init__()
-        self.url = url
-        self.targetPath = Path(targetPath)
-        self.validator = validator
         if maxBytes is not None and maxBytes <= 0:
             raise ValueError("下载大小上限必须大于 0")
         self.maxBytes = maxBytes
-        expectedSha256 = str(expectedSha256 or "").strip().lower()
-        if expectedSha256 and not _SHA256.fullmatch(expectedSha256):
-            raise ValueError("SHA-256 校验值无效")
-        self._expectedSha256 = expectedSha256 or None
-        self.partialPath = self.targetPath.with_suffix(
-            f"{self.targetPath.suffix}.part"
-        )
+        self._aim(url, targetPath, expectedSha256, validator)
         self._cancelEvent = threading.Event()
         self._rangeStopEvent = threading.Event()
         self._responsesLock = threading.Lock()
@@ -284,6 +279,25 @@ class UpdateDownloadWorker(QObject):
         self._currentSpeed = 0
         self._activeWorkers = 0
         self._lastProgressEmit = 0.0
+
+    def _aim(
+        self,
+        url: str,
+        targetPath: Path,
+        expectedSha256: str | None,
+        validator: Callable[[Path], None],
+    ) -> None:
+        """下载什么、放到哪、怎么核对。"""
+        expectedSha256 = str(expectedSha256 or "").strip().lower()
+        if expectedSha256 and not _SHA256.fullmatch(expectedSha256):
+            raise ValueError("SHA-256 校验值无效")
+        self.url = url
+        self.targetPath = Path(targetPath)
+        self.partialPath = self.targetPath.with_suffix(
+            f"{self.targetPath.suffix}.part"
+        )
+        self.validator = validator
+        self._expectedSha256 = expectedSha256 or None
 
     def cancel(self) -> None:
         self._cancelEvent.set()
