@@ -1,5 +1,6 @@
 import json
 import os
+import queue
 import re
 import subprocess
 import sys
@@ -76,6 +77,7 @@ from app.common.home_card_tasks import (
     updateHomeCardTaskState,
 )
 from app.common.home_cards import ActionSequenceWorker, normalizePinnedCards
+from app.common.incremental_update import IncrementalUpdateWorker, latestRelease
 from app.common.interval_tasks import dueIntervalTasks
 from app.common.process_guard import STARTUP_HOLD_SECONDS, ProcessGuard, stopMessage
 from app.common.time_sync import TimeSync
@@ -143,19 +145,22 @@ class CustomSplashScreen(SplashScreen):
 class UpdateWorker(QObject):
     """查正式版；打开了 WinUI Preview 时也查预览版，哪个新就报哪个。
 
-    预览版那边出什么错都只当没有预览版，不影响正式版的检查。
+    正式版以 GitHub 和镜像上签名的 Release List 为准，都问不到才用更新接口的；更新日志只有
+    更新接口有。预览版那边出什么错都只当没有预览版，不影响正式版的检查。
     """
 
     finished = Signal(dict, str)
 
     RETRY_COUNT = 3
+    # 已经查到新版本以后，最多再为更新日志等这么久。
+    NOTE_TIMEOUT = 5
 
     def __init__(self, includePreview=False):
         super().__init__()
         self.includePreview = includePreview
 
     def run(self):
-        data, error = self._fetch(UPDATE_API, self.RETRY_COUNT)
+        data, error = self._checkRelease()
         if self.includePreview:
             preview, previewError = self._fetch(PREVIEW_UPDATE_API, 0)
             if previewError:
@@ -163,6 +168,31 @@ class UpdateWorker(QObject):
             elif self._isNewerPreview(preview, data):
                 data, error = preview, ""
         self.finished.emit(data, error)
+
+    def _checkRelease(self):
+        answers = queue.Queue()
+        threading.Thread(
+            target=lambda: answers.put(self._fetch(UPDATE_API, self.RETRY_COUNT)),
+            daemon=True,
+        ).start()
+        release = latestRelease()
+        if release is None:
+            return answers.get()
+        try:
+            server, _error = answers.get(timeout=self.NOTE_TIMEOUT)
+        except queue.Empty:
+            server = {}
+        # 更新接口比 GitHub 晚一点才更新，那时它给的还是上一版的日志。
+        note = (
+            server.get("update_note", "")
+            if server.get("latest_version") == release.version
+            else ""
+        )
+        return {
+            "latest_version": release.version,
+            "update_note": note,
+            "release": release,
+        }, ""
 
     @staticmethod
     def _isNewerPreview(preview, release):
@@ -255,9 +285,10 @@ class PinnedIconWorker(QObject):
 class UpdateApplyWorker(QObject):
     finished = Signal(bool)
 
-    def __init__(self, zipPath, disguiseName=""):
+    def __init__(self, package, disguiseName=""):
         super().__init__()
-        self.zipPath = zipPath
+        # 整包下载的 ZIP，或者增量更新已经拼好、核对过的目录。
+        self.package = package
         # 反弹窗拦截开着时的目标产品名；更新换掉整目录会还原成诚实名，交给更新器在
         # 重启前顺带重套，省掉一次额外重启。空串表示不改。
         self.disguiseName = disguiseName
@@ -269,17 +300,19 @@ class UpdateApplyWorker(QObject):
         import zipfile
 
         try:
-            stagingDir = UPDATE_STAGING_DIR
-            if stagingDir.exists():
-                shutil.rmtree(stagingDir)
-            stagingDir.mkdir(parents=True)
+            stagingDir = self.package
+            if not stagingDir.is_dir():
+                stagingDir = UPDATE_STAGING_DIR
+                if stagingDir.exists():
+                    shutil.rmtree(stagingDir)
+                stagingDir.mkdir(parents=True)
 
-            with zipfile.ZipFile(self.zipPath) as zf:
-                zf.extractall(stagingDir)
+                with zipfile.ZipFile(self.package) as zf:
+                    zf.extractall(stagingDir)
 
-            entries = list(stagingDir.iterdir())
-            if len(entries) == 1 and entries[0].is_dir():
-                stagingDir = entries[0]
+                entries = list(stagingDir.iterdir())
+                if len(entries) == 1 and entries[0].is_dir():
+                    stagingDir = entries[0]
 
             updaterPath = APP_DIR / "updater.exe"
             if not updaterPath.is_file():
@@ -314,10 +347,11 @@ class UpdateApplyWorker(QObject):
             )
             # 更新器确实起来了才丢掉更新包；提前删会让任何一步失败都只能重新下载。
             # 留下来也不会堆积：下次启动的 clearUpdateDirectory() 会清掉整个更新目录。
-            self.zipPath.unlink(missing_ok=True)
+            if self.package.is_file():
+                self.package.unlink()
             self.finished.emit(True)
         except Exception:
-            logger.exception("增量更新准备失败")
+            logger.exception("更新准备失败")
             self.finished.emit(False)
 
 
@@ -549,12 +583,13 @@ class MainWindow(MSFluentWindow):
         self._updateCheckInfoBar = None
         self._pendingUpdateNotification = None
         self._updateToast = None
-        self._downloadedUpdateZip = None
+        self._downloadedUpdate = None
         self._downloadWorker = None
         self._pendingDownloadProgress = None
         self._downloadVersion = ""
         # 查到的 WinUI Preview：(版本, 更新包地址, SHA-256)；正式版的地址固定，不用记。
         self._previewPackage = None
+        self._signedRelease = None
         self._quitAfterDownload = False
         self._updateApplyWorker = None
         self._updateApplyDialog = None
@@ -1943,6 +1978,7 @@ class MainWindow(MSFluentWindow):
             return
         if "sha256" in data:
             self._previewPackage = (str(latestVersion), data["url"], data["sha256"])
+        self._signedRelease = data.get("release")
 
         # Update Toast 已经在讲这个版本，再叠一张「检测到新版本」只会多一个点了没反应的按钮。
         if self._updateToast is not None and str(latestVersion) == self._downloadVersion:
@@ -1987,9 +2023,12 @@ class MainWindow(MSFluentWindow):
             lambda: self._startUpdateDownload(latestVersion)
         )
         infoBar.addWidget(downloadButton)
-        detailButton = PushButton(FIF.DOCUMENT, "更新日志")
-        detailButton.clicked.connect(lambda: self._showUpdateLog(latestVersion, note))
-        infoBar.addWidget(detailButton)
+        if note:
+            detailButton = PushButton(FIF.DOCUMENT, "更新日志")
+            detailButton.clicked.connect(
+                lambda: self._showUpdateLog(latestVersion, note)
+            )
+            infoBar.addWidget(detailButton)
         self._updateInfoBar = infoBar
         infoBar.destroyed.connect(
             lambda _=None, current=infoBar: self._clearUpdateInfoBar(current)
@@ -2039,16 +2078,22 @@ class MainWindow(MSFluentWindow):
             ),
         )
 
-        url, sha256 = DOWNLOAD_URL, None
+        options = {"validator": validateClientUpdateZip, "maxBytes": MAX_UPDATE_BYTES}
+        release = self._signedRelease
         if self._isPreviewVersion(version):
             _, url, sha256 = self._previewPackage
-        self._downloadWorker = UpdateDownloadWorker(
-            url,
-            UPDATE_ZIP_PATH,
-            validator=validateClientUpdateZip,
-            maxBytes=MAX_UPDATE_BYTES,
-            expectedSha256=sha256,
-        )
+            self._downloadWorker = UpdateDownloadWorker(
+                url, UPDATE_ZIP_PATH, expectedSha256=sha256, **options
+            )
+        elif release is not None and release.version == self._downloadVersion:
+            self._downloadWorker = IncrementalUpdateWorker(
+                release, DOWNLOAD_URL, UPDATE_ZIP_PATH, **options
+            )
+            self._downloadWorker.preparing.connect(self._onUpdatePreparing)
+        else:
+            self._downloadWorker = UpdateDownloadWorker(
+                DOWNLOAD_URL, UPDATE_ZIP_PATH, **options
+            )
         self._downloadWorker.progressChanged.connect(
             self._queueUpdateDownloadProgress
         )
@@ -2085,6 +2130,11 @@ class MainWindow(MSFluentWindow):
             self._updateToast.setDownloadProgress(
                 f"下载失败，正在重试 {retry}/{retryCount}..."
             )
+
+    def _onUpdatePreparing(self):
+        self._pendingDownloadProgress = None  # 晚到的进度不能再盖上来
+        if self._updateToast is not None:
+            self._updateToast.setDownloadProgress("正在准备新版本...")
 
     def _ensureUpdateToast(self):
         toast = self._updateToast
@@ -2135,7 +2185,7 @@ class MainWindow(MSFluentWindow):
             value /= 1024
         return f"{value:.1f} GB"
 
-    def _onUpdateDownloadFinished(self, zipPath, error, canceled):
+    def _onUpdateDownloadFinished(self, package, error, canceled):
         self._pendingDownloadProgress = None
         self._downloadProgressTimer.stop()
         worker = self._downloadWorker
@@ -2159,14 +2209,14 @@ class MainWindow(MSFluentWindow):
             self._ensureUpdateToast().failDownload("更新下载失败", error)
             return
 
-        self._downloadedUpdateZip = Path(zipPath)
+        self._downloadedUpdate = Path(package)
         self._ensureUpdateToast().finishDownload(
             f"v{self._downloadVersion} 下载完成",
             "是否立即安装更新？",
         )
 
     def _installDownloadedUpdate(self):
-        if self._downloadedUpdateZip is None:
+        if self._downloadedUpdate is None:
             return
         # Portable Mode 的 Installed Application 装在程序目录里，开着时更新器换不了程序目录。
         names = list(dict.fromkeys(path.name for _pid, path in processesUnder(APP_DIR)))
@@ -2185,12 +2235,12 @@ class MainWindow(MSFluentWindow):
                 box.deleteLater()
             if not accepted:
                 return
-        self._applyUpdate(self._downloadedUpdateZip)
+        self._applyUpdate(self._downloadedUpdate)
 
-    def _applyUpdate(self, zipPath):
+    def _applyUpdate(self, package):
         if self._updateApplyWorker is not None:
             return
-        if not zipPath.is_file():
+        if not package.exists():
             self._ensureUpdateToast().failDownload(
                 "无法安装更新",
                 "更新包已不存在，请重新下载。",
@@ -2208,7 +2258,7 @@ class MainWindow(MSFluentWindow):
             if cfg.antiPopupBlockEnabled.value
             else ""
         )
-        worker = UpdateApplyWorker(zipPath, disguise)
+        worker = UpdateApplyWorker(package, disguise)
         thread = threading.Thread(target=worker.run, daemon=True)
         self._updateApplyDialog = dialog
         self._updateApplyWorker = worker

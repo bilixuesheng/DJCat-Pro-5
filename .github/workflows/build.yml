@@ -1,0 +1,163 @@
+name: Build Windows packages
+
+# 编译一个版本并打包：完整 ZIP、增量更新包和安装包。main.yml 发版时用。
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 编译成这个版本号；与 app/common/config.py 里的不同时临时改掉它
+        required: true
+        type: string
+      ref:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: 1
+  PYTHON_VERSION: 3.12.10
+
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      VERSION: ${{ inputs.version }}
+      BUILD_ARCH: x86_64
+      INNO_ARCH: x64compatible
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: x64
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          version: "0.12.1"
+          enable-cache: true
+
+      - name: Verify runner architecture
+        shell: pwsh
+        run: |
+          $actual = python -c "import platform; print(platform.machine().lower())"
+          if ($actual.Trim() -ne "amd64") {
+            throw "Runner Python architecture is '$actual'; expected 'amd64'."
+          }
+
+      - name: Install build dependencies
+        run: uv sync --frozen
+
+      - name: Set version
+        shell: bash
+        run: sed -i "s/^VERSION = .*/VERSION = \"$VERSION\"/" app/common/config.py
+
+      - name: Build standalone application
+        run: uv run --frozen python deploy.py
+
+      - name: Verify executable architecture
+        run: uv run --frozen python scripts/verify_pe_arch.py dist/djcat.dist/djcat.exe x86_64
+
+      # 每条原生命令单独一步：pwsh 的多行 run 块只看最后一条命令的退出码。
+      - name: Configure updater
+        run: cmake -B build-updater -G "Visual Studio 17 2022" -A x64 tools/updater
+
+      - name: Build updater
+        run: cmake --build build-updater --config Release
+
+      - name: Bundle updater
+        shell: pwsh
+        run: Copy-Item build-updater/Release/updater.exe dist/djcat.dist/
+
+      - name: Build portable ZIP and installer
+        shell: pwsh
+        run: |
+          $zipFile = "DJCat-Pro-v$env:VERSION-Windows-$env:BUILD_ARCH.zip"
+          7z a -tzip -mx=9 -m0=LZMA $zipFile ".\dist\djcat.dist\*"
+          if ($LASTEXITCODE -ne 0) { throw "7z failed with exit code $LASTEXITCODE." }
+
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $candidates = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            )
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            throw "Inno Setup compiler (ISCC.exe) was not found."
+          }
+
+          Invoke-WebRequest `
+            -Uri "https://raw.githubusercontent.com/jrsoftware/issrc/6ef32198ef1f7b7b375cd4b6b90896c2a58eb4c2/Files/Languages/ChineseSimplified.isl" `
+            -OutFile "scripts\ChineseSimplified.isl"
+          $languageHash = (Get-FileHash "scripts\ChineseSimplified.isl" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($languageHash -ne "e0b0b350e2245f3c5e65586dfe43d574f6e7f06f2261149aba284954b3fc9a8d") {
+            throw "ChineseSimplified.isl checksum mismatch: $languageHash"
+          }
+
+          $baseVersion = [regex]::Match($env:VERSION, '^\d+\.\d+\.\d+').Value
+          $preNumber = [regex]::Match($env:VERSION, 'pre\.(\d+)$')
+          $numericVersion = if ($preNumber.Success) {
+            "$baseVersion.$($preNumber.Groups[1].Value)"
+          } else {
+            "$baseVersion.0"
+          }
+
+          & $iscc `
+            "/DMyAppVersion=$env:VERSION" `
+            "/DMyAppNumericVersion=$numericVersion" `
+            "/DMyAppArch=$env:INNO_ARCH" `
+            "/DMyAppArchName=$env:BUILD_ARCH" `
+            "scripts\DJCat-Pro-5.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup failed with exit code $LASTEXITCODE."
+          }
+
+          $setupFile = "dist\DJCat-Pro-v$env:VERSION-Windows-$env:BUILD_ARCH-Setup.exe"
+          if (-not (Test-Path $zipFile) -or -not (Test-Path $setupFile)) {
+            throw "Expected release package was not generated."
+          }
+          $setupHash = (Get-FileHash $setupFile -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$setupHash  $(Split-Path $setupFile -Leaf)" | Set-Content -Encoding ascii "$setupFile.sha256"
+
+      # 增量包里装变了的文件，和现在最新的正式版比；第一次发布没有可比的。
+      - name: Download the previous update package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*-update.zip' --output previous-update.zip \
+            || echo "上一个正式版没有增量包"
+
+      - name: Build update package
+        shell: pwsh
+        run: |
+          $previous = @('previous-update.zip' | Where-Object { Test-Path $_ })
+          python scripts/release/update_files.py dist/djcat.dist @previous | Set-Content -Encoding utf8NoBOM update-files.txt
+          if ($LASTEXITCODE -ne 0) { throw "update_files.py failed with exit code $LASTEXITCODE." }
+          Get-Content update-files.txt
+          $updateFile = "$PWD\DJCat-Pro-v$env:VERSION-Windows-$env:BUILD_ARCH-update.zip"
+          $list = "$PWD\update-files.txt"
+          Push-Location dist/djcat.dist
+          7z a -tzip -mx=9 -m0=LZMA -scsUTF-8 $updateFile "@$list"
+          if ($LASTEXITCODE -ne 0) { throw "7z failed with exit code $LASTEXITCODE." }
+
+      - name: Upload x86_64 packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64
+          path: |
+            DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64.zip
+            DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64-update.zip
+            dist/DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64-Setup.exe
+            dist/DJCat-Pro-v${{ env.VERSION }}-Windows-x86_64-Setup.exe.sha256
+          if-no-files-found: error

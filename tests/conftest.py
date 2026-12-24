@@ -30,3 +30,14 @@ def noTimeServer():
     time_sync.queryNtp = offline
     yield
     time_sync.queryNtp = original
+
+
+@pytest.fixture(autouse=True)
+def noReleaseSources(monkeypatch):
+    # 检查更新先问 GitHub 和十几个镜像；测试里当作都连不上，走更新接口。
+    from app.common import incremental_update
+
+    def offline(url):
+        raise OSError(f"测试中不连接 {url}")
+
+    monkeypatch.setattr(incremental_update, "_fetchText", offline)
