@@ -1,7 +1,9 @@
 /*
- * DJCat Pro 5 Client Update installer.
+ * DJCat Client Update installer, shared by Pro 5 and the WinUI rewrite.
  *
  * Usage: updater.exe <pid> <app_dir> <exe_path> <staging_dir>
+ *        updater.exe --stamp-product-name <pid> <exe_path> <product_name> [silent]
+ *        updater.exe --uninstall [--quiet]
  *
  *   pid         - PID of the DJCat process to wait for
  *   app_dir     - installation directory to replace
@@ -38,7 +40,10 @@
 #define UNICODE
 #define _UNICODE
 #include <windows.h>
+#include <commctrl.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <tlhelp32.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,7 +99,7 @@ static void logMsg(const wchar_t *format, ...) {
 
 static void openLog(const wchar_t *directory) {
     formatPath(g_logPath, PATH_BUF, L"%ls\\updater.log", directory);
-    g_log = _wfopen(g_logPath, L"a");
+    g_log = _wfopen(g_logPath, L"a, ccs=UTF-8");  /* 路径里常有中文 */
 }
 
 static void closeLog(void) {
@@ -157,7 +162,10 @@ static void deleteTreeContents(const wchar_t *directory) {
             continue;
         wchar_t path[PATH_BUF];
         formatPath(path, PATH_BUF, L"%ls\\%ls", directory, found.cFileName);
-        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+        if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT &&
+            found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            RemoveDirectoryW(path);  /* the junction, never what it points at */
+        } else if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
             deleteTree(path);
         } else {
             SetFileAttributesW(path, FILE_ATTRIBUTE_NORMAL);
@@ -235,7 +243,7 @@ static BOOL restartElevated(int argc, wchar_t **argv) {
     info.lpVerb = L"runas";
     info.lpFile = selfPath;
     info.lpParameters = parameters;
-    info.nShow = SW_HIDE;
+    info.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&info)) return FALSE;
     if (info.hProcess) CloseHandle(info.hProcess);
     return TRUE;
@@ -328,10 +336,35 @@ static BOOL isInside(const wchar_t *path, const wchar_t *directory) {
 }
 
 /*
- * Re-launch from %TEMP% when running from inside the directory about to be
- * renamed. Windows keeps the running image mapped, and the open log lives in
- * the same tree, so either one would block MoveFileW on app_dir.
- *
+ * Copy this program to %TEMP% and run it there with `arguments`: Windows keeps
+ * the running image mapped and the open log lives in the same tree, so either
+ * one would block renaming or deleting the directory this copy sits in.
+ */
+static BOOL runFromTemp(const wchar_t *selfPath, const wchar_t *arguments) {
+    wchar_t tempRoot[PATH_BUF], tempDir[PATH_BUF], target[PATH_BUF];
+    if (!GetTempPathW(PATH_BUF, tempRoot)) return FALSE;
+    formatPath(tempDir, PATH_BUF, L"%ls%ls", tempRoot, L"djcat_updater");
+    CreateDirectoryW(tempDir, NULL);
+    formatPath(target, PATH_BUF, L"%ls\\updater.exe", tempDir);
+
+    /* A copy left by an earlier update is still mapped only while it runs. */
+    DeleteFileW(target);
+    if (!CopyFileW(selfPath, target, FALSE)) return FALSE;
+
+    wchar_t command[PATH_BUF * 2];
+    formatPath(command, PATH_BUF * 2, L"\"%ls\"%ls", target, arguments);
+    STARTUPINFOW startup = { .cb = sizeof(startup) };
+    PROCESS_INFORMATION process = {0};
+    if (!CreateProcessW(target, command, NULL, NULL, FALSE,
+                        CREATE_NEW_PROCESS_GROUP, NULL, tempDir,
+                        &startup, &process))
+        return FALSE;
+    CloseHandle(process.hProcess);
+    CloseHandle(process.hThread);
+    return TRUE;
+}
+
+/*
  * Returns 1 when a relocated copy took over and this process should exit,
  * 0 when already outside app_dir, and -1 when relocation was needed but failed.
  */
@@ -341,36 +374,14 @@ static int relocateOutOfAppDir(const wchar_t *appDir, int argc, wchar_t **argv) 
     selfPath[PATH_BUF - 1] = L'\0';
     if (!isInside(selfPath, appDir)) return 0;
 
-    wchar_t tempRoot[PATH_BUF], tempDir[PATH_BUF], target[PATH_BUF];
-    if (!GetTempPathW(PATH_BUF, tempRoot)) return -1;
-    formatPath(tempDir, PATH_BUF, L"%ls%ls", tempRoot, L"djcat_updater");
-    CreateDirectoryW(tempDir, NULL);
-    formatPath(target, PATH_BUF, L"%ls\\updater.exe", tempDir);
-
-    /* A copy left by an earlier update is still mapped only while it runs. */
-    DeleteFileW(target);
-    if (!CopyFileW(selfPath, target, FALSE)) return -1;
-
-    wchar_t command[PATH_BUF * 2];
-    formatPath(command, PATH_BUF * 2, L"\"%ls\"", target);
+    wchar_t arguments[PATH_BUF * 2];
+    arguments[0] = L'\0';
     for (int index = 1; index < argc; index++) {
         wchar_t argument[PATH_BUF];
         formatPath(argument, PATH_BUF, L" \"%ls\"", argv[index]);
-        wcsncat(command, argument, PATH_BUF * 2 - wcslen(command) - 1);
+        wcsncat(arguments, argument, PATH_BUF * 2 - wcslen(arguments) - 1);
     }
-
-    STARTUPINFOW startup = { .cb = sizeof(startup) };
-    PROCESS_INFORMATION process = {0};
-    /* DJCat starts the updater DETACHED_PROCESS, so there is no console to
-       inherit; without CREATE_NO_WINDOW Windows gives this console program a
-       fresh, visible console window for the whole update. */
-    if (!CreateProcessW(target, command, NULL, NULL, FALSE,
-                        CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP, NULL, tempDir,
-                        &startup, &process))
-        return -1;
-    CloseHandle(process.hProcess);
-    CloseHandle(process.hThread);
-    return 1;
+    return runFromTemp(selfPath, arguments) ? 1 : -1;
 }
 
 /*
@@ -766,9 +777,282 @@ static int stampMode(int argc, wchar_t **argv) {
     return EXIT_OK;
 }
 
+/*
+ * 卸载。
+ *
+ * 安装包放进程序目录的 unins000.exe 和它的记录 unins000.dat 撑不过一次更新：更新是整目录
+ * 换名，更新包里没有它们。.dat 写着那台电脑的安装路径，补不出来；就算搬过来，它也只删当初
+ * 安装的那些文件。所以每个版本都带着的 updater.exe 自己会卸载，电教猫启动时发现 unins000.exe
+ * 不在了，就把 Windows 里的卸载入口改到这里；重新运行一次安装包又会换回 Inno Setup 的。
+ *
+ * 先从程序目录里问一句，再从 %TEMP% 动手：
+ *   updater.exe --uninstall [--quiet]
+ *   updater.exe --uninstall-from <app_dir> [--quiet]
+ * 与安装包的卸载一样，不删 App Data Directory。
+ */
+#define CLIENT_EXE L"djcat.exe"
+#define UPDATER_EXE L"updater.exe"
+#define PORTABLE_DATA L"DJCatPro"
+#define UNINSTALL_KEY \
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" \
+    L"{F8AFEC7D-367E-4C7E-8079-C7D721ACF4B3}_is1"
+#define RUN_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+#define RUN_VALUE L"DJCatPro5"
+
+static const wchar_t *const SHORTCUTS[] = {L"电教猫 Pro 5.lnk", L"电教猫 Pro.lnk"};
+
+/* TaskDialog 只在带着新版控件清单时才有。更新也靠这个程序，所以不静态链接它：
+   少了它只是换成 MessageBox，而不是整个程序起不来。 */
+typedef HRESULT(WINAPI *TaskDialogProc)(const TASKDIALOGCONFIG *, int *, int *, BOOL *);
+
+/* 问一句或说一句；action 是 NULL 时只有「关闭」。点了 action 才是 TRUE。 */
+static BOOL showDialog(const wchar_t *appDir, const wchar_t *title,
+                       const wchar_t *text, const wchar_t *action) {
+    wchar_t exe[PATH_BUF];
+    formatPath(exe, PATH_BUF, L"%ls\\" CLIENT_EXE, appDir);
+    HICON icon = NULL;
+    ExtractIconExW(exe, 0, &icon, NULL, 1);
+
+    TASKDIALOG_BUTTON button = {IDYES, action};
+    TASKDIALOGCONFIG config = {0};
+    config.cbSize = sizeof(config);
+    config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT |
+                     (icon ? TDF_USE_HICON_MAIN : 0);
+    config.pszWindowTitle = L"电教猫";
+    config.hMainIcon = icon;
+    config.pszMainInstruction = title;
+    config.pszContent = text;
+    config.dwCommonButtons = action ? TDCBF_CANCEL_BUTTON : TDCBF_CLOSE_BUTTON;
+    config.pButtons = action ? &button : NULL;
+    config.cButtons = action ? 1 : 0;
+    config.nDefaultButton = action ? IDCANCEL : IDCLOSE;
+
+    int pressed = 0;
+    HMODULE controls = LoadLibraryW(L"comctl32.dll");
+    TaskDialogProc taskDialog =
+        controls ? (TaskDialogProc)(void *)GetProcAddress(controls, "TaskDialogIndirect")
+                 : NULL;
+    if (!taskDialog || FAILED(taskDialog(&config, &pressed, NULL, NULL))) {
+        wchar_t message[PATH_BUF * 2];
+        formatPath(message, PATH_BUF * 2, L"%ls\n\n%ls", title, text);
+        pressed = MessageBoxW(NULL, message, L"电教猫",
+                              action ? MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2
+                                     : MB_OK | MB_ICONINFORMATION);
+    }
+    if (icon) DestroyIcon(icon);
+    return pressed == IDYES;
+}
+
+/* 留着设置和应用市场软件的文件夹：便携版在程序旁边，否则在用户目录；都没有时返回 FALSE。 */
+static BOOL dataDirectory(const wchar_t *appDir, wchar_t *out) {
+    formatPath(out, PATH_BUF, L"%ls\\" PORTABLE_DATA, appDir);
+    if (hasDir(out)) return TRUE;
+    wchar_t local[MAX_PATH];
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local))) return FALSE;
+    formatPath(out, PATH_BUF, L"%ls\\" PORTABLE_DATA, local);
+    return hasDir(out);
+}
+
+/* 强制关掉从程序目录运行的程序。便携版里应用市场装的软件留着，不用关。 */
+static void closeProgramsIn(const wchar_t *appDir) {
+    wchar_t kept[PATH_BUF];
+    formatPath(kept, PATH_BUF, L"%ls\\" PORTABLE_DATA, appDir);
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return;
+    PROCESSENTRY32W entry = {.dwSize = sizeof(entry)};
+    for (BOOL more = Process32FirstW(snapshot, &entry); more;
+         more = Process32NextW(snapshot, &entry)) {
+        if (entry.th32ProcessID == GetCurrentProcessId()) continue;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION |
+                                     PROCESS_TERMINATE | SYNCHRONIZE,
+                                     FALSE, entry.th32ProcessID);
+        if (!process) continue;
+        wchar_t path[PATH_BUF];
+        DWORD length = PATH_BUF;
+        if (QueryFullProcessImageNameW(process, 0, path, &length) &&
+            isInside(path, appDir) && !isInside(path, kept)) {
+            logMsg(L"closing \"%ls\"", path);
+            TerminateProcess(process, 0);
+            WaitForSingleObject(process, 5000);
+        }
+        CloseHandle(process);
+    }
+    CloseHandle(snapshot);
+}
+
+/* 删掉程序目录里除 App Data Directory 和更新器以外的一切。有删不掉的就返回 FALSE，这时
+   更新器还在，用户关掉占用的程序后可以从 Windows 里再卸载一次。 */
+static BOOL deleteProgramFiles(const wchar_t *appDir) {
+    BOOL clean = TRUE;
+    for (int attempt = 0; attempt < RENAME_RETRIES; attempt++) {
+        clean = TRUE;
+        wchar_t pattern[PATH_BUF];
+        formatPath(pattern, PATH_BUF, L"%ls\\*", appDir);
+        WIN32_FIND_DATAW found;
+        HANDLE search = FindFirstFileW(pattern, &found);
+        if (search == INVALID_HANDLE_VALUE) return TRUE;
+        do {
+            if (wcscmp(found.cFileName, L".") == 0 || wcscmp(found.cFileName, L"..") == 0 ||
+                _wcsicmp(found.cFileName, PORTABLE_DATA) == 0 ||
+                _wcsicmp(found.cFileName, UPDATER_EXE) == 0)
+                continue;
+            wchar_t path[PATH_BUF];
+            formatPath(path, PATH_BUF, L"%ls\\%ls", appDir, found.cFileName);
+            BOOL gone;
+            if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                SetFileAttributesW(path, FILE_ATTRIBUTE_NORMAL);
+                gone = DeleteFileW(path);
+            } else if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+                gone = RemoveDirectoryW(path);
+            } else {
+                gone = deleteTree(path);
+            }
+            if (!gone) {
+                logMsg(L"could not delete \"%ls\" (err %lu)", path, GetLastError());
+                clean = FALSE;
+            }
+        } while (FindNextFileW(search, &found));
+        FindClose(search);
+        if (clean) break;
+        Sleep(RENAME_RETRY_MS);
+    }
+    return clean;
+}
+
+/* Windows 里的卸载入口说的是不是这个目录。免安装的那份删自己时，不能把另外装着的那份的入口和
+   快捷方式也带走。 */
+static BOOL isInstalledHere(const wchar_t *appDir) {
+    wchar_t location[PATH_BUF];
+    DWORD size = sizeof(location);
+    return RegGetValueW(HKEY_CURRENT_USER, UNINSTALL_KEY, L"InstallLocation",
+                        RRF_RT_REG_SZ, NULL, location, &size) == ERROR_SUCCESS &&
+           isInside(location, appDir) && isInside(appDir, location);
+}
+
+static void deleteShortcuts(void) {
+    static const int folders[] = {CSIDL_PROGRAMS, CSIDL_DESKTOPDIRECTORY};
+    for (size_t f = 0; f < sizeof(folders) / sizeof(*folders); f++) {
+        wchar_t folder[MAX_PATH], path[PATH_BUF];
+        if (FAILED(SHGetFolderPathW(NULL, folders[f], NULL, 0, folder))) continue;
+        for (size_t i = 0; i < sizeof(SHORTCUTS) / sizeof(*SHORTCUTS); i++) {
+            formatPath(path, PATH_BUF, L"%ls\\%ls", folder, SHORTCUTS[i]);
+            DeleteFileW(path);
+        }
+    }
+}
+
+static BOOL isDriveRoot(const wchar_t *path) {
+    return wcslen(path) <= 3 && path[1] == L':';
+}
+
+/* 第一步：还在程序目录里，问一句，然后换到 %TEMP% 里的那一份去删。 */
+static int uninstallMode(BOOL quiet) {
+    wchar_t selfPath[PATH_BUF], appDir[PATH_BUF], data[PATH_BUF], text[PATH_BUF * 2];
+    if (!GetModuleFileNameW(NULL, selfPath, PATH_BUF)) return EXIT_BAD_ARGS;
+    selfPath[PATH_BUF - 1] = L'\0';
+    formatPath(appDir, PATH_BUF, L"%ls", selfPath);
+    directoryOf(appDir);
+    if (isDriveRoot(appDir)) return EXIT_BAD_ARGS;
+
+    if (!quiet) {
+        if (dataDirectory(appDir, data))
+            formatPath(text, PATH_BUF * 2,
+                       L"电教猫会被关闭，「%ls」里的东西都会被删除，包括你自己放进去的文件。\n\n"
+                       L"设置和应用市场装的软件会留在「%ls」。", appDir, data);
+        else
+            formatPath(text, PATH_BUF * 2,
+                       L"电教猫会被关闭，「%ls」里的东西都会被删除，包括你自己放进去的文件。", appDir);
+        if (!showDialog(appDir, L"卸载电教猫？", text, L"卸载")) return EXIT_OK;
+    }
+
+    wchar_t arguments[PATH_BUF * 2];
+    formatPath(arguments, PATH_BUF * 2, L" --uninstall-from \"%ls\"%ls", appDir,
+               quiet ? L" --quiet" : L"");
+    if (runFromTemp(selfPath, arguments)) return EXIT_OK;
+    if (!quiet) showDialog(appDir, L"没能卸载", L"卸载程序没能启动，请稍后再试。", NULL);
+    return EXIT_LAUNCH_FAILED;
+}
+
+/* 第二步：在 %TEMP% 里，真正动手。 */
+static int uninstallFrom(int argc, wchar_t **argv, BOOL quiet) {
+    wchar_t appDir[PATH_BUF], path[PATH_BUF], selfDir[PATH_BUF], text[PATH_BUF * 2];
+    formatPath(appDir, PATH_BUF, L"%ls", argv[2]);
+    normalizeSeparators(appDir);
+    stripTrailingSlashes(appDir);
+    formatPath(path, PATH_BUF, L"%ls\\" UPDATER_EXE, appDir);
+    if (isDriveRoot(appDir) || !hasFile(path)) return EXIT_BAD_ARGS;
+
+    GetModuleFileNameW(NULL, selfDir, PATH_BUF);
+    selfDir[PATH_BUF - 1] = L'\0';
+    directoryOf(selfDir);
+    openLog(selfDir);
+    logMsg(L"=== uninstall \"%ls\" quiet=%d ===", appDir, quiet);
+
+    if (!canWriteDir(appDir) && !isElevated()) {
+        logMsg(L"\"%ls\" is not writable, asking for elevation", appDir);
+        closeLog();
+        if (restartElevated(argc, argv)) return EXIT_OK;
+        if (!quiet) showDialog(appDir, L"没能卸载", L"程序文件夹需要管理员权限才能删除。", NULL);
+        return EXIT_NOT_WRITABLE;
+    }
+
+    BOOL installed = isInstalledHere(appDir);  /* 目录删掉以后就比不准了 */
+    closeProgramsIn(appDir);
+    if (!deleteProgramFiles(appDir)) {
+        closeLog();
+        if (!quiet) {
+            formatPath(text, PATH_BUF * 2,
+                       L"「%ls」里有文件正被其他程序使用。请关掉从电教猫打开的程序，再卸载一次。",
+                       appDir);
+            showDialog(appDir, L"没能全部删除", text, NULL);
+        }
+        return EXIT_SWAP_FAILED;
+    }
+    DeleteFileW(path);
+    RemoveDirectoryW(appDir);  /* 里面还有便携版的数据时删不掉，正好留着 */
+
+    if (installed) {
+        deleteShortcuts();
+        RegDeleteKeyW(HKEY_CURRENT_USER, UNINSTALL_KEY);
+    }
+    wchar_t command[PATH_BUF];
+    DWORD size = sizeof(command);
+    if (RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, RUN_VALUE, RRF_RT_REG_SZ, NULL,
+                     command, &size) == ERROR_SUCCESS &&
+        isInside(command[0] == L'"' ? command + 1 : command, appDir))
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, RUN_VALUE);
+    logMsg(L"=== uninstalled ===\n");
+    closeLog();
+
+    if (!quiet) {
+        wchar_t data[PATH_BUF];
+        if (dataDirectory(appDir, data))
+            formatPath(text, PATH_BUF * 2,
+                       L"设置和应用市场装的软件还在「%ls」，不需要的话可以自己删掉。", data);
+        else
+            text[0] = L'\0';
+        showDialog(appDir, L"电教猫已卸载", text, NULL);
+    }
+    return EXIT_OK;
+}
+
+/* 还没动程序目录就做不下去了：电教猫已经为更新退出，把原来的版本再打开，由它说明原因。 */
+static int giveUp(const wchar_t *appDir, const wchar_t *exePath,
+                  const wchar_t *reason, int status) {
+    writeFailureMarker(appDir, reason);
+    relaunchApp(exePath, appDir, FALSE);
+    logMsg(L"=== updater gave up (exit %d) ===\n", status);
+    closeLog();
+    return status;
+}
+
 int wmain(int argc, wchar_t *argv[]) {
     if (argc >= 2 && wcscmp(argv[1], L"--stamp-product-name") == 0)
         return stampMode(argc, argv);
+    BOOL quiet = argc >= 3 && wcscmp(argv[argc - 1], L"--quiet") == 0;
+    if (argc >= 2 && wcscmp(argv[1], L"--uninstall") == 0) return uninstallMode(quiet);
+    if (argc >= 3 && wcscmp(argv[1], L"--uninstall-from") == 0)
+        return uninstallFrom(argc, argv, quiet);
     if (argc < 5) {
         fwprintf(stderr,
                  L"Usage: updater.exe <pid> <app_dir> <exe_path> <staging_dir>\n");
@@ -801,23 +1085,18 @@ int wmain(int argc, wchar_t *argv[]) {
     logMsg(L"=== DJCat updater started ===");
     logMsg(L"pid=%lu appDir=\"%ls\" exe=\"%ls\" staging=\"%ls\"",
            pid, appDir, exePath, stagingDir);
+    waitForProcess(pid);
     if (relocated < 0) {
         logMsg(L"could not relocate out of the install directory");
-        writeFailureMarker(appDir, L"更新器无法从安装目录移出");
-        closeLog();
-        return EXIT_SWAP_FAILED;
+        return giveUp(appDir, exePath, L"更新器无法从安装目录移出", EXIT_SWAP_FAILED);
     }
-
-    waitForProcess(pid);
 
     /* The staged tree must be able to replace the install, or nothing moves. */
     wchar_t stagedExe[PATH_BUF];
     formatPath(stagedExe, PATH_BUF, L"%ls\\%ls", stagingDir, baseNameOf(exePath));
     if (!hasDir(stagingDir) || !hasFile(stagedExe)) {
         logMsg(L"staged tree has no \"%ls\", refusing to swap", stagedExe);
-        writeFailureMarker(appDir, L"更新包内容不完整");
-        closeLog();
-        return EXIT_STAGING_INVALID;
+        return giveUp(appDir, exePath, L"更新包内容不完整", EXIT_STAGING_INVALID);
     }
 
     wchar_t parentDir[PATH_BUF];
@@ -834,9 +1113,7 @@ int wmain(int argc, wchar_t *argv[]) {
         } else {
             logMsg(L"\"%ls\" is not writable even when elevated", parentDir);
         }
-        writeFailureMarker(appDir, L"安装目录不可写，更新未执行");
-        closeLog();
-        return EXIT_NOT_WRITABLE;
+        return giveUp(appDir, exePath, L"安装目录不可写，更新未执行", EXIT_NOT_WRITABLE);
     }
 
     wchar_t stagedDir[PATH_BUF], backupDir[PATH_BUF], portableInApp[PATH_BUF];
@@ -849,9 +1126,8 @@ int wmain(int argc, wchar_t *argv[]) {
     /* The staged tree sits under Updata\, inside the directory being renamed. */
     if (!moveTree(stagingDir, stagedDir)) {
         logMsg(L"could not move the staged tree out of the install directory");
-        writeFailureMarker(appDir, g_moveLocked ? LOCKED_REASON : L"无法移动更新包");
-        closeLog();
-        return EXIT_SWAP_FAILED;
+        return giveUp(appDir, exePath, g_moveLocked ? LOCKED_REASON : L"无法移动更新包",
+                      EXIT_SWAP_FAILED);
     }
 
     BOOL hasPortableData = hasDir(portableInApp);

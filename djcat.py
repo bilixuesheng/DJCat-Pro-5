@@ -58,6 +58,22 @@ def bindDeveloperOptions(app) -> None:
     follow(cfg.showFrameRate, setFrameRateShown)
 
 
+def refreshUninstallEntry():
+    from app.common.error_report import isPackaged
+    from app.config.constants import APP_NAME, VERSION
+    from app.config.paths import APP_DIR
+    from app.platform.uninstall_entry import repairUninstallEntry
+
+    if not isPackaged():
+        return
+    try:
+        repairUninstallEntry(APP_DIR, APP_NAME, VERSION)
+    except OSError as error:
+        from loguru import logger
+
+        logger.warning("没能更新 Windows 里的卸载入口，下次启动再试：{}", error)
+
+
 def startApp(isSilent: bool = False):
     windowClass = MainWindow
     if windowClass is None:
@@ -168,6 +184,8 @@ def main():
     # 改 Time Offset 的规则时以今天为新起点，设置页之外改配置也一样。
     bindTimeOffset()
     setThemeColor(QColor(49, 101, 49))
+
+    refreshUninstallEntry()
 
     app.window = startApp(isSilent=isSilent)
     if activationPending:
