@@ -3,6 +3,7 @@ using DJCat.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Windows.System;
 
 namespace DJCat.App.Shell;
 
@@ -15,6 +16,9 @@ public sealed partial class MainLayout : UserControl
     public MainLayout()
     {
         InitializeComponent();
+        // XAML 认不出 GoBack 这个键名（键盘上的「后退」键），两个都写在这里。
+        BackButton.KeyboardAccelerators.Add(new() { Key = VirtualKey.Left, Modifiers = VirtualKeyModifiers.Menu });
+        BackButton.KeyboardAccelerators.Add(new() { Key = VirtualKey.GoBack });
         var group = Guid.NewGuid().ToString(); // 同名的一组在整个窗口里只能选中一个，预览里的不能和真的算一组
         Add(TopRail, Home, "HOME");
         Add(TopRail, Store, "APPLICATION");

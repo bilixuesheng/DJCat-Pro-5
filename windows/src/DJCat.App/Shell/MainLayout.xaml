@@ -16,12 +16,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <!-- 不放进 TitleRow：那一条都是拖动区，点不到。 -->
-            <Button x:Name="BackButton" Style="{StaticResource NavigationBackButtonNormalStyle}" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" KeyboardAcceleratorPlacementMode="Hidden">
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="Left" Modifiers="Menu" />
-                    <KeyboardAccelerator Key="GoBack" />
-                </Button.KeyboardAccelerators>
-            </Button>
+            <Button x:Name="BackButton" Style="{StaticResource NavigationBackButtonNormalStyle}" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" KeyboardAcceleratorPlacementMode="Hidden" />
             <Grid x:Name="TitleRow" Grid.Column="1" Padding="16,0" ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
