@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import struct
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -98,3 +100,50 @@ def test_build_bundles_qt_chinese_translation_where_the_app_looks_for_it():
     assert target == (
         QT_TRANSLATIONS_DIR.relative_to(ASSET_DIR.parents[1]) / "qtbase_zh_CN.qm"
     ).as_posix()
+
+
+def _updateFilesModule():
+    path = REPO / "scripts" / "release" / "update_files.py"
+    spec = importlib.util.spec_from_file_location("update_files", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _program(root: Path, **changed: str) -> Path:
+    contents = {"djcat.exe": "main", "updater.exe": "updater", "PySide6/qt.pyd": "qt", "app/assets/home.png": "home"}
+    for name, text in {**contents, **changed}.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    return root
+
+
+def test_update_package_lists_every_file_the_way_the_client_reads_it(tmp_path: Path):
+    from app.common.incremental_update import FILES_NAME, readFileList
+
+    root = _program(tmp_path / "new")
+    chosen = _updateFilesModule().updateFiles(root)
+
+    assert chosen == ["djcat.exe", "updater.exe", FILES_NAME]
+    files = readFileList((root / FILES_NAME).read_text(encoding="utf-8"))
+    assert set(files) == {"djcat.exe", "updater.exe", "PySide6/qt.pyd", "app/assets/home.png"}
+    assert files["PySide6/qt.pyd"] == hashlib.sha256(b"qt").hexdigest()
+
+
+def test_update_package_adds_what_changed_since_the_previous_release(tmp_path: Path):
+    module = _updateFilesModule()
+    old = _program(tmp_path / "old")
+    module.updateFiles(old)
+    previous = tmp_path / "previous.zip"
+    with zipfile.ZipFile(previous, "w") as archive:
+        archive.write(old / module.FILES_NAME, module.FILES_NAME)
+
+    root = _program(tmp_path / "new", **{"app/assets/home.png": "new home", "app/assets/added.png": "added"})
+
+    assert module.updateFiles(root, previous) == [
+        "djcat.exe",
+        "updater.exe",
+        "app/assets/added.png",
+        "app/assets/home.png",
+        module.FILES_NAME,
+    ]

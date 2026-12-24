@@ -327,8 +327,12 @@ _Avoid_: 清理、去重（不只是删重复的）、自动删除（不经确�
 ### 更新
 
 **Client Update**:
-DJCat Pro 5 自身的新版本，通过专用更新信息和更新 ZIP 交付，DJCat 退出后由独立的更新器整目录替换程序目录。它独立于 Application Store，不使用 Application Catalog 或 Package。程序目录里有别的程序占着时整次退回原版本；从程序目录运行的程序（Portable Mode 下的 Installed Application）在确认一次后、替换前强制关闭。
+DJCat Pro 5 自身的新版本。先照 Release List 从 GitHub 或镜像只下载变了的文件，走不通时改用专用更新信息和完整的更新 ZIP；两种都是 DJCat 退出后由独立的更新器整目录替换程序目录。它独立于 Application Store，不使用 Application Catalog 或 Package。程序目录里有别的程序占着时整次退回原版本；从程序目录运行的程序（Portable Mode 下的 Installed Application）在确认一次后、替换前强制关闭。
 _Avoid_: Application Update；不加限定地称 update
+
+**Release List（发布清单）**:
+每个正式 Release 附带的 `SHA256SUMS.txt`：这一版全部安装包和压缩包的 SHA-256。Client Update 从它的文件名里读版本号，按它核对下载的文件；GitHub 自己给的算数，镜像给的要两家一字不差才算数。
+_Avoid_: files.txt（那是增量包里一个版本全部文件的清单）、更新信息（那是更新接口的回答）
 
 **Update Toast（更新通知卡）**:
 一次 Client Update 下载从开始到完成或失败，主窗口右下角始终是同一张卡片：下载中显示进度且不可关闭，完成时提供立即更新或稍后，失败时提供重试。它只属于 Client Update；Application Update 的进度显示在 Application Store 的按钮上。

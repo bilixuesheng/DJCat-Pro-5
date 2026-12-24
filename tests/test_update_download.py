@@ -1028,7 +1028,7 @@ class UpdateWindowLifecycleTest(TestCase):
 
     def testProgramsRunningFromTheProgramDirectoryAreConfirmedBeforeInstalling(self):
         # 便携模式下 Installed Application 就装在程序目录里，开着时更新器换不了程序目录。
-        self.window._downloadedUpdateZip = Path(tempfile.gettempdir()) / "update.zip"
+        self.window._downloadedUpdate = Path(tempfile.gettempdir()) / "update.zip"
         board = Path("DJCatPro") / "Program" / "Board" / "board.exe"
         for accepted in (False, True):
             with (
@@ -1050,7 +1050,7 @@ class UpdateWindowLifecycleTest(TestCase):
             self.assertEqual(applyUpdate.called, accepted)
 
     def testNothingToConfirmWhenNoProgramRunsFromTheProgramDirectory(self):
-        self.window._downloadedUpdateZip = Path(tempfile.gettempdir()) / "update.zip"
+        self.window._downloadedUpdate = Path(tempfile.gettempdir()) / "update.zip"
         with (
             patch("app.view.windows.main_window.processesUnder", return_value=[]),
             patch("app.view.windows.main_window.MessageBox") as box,
@@ -1059,7 +1059,7 @@ class UpdateWindowLifecycleTest(TestCase):
             self.window._installDownloadedUpdate()
 
         box.assert_not_called()
-        applyUpdate.assert_called_once_with(self.window._downloadedUpdateZip)
+        applyUpdate.assert_called_once_with(self.window._downloadedUpdate)
 
     def testMissingPackageTurnsToastIntoRetry(self):
         self.window.show()
@@ -1429,7 +1429,7 @@ class UpdateWindowLifecycleTest(TestCase):
                 ):
                     bars[chosen].findChild(PrimaryPushButton).click()
                 self.assertEqual(workerFactory.call_args.args[0], url)
-                self.assertEqual(workerFactory.call_args.kwargs["expectedSha256"], sha256)
+                self.assertEqual(workerFactory.call_args.kwargs.get("expectedSha256"), sha256)
                 self.assertIn(chosen, self.window._updateToast.titleLabel.text())
                 self.assertEqual(self.window._updateInfoBars, [])
                 worker.finished.emit("", "", True)
