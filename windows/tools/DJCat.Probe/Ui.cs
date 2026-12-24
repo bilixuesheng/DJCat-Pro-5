@@ -87,10 +87,16 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public void Pick(string box, string item)
     {
+        // 像人那样滚过去点开：直接叫它展开的话，焦点还在原来的输入框，收起来时页面跟着滚回那里。
+        Reveal(box, ControlType.ComboBox);
         var combo = Find(box, ControlType.ComboBox);
-        combo.SetFocus(); // 像人点它那样：不然收起来时焦点回到原来的输入框，页面跟着滚过去
-        ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
-        Thread.Sleep(300);
+        var list = (ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        for (var i = 0; list.Current.ExpandCollapseState != ExpandCollapseState.Expanded; i++)
+        {
+            if (i == 3) throw new ProbeFailed($"“{box}”点不开");
+            Tap(box, ControlType.ComboBox);
+            Thread.Sleep(500);
+        }
         // 没滚到的选项还没有建出来，要先请下拉框找到它。
         if (combo.TryGetCurrentPattern(ItemContainerPattern.Pattern, out var items)
             && ((ItemContainerPattern)items).FindItemByProperty(null, AutomationElement.NameProperty, item) is { } hidden
@@ -99,7 +105,7 @@ internal sealed class Ui(Target target, string shots, string prefix)
             ?? AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, item), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))));
         ((SelectionItemPattern)option.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(300);
-        ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Collapse();
+        list.Collapse();
         Thread.Sleep(300);
     }
 
@@ -115,15 +121,22 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool CanScroll => Scroller() is not null;
 
-    /// <summary>滚到按钮露出来；它可能在上面，也可能在下面。</summary>
-    public void Reveal(string name)
+    /// <summary>滚到整个露出来；它可能在上面，也可能在下面。不在能滚的地方里就不用滚。</summary>
+    public void Reveal(string name, ControlType? type = null)
     {
-        for (var percent = 0; !Visible() && percent <= 100; percent += 25) Scroll(percent);
-
-        bool Visible() // 整个滚出去的，报告的位置是空的
+        type ??= ControlType.Button;
+        var place = TreeWalker.RawViewWalker.GetParent(Find(name, type));
+        while (place is not null && !(place.TryGetCurrentPattern(ScrollPattern.Pattern, out var found) && ((ScrollPattern)found).Current.VerticallyScrollable)) place = TreeWalker.RawViewWalker.GetParent(place);
+        for (var percent = 0; place is not null && !IsWhole() && percent <= 100; percent += 10)
         {
-            var button = Find(name, ControlType.Button);
-            return !button.Current.IsOffscreen && Center(button).Y <= target.Windows().First(w => w.Handle == Window).Rect.bottom - 40;
+            Scrolling(place).SetScrollPercent(ScrollPattern.NoScroll, percent);
+            Thread.Sleep(500);
+        }
+
+        bool IsWhole() // 报告的位置只是看得见的那一块：碰到边就是被切掉了，整个滚出去的是空的
+        {
+            var (at, view) = (Find(name, type).Current.BoundingRectangle, place.Current.BoundingRectangle);
+            return !at.IsEmpty && at.Top > view.Top && at.Bottom < view.Bottom;
         }
     }
 
@@ -135,8 +148,9 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(500);
     }
 
-    private ScrollPattern? Scroller() => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
-        .Select(e => (ScrollPattern)e.GetCurrentPattern(ScrollPattern.Pattern)).FirstOrDefault(p => p.Current.VerticallyScrollable);
+    private ScrollPattern? Scroller() => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>().Select(Scrolling).FirstOrDefault(p => p.Current.VerticallyScrollable);
+
+    private static ScrollPattern Scrolling(AutomationElement scroller) => (ScrollPattern)scroller.GetCurrentPattern(ScrollPattern.Pattern);
 
     /// <summary>已经存进设置文件的值。</summary>
     public JsonNode? Saved(string group, string name)

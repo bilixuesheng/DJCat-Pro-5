@@ -92,7 +92,7 @@ internal static class AutoProbe
         ui.Save("new-interval");
         ui.Pick("任务类型", "更换壁纸");
         ui.Pick("怎么换", "按列表轮换");
-        ui.Scroll(100);
+        ui.Reveal("编辑轮换列表");
         ui.Tap("编辑轮换列表", ControlType.Button);
         ui.Tap("添加图片", ControlType.Button);
         HomeProbe.ChooseFile(target, ui, pictures[2]);

@@ -38,6 +38,7 @@ internal sealed class Target(string exe) : IDisposable
         var old = Process;
         if (!old.WaitForExit(20_000)) throw new ProbeFailed("没有退出");
         Process = Wait("自己重新打开", () => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).FirstOrDefault(p => p.Id != old.Id), 30);
+        _ = Process.SafeHandle; // 拿着句柄，退出以后还问得到结果
     }
 
     /// <summary>这个进程现在看得见的顶层窗口。</summary>

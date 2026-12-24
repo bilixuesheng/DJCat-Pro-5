@@ -47,9 +47,9 @@ internal static class ShutdownProbe
         ui.Save("prompt");
         var (x, y) = Ui.Center(Target.Find(prompt, "立即关机", ControlType.Button));
         Check("在最上面", Desk.At(x, y) == prompt);
-        var first = Remaining(prompt);
+        var (first, whole) = (Remaining(prompt), (DateTime.Now - due).TotalSeconds + Remaining(prompt)); // 机器慢的时候，看到它已经过了好几秒
         Thread.Sleep(2000);
-        Check("一秒一秒地数", first - Remaining(prompt) is 1 or 2 or 3 && first is > 20 and <= 30, $"{first} → {Remaining(prompt)}");
+        Check("一秒一秒地数", first - Remaining(prompt) is 1 or 2 or 3 && whole is > 28 and < 32, $"{first} → {Remaining(prompt)}，一共 {whole:F1} 秒");
         Check("按钮和 Pro 5 一样", string.Join(" ", Ui.Buttons(prompt)) == "立即关机 等我 1 分钟 本次不关机", string.Join(" ", Ui.Buttons(prompt)));
         Click(prompt, "等我 1 分钟");
         Target.Wait("提醒收起来", () => Opened() == 0);
