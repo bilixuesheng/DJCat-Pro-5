@@ -6,7 +6,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace DJCat.Platform;
 
-/// <summary>Windows 里装着的字体，名字有中文的用中文。每次都重新打开：这些对象不能换到别的线程上用。</summary>
+/// <summary>Windows 里装着的字体，名字有中文的用中文。每次都单独打开一份：这些对象不能换到别的线程上用，共用的那份在哪个线程上先打开就归哪个线程。</summary>
 public sealed class SystemFonts : IFontCollection
 {
     private readonly Lazy<InstalledFont> _system = new(Message);
@@ -31,7 +31,7 @@ public sealed class SystemFonts : IFontCollection
     private static unsafe IDWriteFontCollection Open()
     {
         var id = typeof(IDWriteFactory).GUID;
-        PInvoke.DWriteCreateFactory(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_SHARED, &id, out var factory).ThrowOnFailure();
+        PInvoke.DWriteCreateFactory(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_ISOLATED, &id, out var factory).ThrowOnFailure();
         ((IDWriteFactory)factory).GetSystemFontCollection(out var fonts, false);
         return fonts;
     }

@@ -15,7 +15,7 @@
         </Grid.ColumnDefinitions>
         <Button x:Name="BackButton" Grid.ColumnSpan="2" AutomationProperties.Name="返回应用列表">
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <FontIcon x:Name="BackIcon" Style="{StaticResource LibraryIconStyle}" FontSize="14" />
+                <FontIcon x:Name="BackIcon" FontSize="14" />
                 <TextBlock Text="返回应用列表" />
             </StackPanel>
         </Button>

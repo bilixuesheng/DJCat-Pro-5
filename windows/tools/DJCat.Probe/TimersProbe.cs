@@ -233,6 +233,7 @@ internal static partial class TimersProbe
     {
         var button = Target.Wait($"确认框里的“{yes}”", () => target.Windows().SelectMany(w => AutomationElement.FromHandle(w.Handle).FindAll(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, yes), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))).Cast<AutomationElement>())
             .MinBy(b => b.Current.BoundingRectangle.Bottom));
+        for (var last = default(System.Windows.Rect); last != button.Current.BoundingRectangle; Thread.Sleep(100)) last = button.Current.BoundingRectangle; // 还在弹出来
         var (x, y) = Ui.Center(button);
         Input.Click(x, y);
     }

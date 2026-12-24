@@ -105,5 +105,5 @@ internal sealed partial class CountdownWindow : TimerWindow
         if (shown) _hide.Start(TenSeconds);
     }
 
-    private static FontIcon LibraryIcon(string name) => new() { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph(name), FontSize = 24 };
+    private static FontIcon LibraryIcon(string name) => new() { Glyph = IconLibrary.Glyph(name), FontSize = 24 };
 }

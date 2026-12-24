@@ -24,6 +24,8 @@ public sealed class Theme
     ];
 
     // 控件的样式都从这里取字体。
+    /// <summary>界面只有中文。每扇窗口和对话框都要说明，不然非中文的 Windows 会给一部分汉字挑日文字体，同一个词里粗细不一。</summary>
+    public const string Language = "zh-CN";
     private const string FontKey = "ContentControlThemeFontFamily";
 
     private readonly PersonalizationSettings _settings;
@@ -56,7 +58,7 @@ public sealed class Theme
     {
         _roots.RemoveAll(r => !r.TryGetTarget(out _));
         _roots.Add(new(root));
-        root.FontFamily = Font;
+        (root.FontFamily, root.Language) = (Font, Language);
         Apply(root);
     }
 

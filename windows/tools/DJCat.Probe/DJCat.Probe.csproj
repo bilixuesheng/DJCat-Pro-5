@@ -11,6 +11,11 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
+  <!-- 看系统的图标字体里有没有这些字形。 -->
+  <ItemGroup>
+    <Compile Include="../../src/DJCat.Core/Home/IconLibrary.cs" Link="IconLibrary.cs" />
+  </ItemGroup>
+
   <!-- 应用市场的假服务端。 -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -27,7 +27,7 @@
             </Grid>
         </Button>
         <ToggleButton x:Name="PinButton" Width="36" Height="32" Padding="0" Margin="0,25,14,0" HorizontalAlignment="Right" VerticalAlignment="Top">
-            <FontIcon x:Name="PinIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+            <FontIcon x:Name="PinIcon" FontSize="16" />
         </ToggleButton>
         <Grid Margin="14,0,14,12" Height="32" VerticalAlignment="Bottom" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
@@ -36,7 +36,7 @@
             </Grid.ColumnDefinitions>
             <store:WorkButton x:Name="Work" />
             <Button x:Name="RemoveButton" Grid.Column="1" Width="36" Height="32" Padding="0" Style="{StaticResource DangerButtonStyle}" ToolTipService.ToolTip="卸载">
-                <FontIcon x:Name="RemoveIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                <FontIcon x:Name="RemoveIcon" FontSize="16" />
             </Button>
         </Grid>
     </Grid>

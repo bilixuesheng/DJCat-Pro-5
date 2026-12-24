@@ -1,6 +1,8 @@
 using DJCat.Core.Diagnostics;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace DJCat.App.Shell;
 
@@ -54,6 +56,7 @@ internal sealed partial class PagedDialog : AppDialog
     {
         _pages.Push(page);
         Turn();
+        if (_pages.Count > 1) Focus(() => FocusManager.FindFirstFocusableElement(page.View) as Control);
     }
 
     private bool Back()
@@ -61,8 +64,12 @@ internal sealed partial class PagedDialog : AppDialog
         if (_pages.Count == 1) return false;
         _pages.Pop();
         Turn();
+        Focus(() => GetTemplateChild("PrimaryButton") as Control); // 不放到页面里，免得滚走
         return true;
     }
+
+    /// <summary>换掉的那一页带走了键盘焦点；没有焦点，打字和 Esc 都不灵。等菜单收起来再放，它收起时会把焦点还给已经不在的按钮。</summary>
+    private void Focus(Func<Control?> target) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => target()?.Focus(FocusState.Programmatic));
 
     private void Turn()
     {

@@ -118,7 +118,6 @@ public partial class App : Application
             _window!.Notify(InfoBarSeverity.Error, "自动任务执行失败", $"{task}：{problem}");
         };
         Services.Sync.Start();
-        _ = Services.Schedule.Scheduler.Run(_quitting.Token); // 主窗口开没开过，到点的任务都有人管
         CheckIn();
         TidyStore(apps);
         Services.Runner.Failed += failures =>
@@ -163,6 +162,7 @@ public partial class App : Application
             auto.Guard.Hold(ProcessGuard.StartupHold); // 要守的程序可能也在开机自启
         }
         auto.Guard.Start();
+        _ = Services.Schedule.Scheduler.Run(_quitting.Token); // 主窗口开没开过，到点的任务都有人管；没做成的要打开主窗口说，所以等别的都起来了
         _ = auto.Runner.Happened(SoftwareEvent.Start);
         if (_silent) _ = auto.Runner.Happened(SoftwareEvent.SilentStart);
         var (last, before) = (new ProjectionRecord(Settings.Projection).Last?.Content ?? "", DateTime.UtcNow);

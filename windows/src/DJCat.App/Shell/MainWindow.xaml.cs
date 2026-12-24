@@ -50,7 +50,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(Layout.TitleArea);
         Layout.TitleArea.SizeChanged += (_, _) => PlaceSearchBox();
-        SearchBox.LayoutUpdated += (_, _) => LetSearchBoxThrough();
+        SearchBox.LayoutUpdated += LetSearchBoxThrough;
         _icon = new LiveIcon(services.Icons, () => services.Icons.App, icon =>
         {
             icon.PutOn(WindowNative.GetWindowHandle(this));
@@ -243,7 +243,7 @@ public sealed partial class MainWindow : Window
     private RectInt32 _hole;
 
     /// <summary>标题栏里输入框那一块交还给输入框，不然点它是拖窗口。</summary>
-    private void LetSearchBoxThrough()
+    private void LetSearchBoxThrough(object? sender, object e)
     {
         if (SearchBox.XamlRoot is not { } root) return;
         var hole = default(RectInt32);
@@ -368,6 +368,7 @@ public sealed partial class MainWindow : Window
     {
         if (AppWindow.IsVisible) Remember();
         AppWindow.Closing -= OnClosing; // 不断开的话它一直拿着这个窗口，关了也放不掉
+        SearchBox.LayoutUpdated -= LetSearchBoxThrough; // 别的窗口排版时也会报到这里，窗口关了就没有标题栏可改了
         LetGoOfServices();
         foreach (var page in _pages.Values) Memory.LetGo(page);
         _host.Content = null;

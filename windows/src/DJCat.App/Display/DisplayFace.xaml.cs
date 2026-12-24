@@ -34,7 +34,7 @@ public sealed partial class DisplayFace : UserControl
     /// <param name="name">图标在 <see cref="IconLibrary"/> 里的名字。</param>
     internal Button AddButton(string name, string text, Action click, CloseButtonColors? colors = null)
     {
-        var icon = new FontIcon { Glyph = IconLibrary.Glyph(name), Style = (Style)Application.Current.Resources["LibraryIconStyle"], FontSize = 20 };
+        var icon = new FontIcon { Glyph = IconLibrary.Glyph(name), FontSize = 20 };
         var button = new Button
         {
             Width = _windowed ? 50 : 80, Height = _windowed ? 40 : 65, Padding = new(0), CornerRadius = new(8),

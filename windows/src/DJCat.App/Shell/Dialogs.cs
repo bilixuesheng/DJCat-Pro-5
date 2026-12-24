@@ -29,7 +29,7 @@ internal partial class AppDialog : ContentDialog
 {
     public AppDialog(FrameworkElement owner)
     {
-        (XamlRoot, RequestedTheme) = (owner.XamlRoot, owner.ActualTheme);
+        (XamlRoot, RequestedTheme, Language) = (owner.XamlRoot, owner.ActualTheme, Theme.Language);
         Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"]; // 派生类没有自己的默认样式
     }
 

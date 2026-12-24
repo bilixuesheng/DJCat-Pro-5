@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border Style="{StaticResource CardPlateStyle}" MinHeight="220" Padding="24,28">
         <StackPanel VerticalAlignment="Center" Spacing="10">
-            <FontIcon x:Name="Icon" Style="{StaticResource LibraryIconStyle}" FontSize="48" />
+            <FontIcon x:Name="Icon" FontSize="48" />
             <TextBlock x:Name="TitleText" Style="{StaticResource SubtitleTextStyle}" HorizontalAlignment="Center" TextAlignment="Center" />
             <TextBlock x:Name="ContentText" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
             <Button x:Name="ActionButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" />

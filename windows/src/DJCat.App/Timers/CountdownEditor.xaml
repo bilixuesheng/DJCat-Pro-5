@@ -12,7 +12,7 @@
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Spacing="12">
             <Button x:Name="BackButton" Width="40" Height="36" Padding="0" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" Click="OnBack">
-                <FontIcon x:Name="BackIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                <FontIcon x:Name="BackIcon" FontSize="16" />
             </Button>
             <TextBlock Text="考试倒计时" Style="{StaticResource TitleTextStyle}" VerticalAlignment="Center" />
         </StackPanel>
@@ -22,7 +22,7 @@
         </ScrollViewer>
         <Button x:Name="StartButton" Grid.Row="2" Style="{StaticResource AccentButtonStyle}" MinWidth="200" HorizontalAlignment="Right" AutomationProperties.Name="开始倒计时" Click="OnStart">
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <FontIcon x:Name="StartIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                <FontIcon x:Name="StartIcon" FontSize="16" />
                 <TextBlock Text="开始倒计时" />
             </StackPanel>
         </Button>

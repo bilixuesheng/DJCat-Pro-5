@@ -132,7 +132,7 @@ public sealed partial class ProjectionEditor : Page, IReleasable
 
         void Add(string text, string icon, ProjectionSnapshot? snapshot)
         {
-            var item = new MenuFlyoutItem { Text = text, IsEnabled = snapshot is not null, Icon = new FontIcon { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph(icon) } };
+            var item = new MenuFlyoutItem { Text = text, IsEnabled = snapshot is not null, Icon = new FontIcon { Glyph = IconLibrary.Glyph(icon) } };
             item.Click += (_, _) => Fill(snapshot!);
             ImportMenu.Items.Add(item);
         }

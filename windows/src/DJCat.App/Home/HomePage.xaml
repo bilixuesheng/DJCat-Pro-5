@@ -21,10 +21,10 @@
                 <TextBlock Text="常用功能" Style="{StaticResource SubtitleTextStyle}" VerticalAlignment="Center" />
                 <TextBlock x:Name="Hint" Grid.Column="1" Text="拖动卡片调整位置" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
                 <Button x:Name="AddButton" Grid.Column="2" Width="40" Height="36" Padding="0" AutomationProperties.Name="新建主页卡片" ToolTipService.ToolTip="新建主页卡片" Visibility="Collapsed" Click="OnAdd">
-                    <FontIcon x:Name="AddIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                    <FontIcon x:Name="AddIcon" FontSize="16" />
                 </Button>
                 <Button x:Name="EditButton" Grid.Column="3" Width="40" Height="36" Padding="0" AutomationProperties.Name="调整卡片顺序" ToolTipService.ToolTip="调整卡片顺序" Click="OnEdit">
-                    <FontIcon x:Name="EditIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                    <FontIcon x:Name="EditIcon" FontSize="16" />
                 </Button>
             </Grid>
             <shell:SortPanel x:Name="Cards" ItemWidth="210" ItemHeight="120" Gap="10" Margin="30,20,30,0" />

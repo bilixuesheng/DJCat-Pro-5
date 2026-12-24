@@ -26,7 +26,7 @@ internal sealed partial class FloatingButtonFace : UserControl
             Children =
             {
                 new Border { Background = _fill, Margin = new(-10000) },
-                new FontIcon { Glyph = IconLibrary.Glyph("FULL_SCREEN"), Style = (Style)Application.Current.Resources["LibraryIconStyle"], FontSize = 24, Foreground = new SolidColorBrush(colors.Foreground.ToColor()) },
+                new FontIcon { Glyph = IconLibrary.Glyph("FULL_SCREEN"), FontSize = 24, Foreground = new SolidColorBrush(colors.Foreground.ToColor()) },
             },
         };
         AutomationProperties.SetName(this, "恢复");

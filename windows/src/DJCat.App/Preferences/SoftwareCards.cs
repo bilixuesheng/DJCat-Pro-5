@@ -69,7 +69,7 @@ internal static class SoftwareCards
     private static SettingItem Cache(AppCache cache, Notice notify) => new("FOLDER", "缓存", "应用图片、临时安装包和运行日志；清理不影响设置和已安装的应用", bindings =>
     {
         var size = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-        var clear = new Button { IsEnabled = false, Content = new FontIcon { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph("DELETE"), FontSize = 16 } };
+        var clear = new Button { IsEnabled = false, Content = new FontIcon { Glyph = IconLibrary.Glyph("DELETE"), FontSize = 16 } };
         AutomationProperties.SetName(clear, "清除缓存");
         ToolTipService.SetToolTip(clear, "清除缓存");
         async void Measure()

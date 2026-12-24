@@ -51,7 +51,7 @@ internal static class TrayProbe
         using (var desk = new Desk())
         {
             Open(target);
-            Input.Click(300, 300);
+            Input.Click(Screen.Width - 300, 300); // 主窗口和菜单都不在这里
             Gone("点别处收起来");
             Thread.Sleep(300);
             Check("看不见的窗口不挡点击", desk.Clicks > 0, $"{desk.Clicks} 次");
@@ -88,10 +88,14 @@ internal static class TrayProbe
         Target.Wait("存进设置", () => ui.Saved("Tray", "HomeCardKeys") is JsonArray keys && string.Join(",", keys.Select(k => (string?)k)) == "考试倒计时,全屏时钟,custom:slow" && (bool?)ui.Saved("Tray", "HomeCardsInSubmenu") == true);
         menu = Open(target);
         Check("卡片收在二级菜单里", Rows(menu) == "主页 关闭定时播报 关闭自动任务 关闭定时关机 主页卡片 退出程序", Rows(menu));
-        ((ExpandCollapsePattern)Target.Find(menu, "主页卡片", ControlType.MenuItem).GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
-        Target.Find(menu, "考试倒计时", ControlType.MenuItem);
         Thread.Sleep(500);
+        var (x, y) = Ui.Center(Target.Find(menu, "主页卡片", ControlType.MenuItem));
+        Touch.Tap(x, y);
+        Thread.Sleep(700);
         ui.Save("submenu");
+        Console.WriteLine($"二级菜单：{string.Join("；", target.Windows().Select(w => $"{w.Title} {w.Rect.Width}×{w.Rect.Height}"))}，前台 {Desk.Foreground()}，菜单 {menu}");
+        Target.Wait("二级菜单里的考试倒计时", () => target.Windows().Select(w => AutomationElement.FromHandle(w.Handle).FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.NameProperty, "考试倒计时"), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem)))).FirstOrDefault(e => e is not null));
         Input.Key(VIRTUAL_KEY.VK_ESCAPE);
         Input.Key(VIRTUAL_KEY.VK_ESCAPE);
         Gone("二级菜单也收起来");

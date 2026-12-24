@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows.Automation;
+using DJCat.Core.Home;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
 using static DJCat.Probe.ShellProbe;
 
@@ -22,6 +23,20 @@ internal static class FontsProbe
         var ui = new Ui(target, shots, "fonts");
         ui.Start();
         var before = Visit("before"); // 每一页都先开过，换字体时它们已经建好了
+        for (var i = 0; i < 8; i++) // 预览里的横幅偶尔没画出来
+        {
+            ui.Tap("设置", ControlType.Button);
+            Thread.Sleep(500);
+            ui.Tap("个性化", ControlType.Button);
+            ui.Tap("字体", ControlType.Button);
+            Thread.Sleep(1000);
+            var rect = target.Windows().First(w => w.Handle == ui.Window).Rect;
+            var soon = Banner();
+            Thread.Sleep(1500);
+            Console.WriteLine($"预览里的横幅：一秒后{(soon ? "有" : "没有")}，再过一秒半{(Banner() ? "有" : "没有")}");
+
+            bool Banner() => Screen.Capture() is var shot && shot[(rect.left + rect.right) / 2, rect.top + 170] is var c && c.G > c.R + 20;
+        }
 
         Pick("字体", "宋体");
         Target.Wait("存盘", () => (string?)ui.Saved("Personalization", "AppFont") == "宋体");
@@ -63,6 +78,16 @@ internal static class FontsProbe
         Thread.Sleep(600);
         ui.Save("appearance");
 
+        // 图标全是 Windows 自带的字形：Win11 一款字体，Win10 一款。
+        var installed = System.Windows.Media.Fonts.SystemFontFamilies.Where(f => f.Source is "Segoe Fluent Icons" or "Segoe MDL2 Assets").ToList();
+        foreach (var family in installed)
+        {
+            family.GetTypefaces().First().TryGetGlyphTypeface(out var face);
+            var missing = IconLibrary.Names.Where(n => !face.CharacterToGlyphMap.ContainsKey(IconLibrary.Glyph(n)[0])).ToList();
+            Check($"{family.Source} 里图标都有", missing.Count == 0, string.Join("、", missing));
+        }
+        Check("有系统的图标字体", installed.Count > 0);
+
         QuitFromTray(target);
         var log = target.Log();
         Check("日志里没有错误", !log.Contains("| ERROR"), log);
@@ -92,7 +117,7 @@ internal static class FontsProbe
             Thread.Sleep(800);
         }
 
-        // 当场换的，和用这款字体重新打开的，应当一个像素都不差。
+        // 当场换的，和用这款字体重新打开的，应当看不出差别。
         void Compare(string name, Dictionary<string, Shot> old)
         {
             var live = Visit($"{name}-live");
@@ -132,7 +157,12 @@ internal static class FontsProbe
         if ((a.Width, a.Height) != (b.Width, b.Height)) return int.MaxValue;
         var count = 0;
         for (var i = 0; i < a.Pixels.Length; i += 4)
-            if (!a.Pixels.AsSpan(i, 3).SequenceEqual(b.Pixels.AsSpan(i, 3))) count++;
+            for (var c = 0; c < 3; c++)
+                if (Math.Abs(a.Pixels[i + c] - b.Pixels[i + c]) > 3) // 圆角边上每次画出来会差一两个色阶
+                {
+                    count++;
+                    break;
+                }
         return count;
     }
 }

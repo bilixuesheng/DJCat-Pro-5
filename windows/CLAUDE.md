@@ -63,7 +63,7 @@
 - **定时器只用 `Shell/Ticker.cs`**（过一会儿做一件事是 `Ticker.After`）。系统的 `DispatcherQueueTimer` 和回调互相拿着，.NET 的垃圾回收看不穿，回调用到的整页界面就放不掉；没人拿着的又会被回收、再也不响。凡是不属于界面控件的系统对象（`AppWindow`、`MediaPlayer`、合成器……）都一样：回调里不要再拿着它，用参数里给的那个，或者用完就断开。
 - **给人看的出错原因用 `e.Reason()`**，不用 `e.Message`：.NET 自己的说明只有英文，它换成 Windows 的说法。
 - **随程序分发的第三方组件写进 `Assets/licenses.txt`**，加包时一起加。
-- **图标用 Pro 5 的那一套。** `Assets/icons.ttf` 和 `IconLibrary` 由 `tools/make_icons.py` 生成，按名字取；主页卡片存的也是这些名字。
+- **图标用 Windows 自带的字体**（`FontIcon` 默认的那款），不搬 Pro 5 的。`IconLibrary` 按 Pro 5 的名字对到系统字形，主页卡片存的就是这些名字；新图标也从里面挑，Win11 的 Segoe Fluent Icons 和 Win10 的 Segoe MDL2 Assets 都要有（`fonts` 探测检查）。
 - 主题色只经 `Shell/Theme.cs` 设置；界面用系统的 `Accent*` 和 `*FillColor*` 资源，不写死颜色。
 - **字体也只经 `Shell/Theme.cs` 换**，用哪几款由 Core 的 `AppFont` 决定（西文在前、中文在后，规则同 Pro 5）。界面里不写字体名；文字样式用 `App.xaml` 里的 `TitleTextStyle`、`BodyTextStyle` 这几种，不用系统的 `*TextBlockStyle`，它们把字体写死了；对话框从 `AppDialog` 派生；每扇窗口最外面放一个 `UserControl` 交给 `Theme.Follow`。`fonts` 探测会拿当场换的和重新打开的逐个像素比。
 - 取主题画笔写成 `App.xaml` 里的样式，不在代码里 `Application.Current.Resources["…Brush"]`：那样取到的是程序的深浅，不是窗口的。

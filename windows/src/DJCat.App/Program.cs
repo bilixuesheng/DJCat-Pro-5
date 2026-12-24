@@ -60,8 +60,7 @@ public static class Program
 
         Log.Info($"{Name} {Version} 启动，{Environment.OSVersion.VersionString}，数据在 {folder.Root}");
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        // 界面只有中文。不说明的话，非中文的 Windows 会给一部分汉字挑日文字体，同一个词里粗细不一。
-        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "zh-CN";
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = Shell.Theme.Language; // WinUI 自己的文字（菜单、提示）也用中文
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));

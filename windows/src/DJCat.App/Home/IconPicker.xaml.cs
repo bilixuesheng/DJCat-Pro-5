@@ -41,7 +41,7 @@ public sealed partial class IconPicker : UserControl
     {
         InitializeComponent();
         BrowseButton.Content = CardFace.Labeled("FOLDER", "选择文件");
-        _chosen = _library.First(c => c.Name == current);
+        _chosen = _library.First(c => c.Glyph == IconLibrary.Glyph(current)); // 几个名字是同一个字形时只列了一个
         SourceBox.SelectedIndex = 0;
         Page = new("选择图标", this, "选择", () =>
         {

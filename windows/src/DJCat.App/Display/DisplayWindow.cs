@@ -370,7 +370,7 @@ public abstract partial class DisplayWindow : Window
                 Orientation = Orientation.Horizontal, Spacing = 12,
                 Children =
                 {
-                    new FontIcon { Glyph = IconLibrary.Glyph("QUESTION"), FontSize = 18, Style = (Style)Application.Current.Resources["LibraryIconStyle"], VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 1, 0, 0) },
+                    new FontIcon { Glyph = IconLibrary.Glyph("QUESTION"), FontSize = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 1, 0, 0) },
                     new StackPanel
                     {
                         Spacing = 12, MaxWidth = 320,

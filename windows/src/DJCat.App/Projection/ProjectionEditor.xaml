@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="BackButton" Width="40" Height="36" Padding="0" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" Click="OnBack">
-                <FontIcon x:Name="BackIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                <FontIcon x:Name="BackIcon" FontSize="16" />
             </Button>
             <TextBlock Grid.Column="1" Text="全屏投送编辑器" Style="{StaticResource TitleTextStyle}" VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16">
@@ -42,19 +42,19 @@
                         <MenuFlyout x:Name="ImportMenu" Placement="Top" Opening="OnImportOpening" />
                     </Button.Flyout>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="ImportIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                        <FontIcon x:Name="ImportIcon" FontSize="16" />
                         <TextBlock Text="导入" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="PasteButton" AutomationProperties.Name="粘贴" ToolTipService.ToolTip="粘贴文字、图片，或网页和 Word 里的图文" Click="OnPaste">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="PasteIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                        <FontIcon x:Name="PasteIcon" FontSize="16" />
                         <TextBlock Text="粘贴" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="PictureButton" AutomationProperties.Name="插入图片" ToolTipService.ToolTip="选择图片，插入到光标处" Click="OnInsertPictures">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="PictureIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                        <FontIcon x:Name="PictureIcon" FontSize="16" />
                         <TextBlock Text="插入图片" />
                     </StackPanel>
                 </Button>
@@ -67,7 +67,7 @@
             </StackPanel>
             <Button x:Name="ProjectButton" Grid.Column="1" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Click="OnProject">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon x:Name="ProjectIcon" Style="{StaticResource LibraryIconStyle}" FontSize="16" />
+                    <FontIcon x:Name="ProjectIcon" FontSize="16" />
                     <TextBlock x:Name="ProjectText" />
                 </StackPanel>
             </Button>

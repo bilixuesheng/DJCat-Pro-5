@@ -35,13 +35,14 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
         TrayRow? chosen = null;
         var menu = new MenuFlyout { ShouldConstrainToRootBounds = false };
         foreach (var item in Items(TrayRow.All(settings.Tray, settings.Schedule, shortcuts), icons, cardIcons, row => chosen = row)) menu.Items.Add(item);
-        menu.Closed += (_, _) =>
+        // 没有收起动画时（系统关了动画，或者还没展开完就点了）先报关闭、后报点了哪一行，所以等这一轮过去再看。
+        menu.Closed += (_, _) => stage.Window.DispatcherQueue.TryEnqueue(() =>
         {
             if (_open == menu) _open = null;
             if (chosen is not (null or TrayRow.Quit)) Choose(chosen); // 先打开要看的窗口再关这一扇，焦点才不会落到别的程序上
             stage.Dispose();
             if (chosen is TrayRow.Quit) Choose(chosen);
-        };
+        });
         stage.Window.Activated += (_, e) =>
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated) menu.Hide();

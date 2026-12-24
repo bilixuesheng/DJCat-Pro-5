@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:DJCat.App.Shell">
-    <UserControl x:Name="Root" Language="zh-CN">
+    <UserControl x:Name="Root">
         <Grid>
             <local:MainLayout x:Name="Layout" />
             <!-- 盖在标题栏上，不在里面：标题栏整条都是拖动区，输入框那一块要另外让出来。 -->

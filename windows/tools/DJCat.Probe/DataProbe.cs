@@ -106,7 +106,7 @@ internal static class DataProbe
         using (var file = File.Create(large)) file.SetLength(6L << 30);
         Ask("切换到便携版");
         ui.Find("正在切换到便携版");
-        Thread.Sleep(1500);
+        Thread.Sleep(300);
         ui.Save("switching");
         ui.Tap("取消", ControlType.Button);
         ui.Follow();
