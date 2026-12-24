@@ -32,6 +32,7 @@ internal sealed partial class PagedDialog : AppDialog
         CloseButtonClick += (_, e) => e.Cancel = Back();
         Fit();
         root.Changed += OnRootChanged;
+        Opened += (_, _) => Fit();
         Closed += (_, _) => root.Changed -= OnRootChanged;
     }
 
@@ -75,6 +76,7 @@ internal sealed partial class PagedDialog : AppDialog
     {
         var page = _pages.Peek();
         (Title, PrimaryButtonText, _host.Content, _problem.IsOpen) = (page.Title, page.Accept, page.View, false);
+        Fit();
     }
 
     private async void OnAccept(ContentDialog sender, ContentDialogButtonClickEventArgs e)
@@ -90,18 +92,30 @@ internal sealed partial class PagedDialog : AppDialog
         try
         {
             if (await _pages.Peek().Commit() is not { } problem) return !Back();
-            (_problem.Message, _problem.IsOpen) = (problem, true);
+            Tell(problem);
         }
         catch (Exception error)
         {
             Log.Error($"对话框“{Title}”出错", error);
-            (_problem.Message, _problem.IsOpen) = (error.Reason(), true);
+            Tell(error.Reason());
         }
         return false;
     }
 
+    private void Tell(string problem)
+    {
+        (_problem.Message, _problem.IsOpen) = (problem, true);
+        Fit();
+    }
+
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => Fit();
 
-    /// <summary>标题和按钮之外都给内容；窗口小就跟着小。</summary>
-    private void Fit() => (_host.Width, _host.Height) = (Math.Clamp(XamlRoot.Size.Width - 120, 240, 600), Math.Clamp(XamlRoot.Size.Height - 196, 120, 520));
+    /// <summary>标题、出错提示和按钮之外都给内容；窗口小就跟着小。</summary>
+    private void Fit()
+    {
+        (_host.Width, _host.Height) = (Math.Clamp(XamlRoot.Size.Width - 120, 240, 600), Math.Clamp(XamlRoot.Size.Height - 208, 120, 520));
+        if (GetTemplateChild("ContentScrollViewer") is not ScrollViewer outer) return;
+        UpdateLayout();
+        _host.Height = Math.Max(120, _host.Height - outer.ScrollableHeight); // 对话框自己也能滚一点的话，页面就滚不顺了
+    }
 }
