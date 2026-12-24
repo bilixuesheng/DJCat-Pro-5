@@ -21,6 +21,7 @@ using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
+using WinRT.Interop;
 
 namespace DJCat.App.Shell;
 
@@ -30,6 +31,7 @@ public sealed partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly Setting<string> _geometry;
     private readonly Bindings _bindings = new();
+    private readonly LiveIcon _icon;
     private readonly Dictionary<string, Page> _pages = []; // 第一次打开时才建，之后由 Frame 留着
     private Page? _page;
 
@@ -47,7 +49,11 @@ public sealed partial class MainWindow : Window
         SetTitleBar(TitleArea);
         TitleArea.SizeChanged += (_, _) => PlaceSearchBox();
         SearchBox.LayoutUpdated += (_, _) => LetSearchBoxThrough();
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico"));
+        _icon = new LiveIcon(services.Icons, () => services.Icons.App, icon =>
+        {
+            icon.PutOn(WindowNative.GetWindowHandle(this));
+            Logo.Source = ImageFile.Load(icon.File, 18);
+        });
         services.Theme.Follow(Root);
         _bindings.Follow(settings.Personalization.WindowTitle, text => Title = TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Name);
         _bindings.Follow(settings.Personalization.BackgroundEffect, effect =>
@@ -284,13 +290,27 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>问一句；已经有对话框开着时不问，当作没答应。</summary>
-    internal async Task<bool> Ask(string title, string text, string yes) => !IsAsking && await Dialogs.Ask(Root, title, text, yes);
+    internal async Task<bool> Ask(string title, string text, string yes)
+    {
+        await Ready();
+        return !IsAsking && await Dialogs.Ask(Root, title, text, yes);
+    }
 
     /// <summary>要看过才算的消息；已经有对话框开着时改成提示。</summary>
     private async void Tell(string title, string text)
     {
+        await Ready();
         if (IsAsking) Notify(InfoBarSeverity.Error, title, text, 10);
         else await Dialogs.Tell(Root, title, text);
+    }
+
+    /// <summary>刚建的窗口要等界面装上去，才开得了对话框。</summary>
+    private Task Ready()
+    {
+        if (Root.IsLoaded) return Task.CompletedTask;
+        var ready = new TaskCompletionSource();
+        Root.Loaded += (_, _) => ready.TrySetResult();
+        return ready.Task;
     }
 
     private bool IsAsking => VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(p => p.Child is ContentDialog);
@@ -333,6 +353,7 @@ public sealed partial class MainWindow : Window
         _pages.Clear();
         _page = null;
         Close();
+        _icon.Dispose();
         Memory.LetGo(this);
     }
 }

@@ -10,7 +10,7 @@ namespace DJCat.Probe;
 internal static class TourProbe
 {
     // 设置的各级；上一级用“›”隔开。
-    private static readonly string[] Sections = ["全屏投送", "全屏投送›背景", "全屏投送›AI 整理", "考试倒计时", "考试倒计时›背景", "全屏时钟", "全屏时钟›背景", "时间", "个性化", "个性化›外观", "个性化›主页横幅", "应用", "应用›应用市场", "关于"];
+    private static readonly string[] Sections = ["全屏投送", "全屏投送›背景", "全屏投送›AI 整理", "考试倒计时", "考试倒计时›背景", "全屏时钟", "全屏时钟›背景", "时间", "个性化", "个性化›外观", "个性化›主页横幅", "个性化›软件图标", "个性化›系统托盘", "应用", "应用›应用市场", "关于"];
 
     public static void Run(Target target, string shots)
     {
@@ -85,6 +85,13 @@ internal static class TourProbe
                 Below($"设置-{string.Join('-', route)}");
                 ui.Tap("设置", ControlType.Button); // 面包屑
             }
+
+            var tray = TrayProbe.Open(target);
+            Thread.Sleep(400);
+            Save("托盘菜单", Screen.Capture());
+            Input.Key(VIRTUAL_KEY.VK_ESCAPE);
+            Target.Wait("菜单收起来", () => target.Windows().All(w => w.Handle != tray));
+            ui.Bring();
 
             Card("全屏投送");
             ui.Tap("导入");

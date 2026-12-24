@@ -3,7 +3,6 @@ using System.IO;
 using System.Text.Json.Nodes;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace DJCat.Probe;
 
@@ -80,17 +79,10 @@ internal static class ShellProbe
         Thread.Sleep(500);
     }
 
-    /// <summary>像资源管理器那样告诉托盘图标“右键点了”，再用键盘选最后一项。</summary>
     public static void QuitFromTray(Target target)
     {
-        var tray = Target.Wait("托盘", () => (nint)Tray(), 15);
-        PInvoke.PostMessage(new HWND(tray), PInvoke.WM_APP + 1, new WPARAM((nuint)(200 << 16 | 200)), new LPARAM((nint)PInvoke.WM_CONTEXTMENU));
-        Thread.Sleep(700);
-        Input.Key(VIRTUAL_KEY.VK_UP);
-        Input.Key(VIRTUAL_KEY.VK_RETURN);
+        TrayProbe.Choose(TrayProbe.Open(target), "退出程序");
         Check("从托盘退出", target.Process.WaitForExit(10000) && target.Process.ExitCode == 0, target.Process.HasExited ? $"退出代码 {target.Process.ExitCode}" : "还在运行");
-
-        static unsafe nint Tray() => (nint)PInvoke.FindWindow("DJCatPro6Tray", null).Value;
     }
 
     /// <summary>不对的先记下来，接着往下查：一次跑完能看到所有问题。</summary>

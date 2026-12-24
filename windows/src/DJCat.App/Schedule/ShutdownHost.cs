@@ -1,10 +1,8 @@
+using System.Drawing;
 using DJCat.App.Display;
 using DJCat.App.Shell;
 using DJCat.Core.Schedule;
-using DJCat.Platform;
 using Microsoft.UI.Windowing;
-using Microsoft.UI.Xaml;
-using WinRT.Interop;
 
 namespace DJCat.App.Schedule;
 
@@ -14,14 +12,16 @@ internal sealed class ShutdownHost(Theme theme, Func<Task<string?>> shutDown) : 
 {
     public void Show(ShutdownPrompt prompt)
     {
-        List<(Window Window, StageWindow Stage)> open = [];
+        List<Stage> open = [];
         try
         {
             var (screens, main) = (DisplayArea.FindAll(), DisplayArea.Primary.DisplayId);
             for (var i = 0; i < screens.Count; i++) // 这个列表不能用 foreach
             {
-                open.Add(Open(prompt, screens[i]));
-                open[^1].Stage.Show(activate: screens[i].DisplayId == main);
+                var area = screens[i].OuterBounds;
+                var stage = new Stage("定时关机", new PromptView(prompt), theme, new Point(area.X + area.Width / 2, area.Y + area.Height / 2)) { Frame = { CoversTaskbar = true } };
+                open.Add(stage);
+                stage.Frame.Show(activate: screens[i].DisplayId == main);
             }
         }
         catch
@@ -39,27 +39,9 @@ internal sealed class ShutdownHost(Theme theme, Func<Task<string?>> shutDown) : 
 
         void Close()
         {
-            foreach (var (window, stage) in open)
-            {
-                stage.Dispose();
-                window.Close();
-                Memory.LetGo(window);
-            }
-            Ticker.After(TimeSpan.FromSeconds(2), Memory.Collect);
+            foreach (var stage in open) stage.Dispose();
         }
     }
 
     public Task<string?> ShutDown() => shutDown();
-
-    private (Window, StageWindow) Open(ShutdownPrompt prompt, DisplayArea screen)
-    {
-        var view = new PromptView(prompt);
-        var window = new Window { Title = "定时关机", SystemBackdrop = new Transparent(), Content = view };
-        window.AppWindow.IsShownInSwitchers = false;
-        if (window.AppWindow.Presenter is OverlappedPresenter presenter) presenter.SetBorderAndTitleBar(false, false);
-        theme.Follow(view);
-        var stage = new StageWindow(WindowNative.GetWindowHandle(window)) { CoversTaskbar = true, Topmost = true };
-        stage.FollowTo(new(screen.OuterBounds.X + screen.OuterBounds.Width / 2, screen.OuterBounds.Y + screen.OuterBounds.Height / 2));
-        return (window, stage);
-    }
 }

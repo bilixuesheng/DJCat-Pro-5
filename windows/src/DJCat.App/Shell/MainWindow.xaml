@@ -15,7 +15,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Image Source="ms-appx:///Assets/logo.ico" Width="18" Height="18" VerticalAlignment="Center" />
+            <Image x:Name="Logo" Width="18" Height="18" VerticalAlignment="Center" />
             <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Left" VerticalAlignment="Center" />
         </Grid>
         <!-- 盖在标题栏上，不在里面：标题栏整条都是拖动区，输入框那一块要另外让出来。 -->

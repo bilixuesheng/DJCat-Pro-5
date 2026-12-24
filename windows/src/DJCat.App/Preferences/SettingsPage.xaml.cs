@@ -66,6 +66,7 @@ public sealed partial class SettingsPage : Page, IReleasable
                 SettingHeading heading => new TextBlock { Text = heading.Text, Margin = new(4, 16, 0, 4), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
                 SettingGroup { Items: [{ Details: not null } single] } => SettingCard.For(single, _bindings), // 展开卡自己带底板
                 SettingGroup group => Plate(group),
+                SettingOwn own => own.Content(_bindings),
                 _ => throw new ArgumentOutOfRangeException(nameof(section)),
             });
         return new ScrollViewer { Content = column };

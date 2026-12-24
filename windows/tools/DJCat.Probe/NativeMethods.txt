@@ -43,3 +43,7 @@ CloseHandle
 TOKEN_MANDATORY_LABEL
 WindowFromPoint
 GetAncestor
+Shell_NotifyIconGetRect
+WM_GETICON
+SendMessage
+NIN_SELECT

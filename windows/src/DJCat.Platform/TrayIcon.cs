@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using Windows.Win32;
@@ -15,20 +14,18 @@ public sealed unsafe partial class TrayIcon : IDisposable
 
     private readonly MessageWindow _window;
     private readonly uint _taskbarCreated = PInvoke.RegisterWindowMessage("TaskbarCreated");
-    private HICON _icon;
+    private SystemIcon? _icon;
     private string _tooltip;
 
-    /// <param name="iconFile">.ico 文件。</param>
-    public TrayIcon(string iconFile, string tooltip)
+    /// <summary>有了图标才露面。</summary>
+    public TrayIcon(string tooltip)
     {
         _tooltip = tooltip;
         _window = new MessageWindow("DJCatPro6Tray", OnMessage);
-        _icon = Load(iconFile);
-        Add();
     }
 
-    /// <summary>左键点了图标，手指轻点也是。</summary>
-    public event Action? Clicked;
+    /// <summary>左键点了图标，手指轻点也是；参数是菜单该从屏幕上的哪里弹出来。</summary>
+    public event Action<Point>? Clicked;
 
     /// <summary>Windows 问能不能关机或注销，别的程序可能马上就要关了；也可能有程序不肯，最后没关成。</summary>
     public event Action? SessionEndAsked;
@@ -36,7 +33,7 @@ public sealed unsafe partial class TrayIcon : IDisposable
     /// <summary>真的要关机或注销了，返回以后进程随时会被结束。</summary>
     public event Action? SessionEnding;
 
-    /// <summary>右键、长按或键盘要求菜单；参数是屏幕上的位置。</summary>
+    /// <summary>右键、长按或键盘要求菜单；参数同上。</summary>
     public event Action<Point>? MenuRequested;
 
     public string Tooltip
@@ -50,23 +47,25 @@ public sealed unsafe partial class TrayIcon : IDisposable
         }
     }
 
-    public void SetIcon(string iconFile)
+    /// <summary>显示这个图标；它要一直留到换下一个或托盘图标没了。</summary>
+    public void Show(SystemIcon icon)
     {
-        var old = _icon;
-        _icon = Load(iconFile);
-        var data = Data(NOTIFY_ICON_DATA_FLAGS.NIF_ICON);
-        PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, data);
-        PInvoke.DestroyIcon(old);
+        var isNew = _icon is null;
+        _icon = icon;
+        if (isNew) Add();
+        else PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, Data(NOTIFY_ICON_DATA_FLAGS.NIF_ICON));
     }
 
-    private static HICON Load(string file)
+    /// <summary>
+    /// 点在了哪里。手指点任务栏时 Win11 不移动鼠标指针，报来的可能是指针上次停的地方；不在图标上就当作点了图标正中。
+    /// </summary>
+    private Point At(WPARAM wParam)
     {
-        fixed (char* name = file)
-        {
-            var icon = PInvoke.LoadImage(HINSTANCE.Null, name, GDI_IMAGE_TYPE.IMAGE_ICON,
-                PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSMICON), PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSMICON), IMAGE_FLAGS.LR_LOADFROMFILE);
-            return icon.IsNull ? throw new Win32Exception() : new HICON(icon.Value);
-        }
+        var at = new Point((short)(wParam.Value & 0xFFFF), (short)(wParam.Value >> 16 & 0xFFFF));
+        var me = new NOTIFYICONIDENTIFIER { cbSize = (uint)sizeof(NOTIFYICONIDENTIFIER), hWnd = _window.Handle, uID = Id };
+        if (PInvoke.Shell_NotifyIconGetRect(me, out var rect).Failed || rect.Width <= 0) return at; // 收进了没展开的那一格里，或者资源管理器没起来
+        var icon = Rectangle.FromLTRB(rect.left, rect.top, rect.right, rect.bottom);
+        return icon.Contains(at) ? at : new(icon.X + icon.Width / 2, icon.Y + icon.Height / 2);
     }
 
     private void Add()
@@ -79,48 +78,31 @@ public sealed unsafe partial class TrayIcon : IDisposable
 
     private NOTIFYICONDATAW Data(NOTIFY_ICON_DATA_FLAGS flags) => new()
     {
-        cbSize = (uint)sizeof(NOTIFYICONDATAW), hWnd = _window.Handle, uID = Id, uFlags = flags, uCallbackMessage = Callback, hIcon = _icon,
+        cbSize = (uint)sizeof(NOTIFYICONDATAW), hWnd = _window.Handle, uID = Id, uFlags = flags, uCallbackMessage = Callback, hIcon = _icon?.Small ?? default,
         szTip = _tooltip.Length < 128 ? _tooltip : _tooltip[..127],
     };
 
     private LRESULT? OnMessage(uint message, WPARAM wParam, LPARAM lParam)
     {
-        if (message == _taskbarCreated) Add(); // 资源管理器重启了
+        if (message == _taskbarCreated && _icon is not null) Add(); // 资源管理器重启了
         if (message == PInvoke.WM_QUERYENDSESSION) SessionEndAsked?.Invoke();
         if (message == PInvoke.WM_ENDSESSION && wParam.Value != 0) SessionEnding?.Invoke();
         if (message != Callback) return null;
         switch ((uint)lParam.Value & 0xFFFF)
         {
             case PInvoke.NIN_SELECT or PInvoke.NIN_SELECT + 1 /* NIN_KEYSELECT */:
-                Clicked?.Invoke();
+                Clicked?.Invoke(At(wParam));
                 break;
             case PInvoke.WM_CONTEXTMENU:
-                MenuRequested?.Invoke(new((short)(wParam.Value & 0xFFFF), (short)(wParam.Value >> 16 & 0xFFFF)));
+                MenuRequested?.Invoke(At(wParam));
                 break;
         }
         return new LRESULT(0);
-    }
-
-    /// <summary>弹一个系统菜单，返回点了第几项；没点返回 -1。null 是分隔线。</summary>
-    public int ShowMenu(Point at, params string?[] items)
-    {
-        var menu = PInvoke.CreatePopupMenu();
-        try
-        {
-            for (var i = 0; i < items.Length; i++)
-                fixed (char* text = items[i])
-                    PInvoke.AppendMenu(menu, text is null ? MENU_ITEM_FLAGS.MF_SEPARATOR : MENU_ITEM_FLAGS.MF_STRING, (nuint)(i + 1), text);
-            PInvoke.SetForegroundWindow(_window.Handle); // 否则点别处时菜单不收
-            var chosen = PInvoke.TrackPopupMenuEx(menu, (uint)(TRACK_POPUP_MENU_FLAGS.TPM_RETURNCMD | TRACK_POPUP_MENU_FLAGS.TPM_RIGHTBUTTON), at.X, at.Y, _window.Handle, null);
-            return chosen.Value - 1;
-        }
-        finally { PInvoke.DestroyMenu(menu); }
     }
 
     public void Dispose()
     {
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_DELETE, Data(0));
         _window.Dispose();
-        PInvoke.DestroyIcon(_icon);
     }
 }

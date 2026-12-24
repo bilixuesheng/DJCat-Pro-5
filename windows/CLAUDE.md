@@ -6,7 +6,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| `src/DJCat.Core` | 不碰 Windows 和界面的规则：设置、配色、展示窗口的几何、主页卡片和 Home Action（`Home/`）、投送（`Projection/`）、正文（`Markdown/`）、校时和倒计时（`Time/`）、应用市场（`AppStore/`）、自动执行的任务（`Schedule/`）、在线语音（`Speech/`）、联网（`Network/`）、数据目录和存储模式（`Storage/`）、日志和报错上报（`Diagnostics/`）。能在任何系统上测试 |
+| `src/DJCat.Core` | 不碰 Windows 和界面的规则：设置、配色、展示窗口的几何、主页卡片和 Home Action（`Home/`）、投送（`Projection/`）、正文（`Markdown/`）、校时和倒计时（`Time/`）、应用市场（`AppStore/`）、自动执行的任务（`Schedule/`）、托盘（`Tray/`）、在线语音（`Speech/`）、联网（`Network/`）、数据目录和存储模式（`Storage/`）、日志和报错上报（`Diagnostics/`）。能在任何系统上测试 |
 | `src/DJCat.Platform` | 不含 XAML 的 Windows 适配：单实例、托盘、展示窗口的舞台、执行 Home Action、换壁纸、播声音、从文件里取图标、打开和关闭别的程序。Win32 声明由 CsWin32 从 `NativeMethods.txt` 生成 |
 | `src/DJCat.App` | WinUI 3 界面和组合根（`App.xaml.cs`） |
 | `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由同一文件夹里的 `generate_*.py` 跑 Pro 5 的代码得出 |
@@ -52,6 +52,7 @@
 - **自动任务**：做事的是 `HomeTaskRunner`（同一条还在跑就跳过，退出时等它做完），间隔和补执行在 `IntervalTasks`，守护在 `ProcessGuard`，都与 Pro 5 相同（理由见 `docs/adr/0011`、`0013`），由 `App/Schedule/AutoTasks` 拼起来。从托盘退出先让守护放手，再做「电教猫关闭时」的任务，做完才走。
 - **定时关机**：提醒、等一分钟、睡醒不补都在 `ShutdownRunner`；提醒每块屏幕上都有一份（`ShutdownHost`），在哪块上点都算。探测用环境变量 `DJCAT_SHUTDOWN` 换掉真正的关机程序。
 - **新建和编辑的窗口先放最要紧的。** 默认窗口只有 800×450：标题和图标占一行，动作从菜单里选好种类直接填；任务表单按“什么时候”“做什么”分组，说明只在光看名字看不懂时才写。
+- **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
 - **声音只经 `BroadcastQueue` 放**，一条接一条；`Speaker` 不出声时抛的说明直接给人看。Edge TTS 的协议在 `Speech/EdgeSpeech.cs`，移植自 edge-tts。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。

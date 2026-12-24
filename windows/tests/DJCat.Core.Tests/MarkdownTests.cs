@@ -62,6 +62,17 @@ public class MarkdownTests
     public void ReadsTheSizeOfAnSvg(string text, int? width, int? height) =>
         Assert.Equal(width is { } w && height is { } h ? (w, h) : null, SvgSize.Read(System.Text.Encoding.UTF8.GetBytes(text)));
 
+    [Theory]
+    [InlineData("<svg xmlns='http://www.w3.org/2000/svg' width='40px' height='20' preserveAspectRatio='none'><rect/></svg>", "0 0 40 20")]
+    [InlineData("<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 8 8' width='100%'><rect/></svg>", "2 2 8 8")]
+    [InlineData("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect></svg>", null)] // 后面写坏了
+    [InlineData("<html/>", null)]
+    public void SvgFitsASquare(string text, string? box)
+    {
+        var fitted = SvgSize.Fit(System.Text.Encoding.UTF8.GetBytes(text), 64) is { } svg ? System.Xml.Linq.XElement.Load(new MemoryStream(svg)) : null;
+        Assert.Equal(box is null ? null : (box, "64", "64", null), fitted is null ? ((string?, string?, string?, string?)?)null : ((string?)fitted.Attribute("viewBox"), (string?)fitted.Attribute("width"), (string?)fitted.Attribute("height"), (string?)fitted.Attribute("preserveAspectRatio")));
+    }
+
     [Fact]
     public void WideTablesShrinkTheirWideColumns()
     {

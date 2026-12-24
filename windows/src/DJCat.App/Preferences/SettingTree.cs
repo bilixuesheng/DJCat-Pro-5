@@ -19,9 +19,10 @@ internal static class SettingTree
         AddCountdown(root, settings.Countdown);
         AddClock(root, settings.Clock);
         TimeCards.AddTo(root, settings.Time, services.Clock, services.Sync);
-        var personalization = root.Add(new("个性化", "BRUSH", "外观和主页横幅"));
+        var personalization = root.Add(new("个性化", "BRUSH", "外观、主页横幅、软件图标和系统托盘"));
         AddAppearance(personalization, settings.Personalization);
         AddBanner(personalization, settings.Banner);
+        TrayCards.AddTo(personalization, services, notify);
         SoftwareCards.AddTo(root, settings, services.Keeper, services.Relocation, notify);
         root.Add(new("关于", "INFO", "版本、支持和项目相关信息")).Cards(
             Items.Button("PROJECTOR", "了解作者", "发现更多 XUESHENG 的作品", "打开作者的个人空间", _ => ActionRunner.Open("https://space.bilibili.com/1956850051")),

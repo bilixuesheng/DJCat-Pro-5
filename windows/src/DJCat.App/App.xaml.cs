@@ -5,6 +5,7 @@ using DJCat.App.Projection;
 using DJCat.App.Schedule;
 using DJCat.App.Shell;
 using DJCat.App.Timers;
+using DJCat.App.Tray;
 using DJCat.Core;
 using DJCat.Core.AI;
 using DJCat.Core.AppStore;
@@ -18,6 +19,7 @@ using DJCat.Core.Settings;
 using DJCat.Core.Speech;
 using DJCat.Core.Storage;
 using DJCat.Core.Time;
+using DJCat.Core.Tray;
 using DJCat.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -26,7 +28,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, Clock Clock, TimeSync Sync, HomeBoard Board, TrayShortcuts Shortcuts, AppIcons Icons, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
 
 /// <summary>各类 Scheduled Task 和到点时做事的那几样。</summary>
 internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge, AutoTasks Auto, TaskList<ShutdownTask> Shutdowns, ShutdownRunner Shutdown);
@@ -45,6 +47,7 @@ public partial class App : Application
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private SettingsFile _file = null!;
     private TrayIcon _tray = null!;
+    private LiveIcon _trayIcon = null!;
     private MemoryRelease _memory = null!;
     private MainWindow? _window;
     private readonly Dictionary<Type, DisplayWindow> _displays = []; // 开着的展示窗口，每种至多一扇
@@ -92,6 +95,7 @@ public partial class App : Application
 
         var (clock, theme) = (new Clock(Settings.Time, TimeProvider.System), new Theme(Settings.Personalization));
         var board = new HomeBoard(Settings.HomePage);
+        var icons = new AppIcons(Settings.Personalization, Settings.Tray, Path.Combine(_folder.App, "Assets"));
         var (web, location) = (Web.Create(), new InstallLocation(Settings.AppStore, _folder.Programs));
         var images = new ImageCache(_folder.AppStoreCache, web, StoreImage.Check);
         var (host, messages) = (new AppHost(), new Messages(this));
@@ -101,7 +105,7 @@ public partial class App : Application
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
         var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
-        Services = new Services(Settings, _folder, theme, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
+        Services = new Services(Settings, _folder, theme, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), Quit));
         var auto = Services.Schedule.Auto;
         store.IsGuarded = auto.IsGuarding;
         auto.Failed += (task, problem) =>
@@ -121,17 +125,19 @@ public partial class App : Application
             _window!.Notify(InfoBarSeverity.Error, "卡片执行完成但有失败动作", string.Join("；", failures));
         };
 
-        _tray = new TrayIcon(Path.Combine(_folder.App, "Assets", "logo.ico"), Name(Settings.Personalization.TrayTooltip.Value));
+        _tray = new TrayIcon(Name(Settings.Personalization.TrayTooltip.Value));
         Settings.Personalization.TrayTooltip.Changed += text => _tray.Tooltip = Name(text);
-        _tray.Clicked += ShowMainWindow;
-        _tray.MenuRequested += at =>
+        _trayIcon = new LiveIcon(icons, () => icons.Tray, _tray.Show);
+        var menu = new TrayMenu(Settings, Services.Shortcuts, icons, theme, _folder.HomeCardIcons);
+        menu.HomeChosen += ShowMainWindow;
+        menu.CardChosen += OpenFromTray;
+        menu.QuitChosen += Leave;
+        _tray.Clicked += at =>
         {
-            switch (_tray.ShowMenu(at, "主页", null, "退出程序"))
-            {
-                case 0: ShowMainWindow(); break;
-                case 2: Leave(); break;
-            }
+            if (Settings.Tray.LeftClickAction.Value == TrayLeftClick.ShowMenu) menu.Show(at);
+            else ShowMainWindow();
         };
+        _tray.MenuRequested += menu.Show;
         // 关机、注销时程序一个个退出，退掉的不能又被拉起来；有人拦下了这次关机，过一会儿再接着守。
         _tray.SessionEndAsked += () => auto.Guard.Hold(AfterSessionEnd);
         _tray.SessionEnding += () =>
@@ -277,6 +283,17 @@ public partial class App : Application
         return memory;
     }
 
+    /// <summary>点了托盘菜单里的一张主页卡片。</summary>
+    private async void OpenFromTray(HomeCard card)
+    {
+        if (Services.Board.Custom(card.Key) is not { } custom || !Services.Runner.IsRunning(custom.Id)) _ = _tasks.Open(card.Key);
+        else
+        {
+            ShowMainWindow();
+            if (await _window!.Ask("卡片正在运行", "是否再运行一遍该卡片的动作？", "运行")) await Services.Runner.Start(custom.Id);
+        }
+    }
+
     private static string Name(string custom) => custom.Trim() is { Length: > 0 } name ? name : Program.Name;
 
     private void ShowMainWindow()
@@ -372,6 +389,7 @@ public partial class App : Application
         Services.Schedule.Shutdown.Stop();
         Services.Schedule.Audio.Stop();
         _tray.Dispose();
+        _trayIcon.Dispose();
         Services.Sync.Stop();
         Services.Relocation.Stop();
         Services.Store.Dispose();

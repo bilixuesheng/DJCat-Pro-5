@@ -40,6 +40,7 @@
     <!-- 横幅的预设图、提示音、铃声和鸣谢里的头像与 Pro 5 共用一份。 -->
     <Content Include="..\..\..\app\assets\home.png;..\..\..\app\assets\luoxiaoheimiao*.jpg" Link="Assets\Banner\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\*.wav;..\..\..\app\assets\*.mp3" Link="Assets\Sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\app\assets\logo_cat.png" Link="Assets\logo_cat.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\deepseek.png" Link="Assets\deepseek.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\support\*" Exclude="..\..\..\app\assets\support\py.png" Link="Assets\Support\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

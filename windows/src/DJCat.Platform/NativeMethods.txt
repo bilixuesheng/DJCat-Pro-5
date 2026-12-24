@@ -15,10 +15,6 @@ Shell_NotifyIconGetRect
 NOTIFYICONDATAW
 LoadImage
 DestroyIcon
-CreatePopupMenu
-AppendMenu
-TrackPopupMenuEx
-DestroyMenu
 SetForegroundWindow
 PostMessage
 GetCursorPos
@@ -31,7 +27,6 @@ EmptyWorkingSet
 HeapSetInformation
 GetSystemMetrics
 NOTIFYICON_VERSION_4
-TRACK_POPUP_MENU_FLAGS
 GetDpiForMonitor
 GetSystemMetricsForDpi
 
@@ -108,3 +103,18 @@ MESSAGEBOX_RESULT
 S_OK
 S_FALSE
 ProcessIdToSessionId
+
+// 把 SVG 画成图标
+D2D1CreateFactory
+ID2D1Factory
+ID2D1DeviceContext5
+ID2D1SvgDocument
+IWICImagingFactory
+CLSID_WICImagingFactory
+GUID_WICPixelFormat32bppPBGRA
+SHCreateMemStream
+CoCreateInstance
+CreateIconFromResourceEx
+WM_SETICON
+ICON_BIG
+ICON_SMALL

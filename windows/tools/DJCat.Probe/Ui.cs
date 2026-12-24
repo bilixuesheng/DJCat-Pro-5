@@ -49,6 +49,8 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Find(name, type); // 先等它出来再等画面停：刚打开的页面还在推移
         Settle();
         var (x, y) = Center(Find(name, type));
+        // 展示窗口关掉时主窗口先露面，那一下它还在上面，点早了就点在它身上。
+        for (var i = 0; i < 20 && !Desk.IsOf(Window, x, y); i++) Thread.Sleep(100);
         Touch.Tap(x, y);
     }
 

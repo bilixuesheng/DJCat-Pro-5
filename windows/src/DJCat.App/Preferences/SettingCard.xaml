@@ -9,7 +9,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <FontIcon x:Name="Icon" Style="{StaticResource LibraryIconStyle}" FontSize="16" VerticalAlignment="Center" />
+        <ContentPresenter x:Name="Icon" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock x:Name="TitleText" TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />

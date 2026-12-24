@@ -1,3 +1,4 @@
+using DJCat.App.Home;
 using DJCat.App.Shell;
 using DJCat.Core.Home;
 using Microsoft.UI.Xaml;
@@ -9,13 +10,15 @@ namespace DJCat.App.Preferences;
 /// <summary>Setting Card 的内容：图标、标题、说明和右边的控件。标题放不下时省略，说明放不下时换行。底板由外面给。</summary>
 public sealed partial class SettingCard : UserControl
 {
-    public SettingCard(string icon, string title, string description, FrameworkElement? side)
+    public SettingCard(string icon, string title, string description, FrameworkElement? side) : this(CardFace.Glyph(icon, 16), title, description, side) { }
+
+    public SettingCard(FrameworkElement icon, string title, string description, FrameworkElement? side)
     {
         InitializeComponent();
-        Icon.Glyph = IconLibrary.Glyph(icon);
+        Icon.Content = icon;
         Label(title, description);
         Side.Content = side;
-        AutomationProperties.SetAccessibilityView(Icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         IsEnabledChanged += (_, _) => Icon.Opacity = TitleText.Opacity = DescriptionText.Opacity = IsEnabled ? 1 : 0.4; // 右边的控件自己会变灰
     }
 
@@ -32,8 +35,7 @@ public sealed partial class SettingCard : UserControl
     /// <summary>进入下一级的一行。</summary>
     internal static Button Entry(SettingSection section, Action open)
     {
-        var card = new SettingCard(section.Icon, section.Title, section.Description, new FontIcon { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph("CHEVRON_RIGHT_MED"), FontSize = 12 });
-        card.Icon.FontSize = 24;
+        var card = new SettingCard(CardFace.Glyph(section.Icon, 24), section.Title, section.Description, CardFace.Glyph("CHEVRON_RIGHT_MED", 12));
         var button = new Button { Style = (Style)Application.Current.Resources["CardButtonStyle"], Content = card };
         AutomationProperties.SetName(button, section.Title);
         button.Click += (_, _) => open();

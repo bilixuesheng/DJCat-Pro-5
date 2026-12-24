@@ -48,11 +48,19 @@ internal sealed class SettingSection(string title, string icon = "", string desc
         _blocks.Add(new SettingGroup(items));
         return this;
     }
+
+    /// <summary>自己画的一块。</summary>
+    public SettingSection Own(Func<Bindings, FrameworkElement> content)
+    {
+        _blocks.Add(new SettingOwn(content));
+        return this;
+    }
 }
 
 internal abstract record SettingBlock;
 internal sealed record SettingHeading(string Text) : SettingBlock;
 internal sealed record SettingGroup(SettingItem[] Items) : SettingBlock;
+internal sealed record SettingOwn(Func<Bindings, FrameworkElement> Content) : SettingBlock;
 
 /// <summary>一张 Setting Card。<paramref name="Control"/> 建右边的控件，用到时才调，没有就是 null；<paramref name="Details"/> 建展开后的内容。</summary>
 internal sealed record SettingItem(string Icon, string Title, string Description, Func<Bindings, FrameworkElement>? Control, Func<Bindings, FrameworkElement>? Details = null)
