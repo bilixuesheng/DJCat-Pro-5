@@ -68,6 +68,7 @@ internal static class ScheduleProbe
         Check("存着的音色还选着", Selected(voices) == "云希（普通话 · 男声）", Selected(voices));
         TryOut("早安");
         Check("音色没有被改掉", (string?)Tasks()![3]!["voice"] == "zh-CN-YunxiNeural");
+        Target.Wait("失败的提示收起来", () => !ui.Exists("“早安”播报失败")); // 它盖着右下角的按钮
         ui.Tap("删除任务", ControlType.Button);
         Target.Wait("删掉", () => Tasks()!.Count == 3 && !ui.Exists("早安"));
 

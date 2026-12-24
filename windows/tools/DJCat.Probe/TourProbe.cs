@@ -79,8 +79,7 @@ internal static class TourProbe
                 ui.Tap("设置", ControlType.Button); // 面包屑
             }
 
-            ui.Tap("主页");
-            Go("全屏投送");
+            Card("全屏投送");
             ui.Tap("导入");
             ui.Tap("中午作业模板");
             Window("全屏投送");
@@ -99,7 +98,7 @@ internal static class TourProbe
             ui.Tap("ProjectButton");
             Showing("投送", "投送窗口");
 
-            Go("考试倒计时");
+            Card("考试倒计时");
             Window("考试倒计时");
             if (full)
             {
@@ -110,10 +109,10 @@ internal static class TourProbe
             }
             ui.Tap("开始倒计时");
             Showing("考试倒计时", "倒计时窗口");
-            Go("全屏时钟");
+            Card("全屏时钟");
             Showing("全屏时钟", "时钟窗口");
 
-            Go("定时播报");
+            Card("定时播报");
             if (full) Window("定时播报-没有任务");
             ui.Tap("添加播报任务", ControlType.Button);
             if (full)
@@ -130,6 +129,12 @@ internal static class TourProbe
             Below("定时播报-展开");
             target.Process.Kill();
             target.Process.WaitForExit();
+        }
+
+        void Card(string card)
+        {
+            ui.Tap("主页", ControlType.RadioButton);
+            Go(card);
         }
 
         void Go(string button)

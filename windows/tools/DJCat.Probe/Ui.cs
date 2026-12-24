@@ -112,10 +112,16 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool CanScroll => Scroller() is not null;
 
-    /// <summary>不在窗口里就滚到底。</summary>
+    /// <summary>往下滚到按钮露出来。</summary>
     public void Reveal(string name)
     {
-        if (Center(Find(name, ControlType.Button)).Y > target.Windows().First(w => w.Handle == Window).Rect.bottom - 40) Scroll(100);
+        for (var percent = Scrolled(); !Visible() && percent < 100;) Scroll(percent = Math.Min(100, percent + 25));
+
+        bool Visible() // 整个滚出去的，报告的位置是空的
+        {
+            var button = Find(name, ControlType.Button);
+            return !button.Current.IsOffscreen && Center(button).Y <= target.Windows().First(w => w.Handle == Window).Rect.bottom - 40;
+        }
     }
 
     public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;
