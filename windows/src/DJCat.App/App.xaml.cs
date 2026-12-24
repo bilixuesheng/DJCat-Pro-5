@@ -167,8 +167,15 @@ public partial class App : Application
         if (_silent) _ = auto.Runner.Happened(SoftwareEvent.SilentStart);
         var (last, before) = (new ProjectionRecord(Settings.Projection).Last?.Content ?? "", DateTime.UtcNow);
         Task.Run(() => Services.Pasted.Tidy(last, before)); // 出错只记日志
+        Task.Run(RepairUninstall);
         if (_movedFrom is not null) TellMoved(_movedFrom);
         if (_folder.PortableRefused) _window?.Notify(InfoBarSeverity.Warning, "配置存储模式", "由于当前目录权限限制，无法使用便携版模式，已自动切换为安装版。可在设置中手动切换。", 8);
+    }
+
+    private void RepairUninstall()
+    {
+        try { UninstallEntry.Repair(_folder.App, Program.Name, Program.Version); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { Log.Warn("没能更新 Windows 里的卸载入口，下次启动再试", e); }
     }
 
     /// <summary>告诉服务端这台电脑打开了一次（Last Seen），第一次还会分到 Machine Code。没网时一直重试到成功或退出。</summary>

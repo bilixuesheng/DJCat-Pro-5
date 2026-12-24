@@ -228,13 +228,15 @@ Client Update 下载完成后，MainWindow 使用后台 `UpdateApplyWorker` 解�
 
 Portable Mode 的 `APP_DIR\DJCatPro` 在换名前**改名**进新目录，不是复制。安装目录不可写时申请提权；提权后必须借 `Shell_TrayWnd` 的令牌用 `CreateProcessAsUserW` 降权重启 DJCat。更新失败时更新器在 `APP_DIR` 写 `update-failed.txt`，MainWindow 启动时用 `takeUpdateFailure()` 读走并提示一次；换名因为被占用而放弃时，原因写成"安装目录正被其他程序占用，请先关闭从电教猫打开的程序"。以上理由见 `tools/updater/updater.c` 文件头和各函数注释。
 
+整目录换名会把 Inno Setup 放的 `unins000.exe`／`unins000.dat` 一起换掉，更新一次以后 Windows「设置 › 应用」里的卸载入口就指向不存在的文件。`unins000.dat` 只认得安装那一刻的文件，不能带进新目录。所以 `updater.exe` 自带卸载（`--uninstall`，先问一句，再从 `%TEMP%` 里的副本动手），`djcat.py` 每次启动经 `app/platform/uninstall_entry.py` 核对入口：`InstallLocation` 是本目录、而 `unins000.exe` 不在时，改指 `updater.exe --uninstall`，显示的版本一并改对；重新运行安装包会换回 Inno Setup 的。卸载不删 App Data Directory（与 Inno Setup 的卸载相同），只有入口说的就是这个目录时才删入口和快捷方式。
+
 `restoreUpdaterBinary()` 只为从旧版本升上来的那一次保留：旧更新器仍会留下 `updater.exe.old`。新更新器不再改名自己。
 
 **`app/common/anti_popup_block.py` 独占反弹窗拦截的规则。** 开着时的伪装产品名默认 `DJCat Pro`，`randomDisguisedName()` 换成英文词拼接加一位 2–9 数字的随机名；`desiredProductName()` 给出目标名（开=伪装名、关=`APP_NAME`），`needsReapply()` 用 `exeProductName()`（只读读取磁盘上现有产品名，读不到返回 None、不触发）比对决定要不要重套，`tipShouldShow()` 决定反拦截提示显隐。它不写文件：运行中的 exe 被锁，改写交给 `updater.exe` 的 `--stamp-product-name` 模式在退出后做——从现有版本资源重建 VS_VERSIONINFO、只换 ProductName/FileDescription、带备份校验和失败回滚，再降权重启（和 Client Update 共用那套等待退出、提权、降权重启）。界面开关、换名按钮和反拦截提示由设置页拥有：提示经 `SettingSectionView.addTip()` 放在根 Section 最前面，随根页滚动、随根页一起被推走，藏起来时连同它和第一行之间的间距一起收掉；配色照 InfoBar 的 Warning 档，黄色只为醒目。「前往开启」不替用户进去：只在根页把「反弹窗拦截」导航行描边（与 Setting Suggestion 同一个 `SettingCardHighlight`），看不全时才经 `scrollCardIntoView()` 滚到露出来。开关所在的「反弹窗拦截」是根下叶子 Section、可被设置搜索搜到。开/关/换名都要重启，由 MainWindow 的 `_applyAntiPopupBlock(silent=)` 起 updater 后退出；Client Update 把目标名作第 6 个参数交给 updater，换完目录重启前顺带重套，省一次重启；启动自检 `_checkAntiPopupBlockAtStartup()` 发现被更新或重装还原了就弹一次 InfoBar 让用户「立即恢复」，不静默自动重启以免成环。源码运行和非 Windows 只存设置、不改 exe。管理模式分自动/手动（`cfg.antiPopupBlockMode`，默认自动）：手动管理用 `randomDisguisedName()` 随机换名或 `normalizeCustomName()` 校验过的自定义名（最低校验：非空、不等于诚实名，不拦中文）；自动管理按 `cfg.antiPopupBlockRotateDays`（默认 3，1–30）在**启动时**经 `startupRotationPlan()` 判到点，由 MainWindow 的 `_maybeAutoRotateDisguise()` 换随机名重启，**先把 `cfg.antiPopupBlockRotatedOn`（上次换名日期）落定再重启**以防改名失败时成环；到点语义与 `interval_tasks` 同形（经 `clock.py`、错过只补一次、基线落未来当时钟错）。切模式、改间隔不重启。开机静默启动时轮换重启必须仍静默：`_applyAntiPopupBlock(silent=True)` 给 updater 传静默标志，updater 重启带 `--silence`，否则主窗口会在教室投影上凭空弹出。理由见 `docs/adr/0014-anti-window-close-productname-disguise.md`。
 
 ### CI
 
-`updater.exe` 由发版流水线在 windows-2022 上用 MSVC 构建，本地不需要环境。`.github/workflows/tests.yml` 在每次推送和 PR 时跑全量测试并用同样的命令构建一次 updater；`main.yml` 发版前通过 `workflow_call` 再调用它。`main.yml` 本身在发版触发路径里，改它合并到 main 时若没改版本号，`prepare` 会因 tag 已存在失败退出，不会发版。工作流里每条原生命令单独占一步；Windows 上的 offscreen 测试需要 `QT_QPA_FONTDIR` 指向系统字体目录。
+`updater.exe` 由发版流水线在 windows-2022 上用 MSVC 构建，本地不需要环境。`.github/workflows/tests.yml` 在每次推送和 PR 时跑全量测试并用同样的命令构建一次 updater（`windows.yml` 的 `install` 任务拿它真的更新和卸载一遍）；`main.yml` 发版前通过 `workflow_call` 再调用它。`main.yml` 本身在发版触发路径里，改它合并到 main 时若没改版本号，`prepare` 会因 tag 已存在失败退出，不会发版。工作流里每条原生命令单独占一步；Windows 上的 offscreen 测试需要 `QT_QPA_FONTDIR` 指向系统字体目录。
 
 ### AI Markdown
 
@@ -374,6 +376,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/platform/background_effect.py` | Background Effect：照 Ghost Downloader 给主窗口挂 Windows 透明材质，Win10 的 Acrylic 在窗口移动时暂停模糊 |
 | `app/platform/processes.py` | 按可执行文件所在目录查找和强制结束 Windows 进程，标出因以管理员身份运行而结束不了的；列出当前会话里运行着的可执行文件（Process Guard 用） |
 | `app/platform/elevation.py` | 经 UAC 以管理员身份启动程序，并靠进程句柄查询、等待和结束它 |
+| `app/platform/uninstall_entry.py` | 启动时核对 Windows 里的卸载入口：安装包的卸载程序被更新换掉后改指 `updater.exe --uninstall`，版本号改对 |
 | `app/platform/memory.py` | `EmptyWorkingSet` 修剪本进程的工作集，日志记下修剪前后的工作集和 private bytes |
 | `app/platform/screens.py` | 取窗口所在屏幕，绕开 PySide 把 QScreen 挂成控件子对象的返回值启发式；把解码的大图缩到最大屏幕的物理尺寸 |
 | `app/config/` | 配置 schema、常量和 App Data Directory |
@@ -388,7 +391,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/common/pasted_images.py` | Pasted Image：后台存截图、复制图片文件和下载网页图片，当场定短名字；启动时清掉不再引用的 |
 | `app/common/html_markdown.py` | 把网页／Word 粘贴来的图文写成 Projection Markdown，只留加粗、斜体、列表、表格和图片 |
 | `app/common/time_sync.py` | Time Sync：NTP 查询、后台同步、何时重新同步和同步状态；不知道设置页 |
-| `tools/updater/updater.c` | Client Update 的独立更新器：等待进程退出、把暂存目录整目录换名为程序目录（失败时换回备份）、重启 DJCat；另有 `--stamp-product-name` 模式供反弹窗拦截改写版本资源里的产品名（重建 VS_VERSIONINFO、备份校验回滚），可带静默标志，重启时透传 `--silence`，供开机静默启动的自动轮换用 |
+| `tools/updater/updater.c` | Client Update 的独立更新器：等待进程退出、把暂存目录整目录换名为程序目录（失败时换回备份）、重启 DJCat；另有 `--uninstall` 模式卸载电教猫，和 `--stamp-product-name` 模式供反弹窗拦截改写版本资源里的产品名（重建 VS_VERSIONINFO、备份校验回滚），可带静默标志，重启时透传 `--silence`，供开机静默启动的自动轮换用 |
 | `app/view/windows/main_window.py` | 桌面组合根、导航、长期运行任务和 Client Update UI |
 | `app/view/windows/application_relocation.py` | 更改 Application Install Location 的界面流程：检查、提权、确认、后台迁移和 Relocation Toast |
 | `app/view/windows/memory_release.py` | 主窗口藏在托盘时交还内存的时机：十分钟后卸页面、修剪，静默启动后修剪一次 |
