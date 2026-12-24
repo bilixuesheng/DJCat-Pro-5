@@ -109,8 +109,8 @@ public partial class App : Application
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
         var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
-        var updating = new UpdateFolder(_folder.App);
-        Services = new Services(Settings, _folder, theme, font, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), MoveData), new UpdateSession(new UpdateApi(web, ServerApi.Root, Program.Version), web, updating, host, messages, TimeProvider.System));
+        var (updating, mirrors) = (new UpdateFolder(_folder.App), Mirrors.Usual(web));
+        Services = new Services(Settings, _folder, theme, font, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), MoveData), new UpdateSession(new UpdateApi(web, mirrors, ServerApi.Root, Program.Version), mirrors, web, updating, host, messages, TimeProvider.System));
         var auto = Services.Schedule.Auto;
         store.IsGuarded = auto.IsGuarding;
         auto.Failed += (task, problem) =>

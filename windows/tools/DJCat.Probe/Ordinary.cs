@@ -10,9 +10,8 @@ namespace DJCat.Probe;
 /// <summary>从管理员权限的探测里启动一个普通权限（中完整性）的程序。</summary>
 internal static unsafe class Ordinary
 {
-    public static Process Start(string exe, string[] arguments, string? server = null)
+    public static Process Start(string exe, string[] arguments)
     {
-        if (server is not null) Environment.SetEnvironmentVariable("DJCATAI_API_BASE_URL", server); // 子进程照抄这里的环境变量
         HANDLE own, token;
         Must(PInvoke.OpenProcessToken(PInvoke.GetCurrentProcess(), TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, &own));
         Must(PInvoke.DuplicateTokenEx(own, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenPrimary, &token));

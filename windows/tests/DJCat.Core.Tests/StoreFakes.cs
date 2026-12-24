@@ -16,6 +16,7 @@ internal sealed class FakeHost : IAppHost
 {
     public List<string> Calls { get; } = [];
     public List<string> Running { get; } = [];
+    public List<string> Linked { get; } = [];
     public Survivor[] Survivors { get; set; } = [];
     public bool NeedsAdministrator { get; set; }
     public bool DeclinesUac { get; set; }
@@ -34,6 +35,12 @@ internal sealed class FakeHost : IAppHost
         Calls.Add($"uac {Path.GetFileName(program)} {string.Join(' ', arguments)}".TrimEnd());
         DuringUac?.Invoke();
         return DeclinesUac ? null : new FakeApp();
+    }
+
+    public void Link(string source, string target)
+    {
+        File.Copy(source, target);
+        Linked.Add(Path.GetFileName(source));
     }
 
     public void Focus(IRunningApp app) => Calls.Add("focus");

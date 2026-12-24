@@ -47,3 +47,4 @@ Shell_NotifyIconGetRect
 WM_GETICON
 SendMessage
 NIN_SELECT
+GetFileInformationByHandle

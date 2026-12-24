@@ -10,6 +10,7 @@
 | `src/DJCat.Platform` | 不含 XAML 的 Windows 适配：单实例、托盘、展示窗口的舞台、执行 Home Action、换壁纸、播声音、从文件里取图标、打开和关闭别的程序。Win32 声明由 CsWin32 从 `NativeMethods.txt` 生成 |
 | `src/DJCat.App` | WinUI 3 界面和组合根（`App.xaml.cs`） |
 | `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由同一文件夹里的 `generate_*.py` 跑 Pro 5 的代码得出 |
+| `installer` | 安装包和打包脚本 `pack.ps1`（完整的压缩包、增量包、安装包） |
 | `tools/ci` | CI 上的安装、更新和卸载 |
 | `tools/DJCat.Probe` | 在 CI 的 Windows 上操作打包好的程序：截图、录下每次过渡逐帧检查、量按下到变样的时间 |
 
@@ -25,13 +26,11 @@
 - **一次做一批。** 做完一两个任务就提交、推送、开一个 PR（写上 `Closes #…`），CI 全绿就合并，再把 `DJCat-Pro-win-x64` 产物的位置告诉作者，说清楚哪些没在真机上试过。作者不一定有空马上测，不用等，接着做下一批。没推送的提交会随云端容器一起消失，长的任务做到一半也先推。
 - **每项功能连同探测一起做。** `tools/DJCat.Probe` 每种模式管一块（在 `Program.cs` 里登记，在 `windows.yml` 的矩阵里加一行）；CI 上看 `shots-*` 截图，不只看有没有报错。
 - **反弹窗拦截（#128）留到最后做**，作者说的；转正（#134）之前的别的都做完了再碰它。
-- **发预览版要作者开口。** 第一次发之前，作者还要确认宝塔脚本会跳过 GitHub 上标为预发布的版本。
+- **发预览版要作者开口。** 改 `VERSION`，写 `release-notes/v<版本>.md`，合并进 main，`.github/workflows/preview.yml` 就从头编译、测试、签名，发成 GitHub 上的预发布。第一次发之前，作者还要确认宝塔脚本会跳过标为预发布的版本。
 - **不做的：** Pro 5 开发人员选项里只为 Qt 准备的四项和「显示帧率」。
 - **以后要补的小事：**
-  - #131 还差安装包、发布流程和服务端的包名；更新界面和卸载做好了。安装包打算不放 Inno Setup 自己的卸载程序，入口一律指 `updater.exe --uninstall`。
   - 设置里控制 Pro 6 更新的文字照 Pro 5 叫「C# 通道」。
-  - 预览版的附件名（`server/preview_channel.py` 的 `PACKAGE_NAME`）去掉 6，跟 #131 一起改。
-  - 转正时仓库改名为 `DJCat-Pro`（作者同意了）：先发一版新旧名字都认的服务端（`server_update.py` 写死了仓库名），作者看过宝塔脚本再改。
+  - 转正时仓库改名为 `DJCat-Pro`（作者同意了）：先发一版新旧名字都认的服务端（`server_update.py` 写死了仓库名），作者看过宝塔脚本再改；`Core/Update/Mirrors.cs` 里的地址和镜像用新名字试过再换，发布密钥的公钥从 `app/assets` 挪过来。
 
 ## 规则
 
@@ -43,6 +42,7 @@
 - **动画交给合成器。** 逐帧在界面线程上改位置或大小会把教室电脑的卡顿带回来；用 Composition 动画或 WinUI 自带的过渡。元素上的动画用 `UIElement.StartAnimation`，或者全用 `ElementCompositionPreview.GetElementVisual` 拿到的 Visual；同一个元素只能选一套，取过 Visual 或开过 `SetIsTranslationEnabled` 以后，`CenterPoint`、`Scale`、`Translation` 这些属性一碰就报错。要 `Compositor` 用 `CompositionTarget.GetCompositorForCurrentThread()`。
 - **触控用控件自带的。** 不在页面里自己分辨点按、滑动和长按；要拖动的地方用 `Pointer*` 事件和 `CapturePointer`。
 - **换页用 `Frame`。** 要留着的页面是带 `NavigationCacheMode="Required"` 的 `Page`，构造函数没有参数，长期对象从 `App.Services` 取；每次新建的内容（设置的一级、应用市场的一页）放进空的 `HostPage`，用 `frame.Show(内容, 过渡)`。同一个控件不能放进第二个 `HostPage`，会崩溃。
+- **返回按钮只有标题栏左边那一个**，比侧边栏低一级的页面实现 `ILeveled` 就有，页面里不另放；鼠标侧键、Alt+← 和键盘的后退键也走它。
 - **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
 - **搜设置只给建议。** `SettingIndex` 按卡片标题找，`SettingsPage.Reveal` 过去、滚到看得见、描一圈边；不筛选页面，也不替人改设置。卡片写进设置树就搜得到。
 - **设置里的预览用真的控件画**（`Preferences/Previews.cs`）：主窗口是 `MainLayout` 加真的 `HomePage`，展示窗口是 `DisplayFace`，托盘菜单是 `TrayMenu.Items`，再缩小。改了这些地方，预览自己跟着变，不另画一份。
@@ -58,8 +58,8 @@
 - **新建和编辑的窗口先放最要紧的。** 默认窗口只有 800×450：标题和图标占一行，动作从菜单里选好种类直接填；任务表单按“什么时候”“做什么”分组，说明只在光看名字看不懂时才写。
 - **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
 - **声音只经 `BroadcastQueue` 放**，一条接一条；`Speaker` 不出声时抛的说明直接给人看。Edge TTS 的协议在 `Speech/EdgeSpeech.cs`，移植自 edge-tts。
-- **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
-- **卸载靠每个版本都带着的 `updater.exe`**：更新会换掉整个目录，安装包放的卸载程序跟着没了，`UninstallEntry` 在启动时把 Windows 里的入口改过去（与 Pro 5 相同）。`tools/ci/try-install.ps1` 在 CI 上真的装一遍发布过的 Pro 5、更新成这一版、再卸载。
+- **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。先从 GitHub 和镜像（`Mirrors`）拿签过名的清单（`ReleaseList`），只下变了的文件、没变的用硬链接，在 `UpdateFolder` 里拼成完整的一份；哪一步不成就改下整个的包（理由见 `docs/adr/0020`）。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
+- **卸载靠每个版本都带着的 `updater.exe`**：更新会换掉整个目录，留不住安装包放的卸载程序，所以安装包不放，入口直接写 `updater.exe --uninstall`；从 Pro 5 更新上来的由 `UninstallEntry` 在启动时改过去。它删掉整个文件夹，所以安装包遇到已经有东西的文件夹会在里面单独建一个。`tools/ci/try-install.ps1` 在 CI 上真的装一遍发布过的 Pro 5，更新成这一版、用安装包盖过去，再卸载。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。
 - **不在代码里从 InfoBar、Button 这类控件派生**，拿一个来用。WinUI 认不出没有 XAML 的派生类，套样式时报错；非派生不可的，像 `PagedDialog` 那样自己指定 `Style`。

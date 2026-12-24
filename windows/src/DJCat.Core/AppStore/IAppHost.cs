@@ -15,6 +15,9 @@ public interface IAppHost
     /// <summary>用系统默认的程序打开一个网址或协议。</summary>
     void Open(string address);
 
+    /// <summary>让 <paramref name="target"/> 也指到这个文件，不占地方；硬链接做不了时复制一份。</summary>
+    void Link(string source, string target);
+
     /// <summary>有没有可执行文件在 <paramref name="folder"/> 下面的进程。</summary>
     bool IsRunningUnder(string folder) => ProgramsUnder(folder).Count > 0;
 

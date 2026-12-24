@@ -13,7 +13,7 @@ import requests
 from cryptography.fernet import Fernet
 
 from server import ai_markdown, preview_channel
-from server.preview_channel import PACKAGE_NAME, PreviewChannel, PreviewSyncError, Storage
+from server.preview_channel import PreviewChannel, PreviewSyncError, Storage
 from tests import test_ai_admin
 
 BUCKET = "https://updata.cn-nb1.rains3.com"
@@ -29,7 +29,7 @@ def release(tag, package=b"package", *, prerelease=True, draft=False, note="æ›´æ
         "assets": [
             {"name": "Setup.exe", "state": "uploaded", "size": 3},
             {
-                "name": PACKAGE_NAME,
+                "name": f"DJCat-Pro-{tag}-Windows-x86_64.zip",
                 "state": state,
                 "size": len(package),
                 "digest": f"sha256:{hashlib.sha256(package).hexdigest()}",

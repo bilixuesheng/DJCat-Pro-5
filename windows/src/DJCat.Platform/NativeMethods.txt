@@ -84,6 +84,7 @@ WaitForSingleObject
 QueryFullProcessImageName
 CreateFile
 GetFinalPathNameByHandle
+CreateHardLink
 EnumWindows
 IsWindowVisible
 GetWindow

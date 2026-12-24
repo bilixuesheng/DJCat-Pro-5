@@ -40,9 +40,11 @@ public sealed class UpdateTests : IDisposable
         _ => _serve?.Invoke(request) ?? FakeServer.Serve(request, _package),
     }));
 
-    private UpdateApi Api(string current) => new(Http, Root, current) { RetryWait = TimeSpan.Zero };
+    private static readonly Mirrors NoMirrors = new(new(), "", [], null);
 
-    private UpdateSession Session(string current = "6.0.0-pre.1") => new(Api(current), Http, new(App), _host, _messages, _time);
+    private UpdateApi Api(string current) => new(Http, NoMirrors, Root, current) { RetryWait = TimeSpan.Zero };
+
+    private UpdateSession Session(string current = "6.0.0-pre.1") => new(Api(current), NoMirrors, Http, new(App), _host, _messages, _time);
 
     private static HttpResponseMessage Json(JsonObject answer) => new(HttpStatusCode.OK) { Content = new StringContent(answer.ToJsonString()) };
     private static HttpResponseMessage Official(string version, string note = "") => Json(new() { ["latest_version"] = version, ["update_note"] = note });
@@ -112,14 +114,13 @@ public sealed class UpdateTests : IDisposable
         await session.Download();
 
         Assert.Equal([UpdateStep.Checking, UpdateStep.Available, UpdateStep.Downloading, UpdateStep.Unpacking, UpdateStep.Ready], steps);
-        var folder = new UpdateFolder(App);
-        Assert.Equal("Assets/a.txt", File.ReadAllText(Path.Combine(folder.Staged, "Assets", "a.txt")));
-        Assert.Equal([folder.Staged], Directory.GetFileSystemEntries(Path.GetDirectoryName(folder.Staged)!)); // 压缩包不留
+        var staged = Assert.Single(Directory.GetFileSystemEntries(Path.Combine(App, "Updata"))); // 压缩包不留
+        Assert.Equal("Assets/a.txt", File.ReadAllText(Path.Combine(staged, "Assets", "a.txt")));
 
         var handed = 0;
         session.Handed += () => handed++;
         await session.Install();
-        Assert.Equal(["close DJCat Pro", $"start updater.exe {Environment.ProcessId} {App} {Environment.ProcessPath} {folder.Staged}"], _host.Calls);
+        Assert.Equal(["close DJCat Pro", $"start updater.exe {Environment.ProcessId} {App} {Environment.ProcessPath} {staged}"], _host.Calls);
         Assert.Equal((UpdateStep.Installing, 1), (session.Step, handed));
         Assert.Empty(_messages.Asked);
     }

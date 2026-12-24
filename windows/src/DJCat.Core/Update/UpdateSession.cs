@@ -12,7 +12,7 @@ public enum UpdateStep
     /// <summary>有新版本，还没下载，或者没下载成。</summary>
     Available,
     Downloading,
-    /// <summary>下好了，正在核对和解开。</summary>
+    /// <summary>下好了，正在核对和解开；只下变了的文件时，接下来可能还要再下完整的包。</summary>
     Unpacking,
     /// <summary>已经解好核对过，点一下就能换。</summary>
     Ready,
@@ -24,7 +24,7 @@ public enum UpdateStep
 /// Client Update 从检查到交给更新器，全程只有一处在做；设置里的卡片和主窗口的提示看的是同一份。
 /// 成员都在界面线程上用，通知也在那里。
 /// </summary>
-public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder folder, IAppHost host, IMessages messages, TimeProvider time)
+public sealed class UpdateSession(UpdateApi api, Mirrors mirrors, HttpClient http, UpdateFolder folder, IAppHost host, IMessages messages, TimeProvider time)
 {
     private readonly CancellationTokenSource _stop = new();
     private CancellationTokenSource? _download;
@@ -96,29 +96,17 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
         }
     }
 
-    /// <summary>下载、核对、解开；没成的连残留一起删完才算结束，但删着的时候已经可以重试。</summary>
+    /// <summary>下载、核对、解开：先试着只下变了的文件，做不成就下整个包。没成的连残留一起删完才算结束，但删着的时候已经可以重试。</summary>
     public async Task Download()
     {
         if (Step != UpdateStep.Available || Release is not { } release) return;
         using var cancel = _download = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-        // Progress<T> 把通知送回界面线程；晚到的不能改掉后面的步骤。
-        IProgress<DownloadProgress> progress = new Progress<DownloadProgress>(p => When(UpdateStep.Downloading, () => (Progress, Retrying) = (p, 0)));
-        IProgress<int> retries = new Progress<int>(n => When(UpdateStep.Downloading, () => (Progress, Retrying) = (default, n))), unpacked = new Progress<int>(n => When(UpdateStep.Unpacking, () => Unpacked = n));
         (Progress, Retrying, Unpacked) = (default, 0, 0);
         Go(UpdateStep.Downloading);
         try
         {
             await _cleared;
-            var download = new Download(http, release.Address, folder.Zip, PackageZip.Check, UpdateFolder.Limit, release.Sha256);
-            download.Progress += progress.Report;
-            download.Retrying += (n, _, reason) =>
-            {
-                Log.Warn($"下载更新断了，第 {n} 次重来：{reason}");
-                retries.Report(n);
-            };
-            await download.Run(cancel.Token);
-            Go(UpdateStep.Unpacking);
-            await Task.Run(() => folder.Unpack(unpacked.Report, cancel.Token), CancellationToken.None);
+            if (!await Piecemeal(release.Version, cancel.Token)) await Whole(release, cancel.Token);
             cancel.Token.ThrowIfCancellationRequested();
             _news = true;
             Go(UpdateStep.Ready);
@@ -135,14 +123,90 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
             _download = null;
             if (Step != UpdateStep.Ready) await (_cleared = Task.Run(folder.Clear));
         }
+    }
 
-        void When(UpdateStep step, Action change)
+    /// <summary>从更新服务器下整个包。</summary>
+    private async Task Whole(Release release, CancellationToken cancel)
+    {
+        if (!await api.HasPackage(release, cancel)) throw new IOException("GitHub 和镜像都没能下载，更新服务器上还没有这个版本，请过一阵再试");
+        await Fetch(release.Address, release.Sha256, PackageZip.Check, 3, cancel);
+        IProgress<int> unpacked = Report<int>(UpdateStep.Unpacking, n => Unpacked = n);
+        Go(UpdateStep.Unpacking);
+        await Task.Run(() => folder.Unpack(unpacked.Report, cancel), CancellationToken.None);
+    }
+
+    /// <summary>从 GitHub 和镜像只下变了的文件，拼出完整的新版本；做不成返回 false，原因记在日志里。</summary>
+    private async Task<bool> Piecemeal(string version, CancellationToken cancel)
+    {
+        await using var sources = mirrors.Offering(version, cancel).GetAsyncEnumerator(cancel);
+        try
         {
-            if (Step != step) return;
-            change();
-            Changed?.Invoke();
+            if (!await sources.MoveNextAsync()) return false;
+            await FromFastest(list => list.Changes);
+            Go(UpdateStep.Unpacking);
+            var (files, left) = await Task.Run(() => folder.Assemble(host.Link, cancel), CancellationToken.None);
+            if (left.Count > 0)
+            {
+                Progress = default;
+                Go(UpdateStep.Downloading);
+                await FromFastest(list => list.Package);
+                Go(UpdateStep.Unpacking);
+                await Task.Run(() => folder.Extract(left, cancel), CancellationToken.None);
+            }
+            await Task.Run(() => folder.Verify(files, cancel), CancellationToken.None);
+            return true;
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or StoreException)
+        {
+            cancel.ThrowIfCancellationRequested();
+            Log.Warn("只下变了的文件没成，改下整个包", e);
+            Progress = default;
+            Go(UpdateStep.Downloading);
+            return false;
+        }
+
+        // 谁先答复先用谁；给的不对或者断了就换下一个。
+        async Task FromFastest(Func<ReleaseList, string> package)
+        {
+            for (var more = true; more; more = await sources.MoveNextAsync())
+            {
+                var ((root, list), name) = (sources.Current, package(sources.Current.List));
+                try
+                {
+                    await Fetch(root + name, list.Sha256.GetValueOrDefault(name) ?? throw new IOException($"这一版没有 {name}"), _ => { }, 0, cancel);
+                    Log.Info($"从 {root} 下载了 {name}");
+                    return;
+                }
+                catch (Exception e) when (e is HttpRequestException or IOException)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    Log.Warn($"从 {root} 下载 {name} 没成：{e.Message}");
+                }
+            }
+            throw new IOException("GitHub 和镜像都没能下载");
         }
     }
+
+    private Task Fetch(string address, string? sha256, Action<string> check, int retries, CancellationToken cancel)
+    {
+        var (progress, retrying) = (Report<DownloadProgress>(UpdateStep.Downloading, p => (Progress, Retrying) = (p, 0)), Report<int>(UpdateStep.Downloading, n => (Progress, Retrying) = (default, n)));
+        var download = new Download(http, address, folder.Zip, check, UpdateFolder.Limit, sha256) { Retries = retries };
+        download.Progress += progress.Report;
+        download.Retrying += (n, _, reason) =>
+        {
+            Log.Warn($"下载更新断了，第 {n} 次重来：{reason}");
+            retrying.Report(n);
+        };
+        return download.Run(cancel);
+    }
+
+    /// <summary>把后台的进展送回界面线程；晚到的不能改掉后面的步骤。</summary>
+    private IProgress<T> Report<T>(UpdateStep step, Action<T> change) => new Progress<T>(value =>
+    {
+        if (Step != step) return;
+        change(value);
+        Changed?.Invoke();
+    });
 
     public void Cancel() => _download?.Cancel();
 

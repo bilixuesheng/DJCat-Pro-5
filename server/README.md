@@ -82,7 +82,7 @@ sudo -u www DJCATAI_DATABASE_PATH=/www/wwwroot/djcat-ai/data/usage.sqlite3 .venv
 
 ## WinUI 预览版
 
-后台「系统 › WinUI 预览版」。服务端每小时查一次 GitHub 上的预发布（标签形如 `v6.0.0-pre.1`），把里面的 `DJCat-Pro-6.zip` 搬到雨云对象存储，不带密钥重新取一次、核对哈希之后才公布版本号、更新日志和下载地址。任何一步失败，正在提供的版本照常可用，下一次再试；预发布从 GitHub 撤下后也不再提供。
+后台「系统 › WinUI 预览版」。服务端每小时查一次 GitHub 上的预发布（标签形如 `v6.0.0-pre.1`），把里面的 `DJCat-Pro-v6.0.0-pre.1-Windows-x86_64.zip` 搬到雨云对象存储，不带密钥重新取一次、核对哈希之后才公布版本号、更新日志和下载地址。任何一步失败，正在提供的版本照常可用，下一次再试；预发布从 GitHub 撤下后也不再提供。
 
 第一次使用时在那一页填一次对象存储的 Access Key 和 Secret Key。它们用 `DJCATAI_SETTINGS_KEY` 加密后存进数据库，之后不再显示。存储桶要允许公开读取。
 
