@@ -55,40 +55,6 @@ jobs:
           QT_QPA_FONTDIR: C:\Windows\Fonts
         run: uv run --frozen python -m pytest -q
 
-      # 作者在自己的电脑上用自带的 PowerShell 跑 new-key.ps1；这里跑一遍，签个名，再让客户端来验。
-      - name: Create a throwaway release key
-        shell: powershell
-        run: |
-          Get-Content -Raw -Encoding UTF8 scripts/release/new-key.ps1 | Invoke-Expression
-          $file = Get-Item "$([Environment]::GetFolderPath('DesktopDirectory'))\*.pem"
-          if ((Get-Clipboard -Raw) -ne [IO.File]::ReadAllText($file)) { throw 'The clipboard is not the key.' }
-          Move-Item $file "$env:RUNNER_TEMP\key.pem"
-
-      - name: Sign with it
-        shell: bash
-        run: |
-          mkdir signed
-          echo zip > signed/a.zip
-          echo exe > signed/b.exe
-          key=$(cygpath "$RUNNER_TEMP")/key.pem
-          openssl pkey -in "$key" -pubout -out public.pem
-          RELEASE_SIGNING_KEY=$(cat "$key") scripts/release/sign-list.sh signed public.pem
-
-      - name: Let the client check the signature
-        shell: bash
-        run: |
-          uv run --frozen python - << 'EOF'
-          from base64 import b64decode
-          from pathlib import Path
-          from app.common import incremental_update
-          incremental_update.PUBLIC_KEY_PATH = Path("public.pem")
-          text = Path("signed/SHA256SUMS.txt").read_bytes()
-          signature = b64decode(Path("signed/SHA256SUMS.txt.sig").read_text())
-          assert incremental_update._publicKey()[1].bit_length() == 4096
-          assert incremental_update.isSigned(text, signature)
-          assert not incremental_update.isSigned(text + b" ", signature)
-          EOF
-
       - name: Compile sources
         run: uv run --frozen python -m compileall -q app server tests
 
@@ -107,24 +73,3 @@ jobs:
 
       - name: Build updater with MSVC
         run: cmake --build build-updater --config Release
-
-  release-key:
-    # 客户端里的公钥要和 Secret 里的私钥是一对。fork 来的 PR 读不到 Secret；发版时 main.yml 自己再查一次。
-    if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # 换密钥时，把这里打印出来的公钥提交成 app/assets/release-key.pem。
-      - name: Compare the public key
-        env:
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: |
-          if [ -z "$RELEASE_SIGNING_KEY" ]; then
-            echo "::error::还没有名为 RELEASE_SIGNING_KEY 的 Secret"
-            exit 1
-          fi
-          openssl pkey -pubout <<< "$RELEASE_SIGNING_KEY" > public.pem
-          cat public.pem
-          cmp public.pem app/assets/release-key.pem

@@ -143,13 +143,13 @@ class CustomSplashScreen(SplashScreen):
 
 
 class UpdateWorker(QObject):
-    """查正式版；打开了 WinUI Preview 时也查预览版，哪个新就报哪个。
+    """查正式版；打开了 WinUI Preview 时也查预览版，两边的结果一起报，正式版在前。
 
-    正式版以 GitHub 和镜像上签名的 Release List 为准，都问不到才用更新接口的；更新日志只有
+    正式版以 GitHub 和镜像上的 Release List 为准，都问不到才用更新接口的；更新日志只有
     更新接口有。预览版那边出什么错都只当没有预览版，不影响正式版的检查。
     """
 
-    finished = Signal(dict, str)
+    finished = Signal(list, str)
 
     RETRY_COUNT = 3
     # 已经查到新版本以后，最多再为更新日志等这么久。
@@ -161,13 +161,14 @@ class UpdateWorker(QObject):
 
     def run(self):
         data, error = self._checkRelease()
+        releases = [] if error else [data]
         if self.includePreview:
             preview, previewError = self._fetch(PREVIEW_UPDATE_API, 0)
             if previewError:
                 logger.warning("检查 WinUI 预览体验版失败：{}", previewError)
             elif self._isNewerPreview(preview, data):
-                data, error = preview, ""
-        self.finished.emit(data, error)
+                releases.append(preview)
+        self.finished.emit(releases, "" if releases else error)
 
     def _checkRelease(self):
         answers = queue.Queue()
@@ -207,7 +208,7 @@ class UpdateWorker(QObject):
         except ValueError as error:
             logger.warning("WinUI 预览体验版的信息无效：{}", error)
             return False
-        # 正式版没查到或格式无效时，预览版只要比现在的新就提示。
+        # 转正以后正式版更新，旧的预览版不再提示；正式版没查到或格式无效时照样提示预览版。
         return not isUpdateAvailable(version, str(release.get("latest_version") or "0"))
 
     @staticmethod
@@ -579,9 +580,10 @@ class MainWindow(MSFluentWindow):
         self._updateResizeBorderWidth()
         self._connectScreenChanged()
         self.splashScreen = None
-        self._updateInfoBar = None
+        # 正式版和 WinUI Preview 都有新版本时各一张，用户自己选更新哪个。
+        self._updateInfoBars = []
         self._updateCheckInfoBar = None
-        self._pendingUpdateNotification = None
+        self._pendingUpdates = []
         self._updateToast = None
         self._downloadedUpdate = None
         self._downloadWorker = None
@@ -589,7 +591,7 @@ class MainWindow(MSFluentWindow):
         self._downloadVersion = ""
         # 查到的 WinUI Preview：(版本, 更新包地址, SHA-256)；正式版的地址固定，不用记。
         self._previewPackage = None
-        self._signedRelease = None
+        self._releaseList = None
         self._quitAfterDownload = False
         self._updateApplyWorker = None
         self._updateApplyDialog = None
@@ -1911,7 +1913,7 @@ class MainWindow(MSFluentWindow):
         worker.finished.connect(self._onUpdateCheckFinished)
         threading.Thread(target=worker.run, daemon=True).start()
 
-    def _onUpdateCheckFinished(self, data, error):
+    def _onUpdateCheckFinished(self, releases, error):
         job, self._updateJob = self._updateJob, None
         if job is None:
             return
@@ -1921,7 +1923,7 @@ class MainWindow(MSFluentWindow):
             return
         if manual:
             self._closeUpdateCheckInfoBar()
-        self._onUpdateChecked(data, error, manual)
+        self._onUpdateChecked(releases, error, manual)
 
     def _closeUpdateCheckInfoBar(self):
         infoBar = self._updateCheckInfoBar
@@ -1934,39 +1936,34 @@ class MainWindow(MSFluentWindow):
         if infoBar is None or self._updateCheckInfoBar is infoBar:
             self._updateCheckInfoBar = None
 
-    def _closeUpdateInfoBar(self):
-        infoBar = self._updateInfoBar
-        self._updateInfoBar = None
-        if infoBar is not None:
+    def _closeUpdateInfoBars(self):
+        infoBars, self._updateInfoBars = self._updateInfoBars, []
+        for infoBar in infoBars:
             infoBar.close()
 
-    def _onUpdateChecked(self, data, error, manual):
-        if not error and not isinstance(data, dict):
-            error = "更新接口返回格式无效"
-        if error:
+    def _onUpdateChecked(self, releases, error, manual):
+        updates = []
+        if not error:
+            for data in releases:
+                try:
+                    updates.append((normalizeReleaseVersion(data.get("latest_version")), data))
+                except ValueError as versionError:
+                    logger.warning("更新接口返回的版本号无效：{}", versionError)
+        if not updates:
             if manual:
                 InfoBar.error(
                     "检查更新失败",
-                    "无法获取最新版本信息",
+                    "无法获取最新版本信息" if error else "更新接口返回格式无效",
                     duration=3000,
                     position=InfoBarPosition.BOTTOM_RIGHT,
                     parent=self,
                 )
             return
 
-        try:
-            latestVersion = normalizeReleaseVersion(data.get("latest_version"))
-        except ValueError:
-            if manual:
-                InfoBar.error(
-                    "检查更新失败",
-                    "更新接口返回格式无效",
-                    duration=3000,
-                    position=InfoBarPosition.BOTTOM_RIGHT,
-                    parent=self,
-                )
-            return
-        if not isUpdateAvailable(VERSION, latestVersion):
+        updates = [
+            (version, data) for version, data in updates if isUpdateAvailable(VERSION, version)
+        ]
+        if not updates:
             if manual:
                 InfoBar.success(
                     "已是最新版本",
@@ -1976,14 +1973,31 @@ class MainWindow(MSFluentWindow):
                     parent=self,
                 )
             return
-        if "sha256" in data:
-            self._previewPackage = (str(latestVersion), data["url"], data["sha256"])
-        self._signedRelease = data.get("release")
+        self._releaseList = None
+        for version, data in updates:
+            if "sha256" in data:
+                self._previewPackage = (str(version), data["url"], data["sha256"])
+            else:
+                self._releaseList = data.get("release")
 
-        # Update Toast 已经在讲这个版本，再叠一张「检测到新版本」只会多一个点了没反应的按钮。
-        if self._updateToast is not None and str(latestVersion) == self._downloadVersion:
+        # 下载着一个版本时，Update Toast 已经在讲它，另一个版本这时点「下载更新」也没反应；
+        # 下载完了只剩另一个版本可以选。
+        if self._downloadWorker is not None:
+            return
+        notices = [
+            (version, self._updateNote(data))
+            for version, data in updates
+            if self._updateToast is None or str(version) != self._downloadVersion
+        ]
+        if not manual and (not self.isVisible() or not self._geometryApplied):
+            self._closeUpdateInfoBars()
+            self._pendingUpdates = notices
             return
 
+        self._showUpdateInfoBars(notices)
+
+    @staticmethod
+    def _updateNote(data):
         note = str(data.get("update_note", ""))
         note = re.sub(
             r"(?:\\u[0-9a-fA-F]{4})+",
@@ -1991,23 +2005,20 @@ class MainWindow(MSFluentWindow):
             note,
         )
         note = note.replace("\\n", "\n")
-        note = re.sub(r"\n+", "\n\n", note)
+        return re.sub(r"\n+", "\n\n", note)
 
-        if not manual and (not self.isVisible() or not self._geometryApplied):
-            self._closeUpdateInfoBar()
-            self._pendingUpdateNotification = (latestVersion, note)
-            return
-
-        self._showUpdateInfoBar(latestVersion, note)
+    def _showUpdateInfoBars(self, notices):
+        self._closeUpdateInfoBars()
+        # InfoBarManager 从右下角往上摞，倒着弹，正式版才在上面。
+        for version, note in reversed(notices):
+            self._showUpdateInfoBar(version, note)
 
     def _showUpdateInfoBar(self, latestVersion, note):
-        self._closeUpdateInfoBar()
-
         infoBar = InfoBar(
             icon=FIF.UPDATE,
             title=f"检测到新版本: v{latestVersion}",
             content=(
-                "C# 通道的预览版，更新后除非重新安装，否则不能退回"
+                "C# 通道预览版，重新安装才能退回"
                 if self._isPreviewVersion(latestVersion)
                 else "请及时下载更新以体验最新功能"
             ),
@@ -2025,22 +2036,19 @@ class MainWindow(MSFluentWindow):
         infoBar.addWidget(downloadButton)
         if note:
             detailButton = PushButton(FIF.DOCUMENT, "更新日志")
-            detailButton.clicked.connect(
-                lambda: self._showUpdateLog(latestVersion, note)
-            )
+            detailButton.clicked.connect(lambda: self._showUpdateLog(latestVersion, note))
             infoBar.addWidget(detailButton)
-        self._updateInfoBar = infoBar
+        self._updateInfoBars.append(infoBar)
         infoBar.destroyed.connect(
-            lambda _=None, current=infoBar: self._clearUpdateInfoBar(current)
+            lambda _=None, current=infoBar: self._forgetUpdateInfoBar(current)
         )
         infoBar.show()
 
     def _isPreviewVersion(self, version):
         return self._previewPackage is not None and self._previewPackage[0] == str(version)
 
-    def _clearUpdateInfoBar(self, infoBar=None):
-        if infoBar is None or self._updateInfoBar is infoBar:
-            self._updateInfoBar = None
+    def _forgetUpdateInfoBar(self, infoBar):
+        self._updateInfoBars = [bar for bar in self._updateInfoBars if bar is not infoBar]
 
     def _showUpdateLog(self, version, note):
         w = UpdateDialog(version, note, self)
@@ -2066,7 +2074,7 @@ class MainWindow(MSFluentWindow):
             )
             return
 
-        self._closeUpdateInfoBar()
+        self._closeUpdateInfoBars()
 
         self._downloadVersion = str(version)
         self._quitAfterDownload = False
@@ -2079,7 +2087,7 @@ class MainWindow(MSFluentWindow):
         )
 
         options = {"validator": validateClientUpdateZip, "maxBytes": MAX_UPDATE_BYTES}
-        release = self._signedRelease
+        release = self._releaseList
         if self._isPreviewVersion(version):
             _, url, sha256 = self._previewPackage
             self._downloadWorker = UpdateDownloadWorker(
@@ -2512,9 +2520,9 @@ class MainWindow(MSFluentWindow):
         if getattr(self, "applicationRelocation", None) is not None:
             self.applicationRelocation.shutdown()
 
-        self._closeUpdateInfoBar()
+        self._closeUpdateInfoBars()
         self._closeUpdateCheckInfoBar()
-        self._pendingUpdateNotification = None
+        self._pendingUpdates = []
         self._disposeUpdateToast()
 
     def resizeEvent(self, event):
@@ -2541,10 +2549,9 @@ class MainWindow(MSFluentWindow):
                 desktop = QApplication.primaryScreen().availableGeometry()
                 self.move(desktop.center() - self.rect().center())
 
-        pending = self._pendingUpdateNotification
-        self._pendingUpdateNotification = None
-        if pending is not None and not self._resourcesShutdown:
-            self._showUpdateInfoBar(*pending)
+        pending, self._pendingUpdates = self._pendingUpdates, []
+        if pending and not self._resourcesShutdown:
+            self._showUpdateInfoBars(pending)
 
     def _saveGeometry(self):
         if not self.isMaximized():

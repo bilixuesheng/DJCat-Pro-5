@@ -331,7 +331,7 @@ DJCat Pro 5 自身的新版本。先照 Release List 从 GitHub 或镜像只下�
 _Avoid_: Application Update；不加限定地称 update
 
 **Release List（发布清单）**:
-每个正式 Release 附带的 `SHA256SUMS.txt`：这一版全部安装包和压缩包的 SHA-256，用发布密钥签名。Client Update 从它的文件名里读版本号，只采用签名对得上的那份，所以转交它的镜像不需要可信。
+每个正式 Release 附带的 `SHA256SUMS.txt`：这一版全部安装包和压缩包的 SHA-256。Client Update 从它的文件名里读版本号，按它核对下载的文件；GitHub 自己给的算数，镜像给的要两家一字不差才算数。
 _Avoid_: files.txt（那是增量包里一个版本全部文件的清单）、更新信息（那是更新接口的回答）
 
 **Update Toast（更新通知卡）**:
@@ -351,7 +351,7 @@ _Avoid_: 补丁版、预发布（kb 不是 pre，排序在正式版之后而不�
 _Avoid_: WinUI 版（只在和 Pro 5 对比时用）、新 UI、皮肤（换的是整个客户端，不只是外观）
 
 **WinUI Preview（WinUI 预览体验版，界面上叫「C# 通道」）**:
-Pro 6 转正之前发给自愿用户的版本，版本号带 `-pre`。Pro 5 里打开「接收 C# 通道的更新」后，Client Update 才会提示它；更新过去以后，不重新安装就不能退回 Pro 5。默认关。
+Pro 6 转正之前发给自愿用户的版本，版本号带 `-pre`。Pro 5 里打开「接收 C# 通道的更新」后，Client Update 才会提示它，Pro 5 自己的新版本照常提示，更新哪个由用户选；更新过去以后，不重新安装就不能退回 Pro 5。默认关。
 _Avoid_: 测试版、内测版、KB Release（那是正式版之后的修订）
 
 **Promotion（转正）**:

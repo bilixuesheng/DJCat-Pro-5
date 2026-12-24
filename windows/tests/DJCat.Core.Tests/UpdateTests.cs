@@ -40,7 +40,7 @@ public sealed class UpdateTests : IDisposable
         _ => _serve?.Invoke(request) ?? FakeServer.Serve(request, _package),
     }));
 
-    private static readonly Mirrors NoMirrors = new(new(), "", [], null);
+    private static readonly Mirrors NoMirrors = new(new(), "", []);
 
     private UpdateApi Api(string current) => new(Http, NoMirrors, Root, current) { RetryWait = TimeSpan.Zero };
 

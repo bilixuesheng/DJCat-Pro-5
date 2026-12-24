@@ -21,9 +21,6 @@ internal sealed class Target(string exe) : IDisposable
     /// <summary>发布在哪里；空的时候程序问真的 GitHub 和镜像。</summary>
     public string? Releases { get; set; }
 
-    /// <summary>发布密钥的公钥文件；空的时候不问 <see cref="Releases"/>。</summary>
-    public string ReleaseKey { get; set; } = "";
-
     /// <summary>
     /// 像普通用户那样启动。CI 上的账号是管理员，启动的程序也是，而 WinUI 的拖放在管理员权限下不能用
     /// （https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.uielement.startdragasync）。
@@ -35,7 +32,7 @@ internal sealed class Target(string exe) : IDisposable
     public Process Launch(params string[] arguments)
     {
         // 子进程照抄这里的环境变量。
-        foreach (var (name, value) in new Dictionary<string, string> { ["DJCATAI_API_BASE_URL"] = Server, ["DJCAT_RELEASES"] = Releases ?? $"{Server}/releases", ["DJCAT_RELEASE_KEY"] = ReleaseKey }) Environment.SetEnvironmentVariable(name, value);
+        foreach (var (name, value) in new Dictionary<string, string> { ["DJCATAI_API_BASE_URL"] = Server, ["DJCAT_RELEASES"] = Releases ?? $"{Server}/releases" }) Environment.SetEnvironmentVariable(name, value);
         var program = Path.GetFullPath(exe);
         return IsOrdinary ? Ordinary.Start(program, arguments) : Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false })!;
     }

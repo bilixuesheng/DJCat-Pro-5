@@ -9,8 +9,7 @@ namespace DJCat.Core.Tests;
 
 public sealed class IncrementalUpdateTests : IDisposable
 {
-    private const string Root = "https://api.test", Releases = "https://github.test/releases", Mirror = "https://mirror.test/", Another = "https://another.test/", Preview = "6.0.0-pre.2";
-    private static readonly RSA Key = RSA.Create(2048), Stranger = RSA.Create(2048);
+    private const string Root = "https://api.test", Releases = "https://github.test/releases", Mirror = "https://mirror.test/", Sibling = "https://cdn.mirror.org/", Another = "https://another.test/", Third = "https://third.test/", Fourth = "https://fourth.test/", Preview = "6.0.0-pre.2";
     private static readonly Dictionary<string, string> Old = new() { ["djcat.exe"] = "old program", ["updater.exe"] = "updater", ["DJCat.Core.dll"] = "old core", ["Assets/home.png"] = "home" };
     private static readonly Dictionary<string, string> New = new(Old) { ["djcat.exe"] = "new program", ["DJCat.Core.dll"] = "new core" };
 
@@ -62,7 +61,7 @@ public sealed class IncrementalUpdateTests : IDisposable
 
     /// <summary>在一个来源上发布一版。</summary>
     /// <param name="changes">增量包里带的文件。</param>
-    private void Publish(string source, string version, Dictionary<string, string>? content = null, string[]? changes = null, RSA? key = null, bool latest = true)
+    private void Publish(string source, string version, Dictionary<string, string>? content = null, string[]? changes = null, bool latest = true)
     {
         var files = (content ?? New).ToDictionary(f => f.Key, f => Encoding.UTF8.GetBytes(f.Value));
         var name = $"DJCat-Pro-v{version}-Windows-x86_64";
@@ -72,9 +71,7 @@ public sealed class IncrementalUpdateTests : IDisposable
             [$"{name}-update.zip"] = Zip([.. files.Where(f => (changes ?? ["djcat.exe", "updater.exe", "DJCat.Core.dll"]).Contains(f.Key)), new("files.txt", Encoding.UTF8.GetBytes(Sums(files)))]),
             [$"{name}-Setup.exe"] = [1],
         };
-        var list = Encoding.ASCII.GetBytes(Sums(packages));
-        packages["SHA256SUMS.txt"] = list;
-        packages["SHA256SUMS.txt.sig"] = Encoding.ASCII.GetBytes(Convert.ToBase64String((key ?? Key).SignData(list, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)) + "\n");
+        packages["SHA256SUMS.txt"] = Encoding.ASCII.GetBytes(Sums(packages));
         foreach (var (file, bytes) in packages)
         {
             _pages[$"{source}{Releases}/download/v{version}/{file}"] = bytes;
@@ -102,7 +99,7 @@ public sealed class IncrementalUpdateTests : IDisposable
         return _pages.TryGetValue(address, out var content) ? FakeServer.Serve(request, content) : throw new HttpRequestException("连不上");
     }));
 
-    private Mirrors Sources => new(Http, Releases, ["", Mirror, Another], Key.ExportSubjectPublicKeyInfoPem()) { Patience = TimeSpan.FromMilliseconds(200) };
+    private Mirrors Sources => new(Http, Releases, ["", Mirror, Sibling, Another, Third, Fourth]) { Patience = TimeSpan.FromMilliseconds(200) };
 
     private UpdateApi Api(string current) => new(Http, Sources, Root, current) { RetryWait = TimeSpan.Zero };
 
@@ -148,35 +145,45 @@ public sealed class IncrementalUpdateTests : IDisposable
     public async Task MirrorsAloneAreEnough()
     {
         Publish(Mirror, "6.0.1");
+        Publish(Another, "6.0.1");
 
         Assert.Equal(UpdateStep.Ready, (await Download()).Step);
         Assert.Equal(New, Read(Staged));
     }
 
     [Fact]
-    public async Task ListSignedBySomeoneElseIsNotAdopted()
+    public async Task OneMirrorAloneIsNotTrusted()
     {
-        Publish(Mirror, "9.9.9", key: Stranger);
+        Publish(Mirror, "9.9.9");
+        Publish(Sibling, "9.9.9"); // 同一家的两个域名也只算一家
+        Assert.Null(await Sources.Latest(default));
+        Assert.Empty(await Sources.Offering("9.9.9", default).ToArrayAsync());
+
+        Publish(Another, "9.9.9", Old); // 版本号一样，内容不一样
         Assert.Null(await Sources.Latest(default));
 
+        Publish(Another, "9.9.9");
+        Assert.Equal("9.9.9", (await Sources.Latest(default))!.Version);
+        Assert.Equal(3, (await Sources.Offering("9.9.9", default).ToArrayAsync()).Length);
+    }
+
+    [Fact]
+    public async Task GitHubItselfDecides()
+    {
+        Publish(Mirror, "9.9.9");
+        Publish(Another, "9.9.9");
         Publish("", "6.0.1");
+
         Assert.Equal("6.0.1", (await Sources.Latest(default))!.Version);
     }
 
     [Fact]
-    public async Task StaleMirrorDoesNotHideTheNewVersion()
+    public async Task StaleMirrorsDoNotHideTheNewVersion()
     {
         Publish(Mirror, "6.0.0");
-        Publish(Another, "6.0.1");
-
-        Assert.Equal("6.0.1", (await Sources.Latest(default))!.Version);
-    }
-
-    [Fact]
-    public async Task PreviewCannotPassAsTheLatestRelease()
-    {
-        Publish(Mirror, "6.1.0-pre.1");
-        Publish("", "6.0.1");
+        Publish(Another, "6.0.0");
+        Publish(Third, "6.0.1");
+        Publish(Fourth, "6.0.1");
 
         Assert.Equal("6.0.1", (await Sources.Latest(default))!.Version);
     }

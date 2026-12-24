@@ -23,7 +23,7 @@ internal static class UpdateProbe
         var package = Path.Combine(Path.GetTempPath(), "probe-update.zip");
         Pack(target.Folder, package);
         using var server = new Server(package);
-        (target.Server, target.ReleaseKey) = (Server.Address, server.Key);
+        target.Server = Server.Address;
         Directory.CreateDirectory(target.Data);
         File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "WindowTitle": "探测标题"}, "HomePage": {"SchemaVersion": 3}}""");
         var current = FileVersionInfo.GetVersionInfo(Path.Combine(target.Folder, "djcat.exe")).ProductVersion!.Split('+')[0];
@@ -138,18 +138,13 @@ internal static class UpdateProbe
         private readonly WebApplication _app = LocalServer.Build(8445);
         private readonly ConcurrentDictionary<string, byte[]> _release = [];
         private readonly ConcurrentQueue<string> _packages = [];
-        private readonly RSA _key = RSA.Create(2048);
         private Dictionary<string, string> _files = [];
-
-        /// <summary>公钥文件。</summary>
-        public string Key { get; } = Path.Combine(Path.GetTempPath(), "probe-release-key.pem");
 
         /// <summary>从发布里下过的包。</summary>
         public string[] Packages => [.. _packages.Distinct()];
 
         public Server(string package)
         {
-            File.WriteAllText(Key, _key.ExportSubjectPublicKeyInfoPem());
             string sha256;
             using (var file = File.OpenRead(package)) sha256 = Convert.ToHexStringLower(SHA256.HashData(file));
             Console.WriteLine($"更新包 {new FileInfo(package).Length >> 20} MB");
@@ -166,7 +161,7 @@ internal static class UpdateProbe
             _app.StartAsync().Wait();
         }
 
-        /// <summary>把整个的包也发布成一个 Release：增量包、清单和签名。</summary>
+        /// <summary>把整个的包也发布成一个 Release：增量包和清单。</summary>
         public void Publish(string current, string package)
         {
             using var whole = ZipFile.OpenRead(package);
@@ -184,9 +179,7 @@ internal static class UpdateProbe
             }
             var prefix = $"DJCat-Pro-v{Version}-Windows-x86_64";
             _release[$"{prefix}-update.zip"] = zip.ToArray();
-            var sums = Encoding.ASCII.GetBytes($"{new string('0', 64)}  {prefix}.zip\n{Sha256(new MemoryStream(zip.ToArray()))}  {prefix}-update.zip\n");
-            _release["SHA256SUMS.txt.sig"] = Encoding.ASCII.GetBytes(Convert.ToBase64String(_key.SignData(sums, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)));
-            _release["SHA256SUMS.txt"] = sums;
+            _release["SHA256SUMS.txt"] = Encoding.ASCII.GetBytes($"{new string('0', 64)}  {prefix}.zip\n{Sha256(new MemoryStream(zip.ToArray()))}  {prefix}-update.zip\n");
         }
 
         public bool IsWhole(string folder) => Directory.GetFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(f => Path.GetRelativePath(folder, f).Replace('\\', '/'), f => Sha256(File.OpenRead(f))) is var files

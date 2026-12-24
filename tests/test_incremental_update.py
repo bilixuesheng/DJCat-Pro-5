@@ -1,4 +1,3 @@
-import base64
 import hashlib
 import io
 import re
@@ -7,18 +6,14 @@ from types import SimpleNamespace
 
 import pytest
 import requests
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from app.common import incremental_update, update_download
 from app.common.incremental_update import (
     FILES_NAME,
     LIST_NAME,
     RELEASES,
-    SIGNATURE_SUFFIX,
     SOURCES,
     IncrementalUpdateWorker,
-    isSigned,
     latestRelease,
     readFileList,
 )
@@ -26,8 +21,8 @@ from app.common.update_download import validateClientUpdateZip
 from app.config.constants import DOWNLOAD_URL, UPDATE_API
 from app.view.windows.main_window import UpdateWorker
 
-KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-MIRROR, OTHER_MIRROR = SOURCES[1:3]
+MIRROR, SAME_OWNER = SOURCES[1:3]
+OTHER_MIRROR, THIRD_MIRROR, FOURTH_MIRROR = SOURCES[6:9]
 fetchText = incremental_update._fetchText  # conftest 把它换成了连不上
 
 
@@ -37,17 +32,6 @@ def sha256(data):
 
 def sums(files):
     return "".join(f"{sha256(data)}  {name}\n" for name, data in files.items())
-
-
-def sign(text, key=KEY):
-    return base64.b64encode(key.sign(text, padding.PKCS1v15(), hashes.SHA256()))
-
-
-def publicPem(key=KEY):
-    return key.public_key().public_bytes(
-        serialization.Encoding.PEM,
-        serialization.PublicFormat.SubjectPublicKeyInfo,
-    )
 
 
 def packed(files):
@@ -116,7 +100,7 @@ class Web:
             raise requests.ConnectionError(url)
         return Answer(url, self.pages[url], (headers or {}).get("Range"))
 
-    def publish(self, source, version, files, changed=None, key=KEY, latest=True):
+    def publish(self, source, version, files, changed=None, latest=True):
         """在一个来源上发布一版；changed 是 update.zip 里带的文件。"""
         name = f"DJCat-Pro-v{version}-Windows-x86_64"
         changed = changed or ("djcat.exe", "updater.exe")
@@ -126,8 +110,7 @@ class Web:
                 {n: files[n] for n in changed} | {FILES_NAME: sums(files).encode()}
             ),
         }
-        text = sums(assets).encode()
-        assets |= {LIST_NAME: text, LIST_NAME + SIGNATURE_SUFFIX: sign(text, key)}
+        assets[LIST_NAME] = sums(assets).encode()
         for asset, data in assets.items():
             self.pages[f"{source}{RELEASES}/download/v{version}/{asset}"] = data
             if latest:
@@ -144,8 +127,6 @@ def web(monkeypatch):
     monkeypatch.setattr(requests, "get", web.get)
     monkeypatch.setattr(incremental_update, "_fetchText", fetchText)
     monkeypatch.setattr(incremental_update, "PATIENCE", 0.3)
-    numbers = incremental_update._publicNumbers(publicPem().decode())
-    monkeypatch.setattr(incremental_update, "_publicKey", lambda: numbers)
     return web
 
 
@@ -195,64 +176,52 @@ def tree(root):
     }
 
 
-def testPublicKeyNumbersAreReadFromThePem():
-    numbers = KEY.public_key().public_numbers()
-    assert incremental_update._publicNumbers(publicPem().decode()) == (
-        numbers.n,
-        numbers.e,
-    )
-
-
-def testOnlyTheExactPaddingIsAccepted(web):
-    size = KEY.key_size // 8
-    digest = incremental_update._SHA256_DIGEST_INFO + hashlib.sha256(b"list").digest()
-    private = KEY.private_numbers()
-
-    def raw(block):
-        number = int.from_bytes(block, "big")
-        return pow(number, private.d, private.public_numbers.n).to_bytes(size, "big")
-
-    good = b"\x00\x01" + b"\xff" * (size - 3 - len(digest)) + b"\x00" + digest
-    # 填充短一截、后面塞垃圾：会解析填充的实现在这里上过当。
-    short = b"\x00\x01" + b"\xff" * 8 + b"\x00" + digest
-    assert isSigned(b"list", raw(good))
-    assert not isSigned(b"list", raw(short.ljust(size, b"\x00")))
-    assert not isSigned(b"other", raw(good))
-    assert not isSigned(b"list", b"")
-    assert not isSigned(b"list", b"\xff" * size)
-
-
 def testTheListTellsTheVersion(web):
     web.publish("", "5.3.0-kb270101", NEW)
 
     assert latestRelease().version == "5.3.0-kb270101"
 
 
-def testAListSignedBySomeoneElseIsNotAdopted(web):
-    stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    web.publish(MIRROR, "9.9.9", NEW, key=stranger)
+def testOneMirrorAloneIsNotTrusted(web):
+    # 同一家的两个域名也只算一家。
+    web.publish(MIRROR, "9.9.9", NEW)
+    web.publish(SAME_OWNER, "9.9.9", NEW)
     assert latestRelease() is None
 
-    web.publish("", "5.3.0", NEW)
-    assert latestRelease().version == "5.3.0"
+    web.publish(OTHER_MIRROR, "9.9.9", OLD)  # 版本号一样，内容不一样
+    assert latestRelease() is None
+
+    web.publish(OTHER_MIRROR, "9.9.9", NEW)
+    assert latestRelease().version == "9.9.9"
 
 
-def testAPreviewCannotPassAsTheLatestRelease(web):
-    web.publish(MIRROR, "6.0.0-pre.1", NEW)
+def testGitHubItselfDecides(web):
+    web.publish(MIRROR, "9.9.9", NEW)
+    web.publish(OTHER_MIRROR, "9.9.9", NEW)
     web.publish("", "5.3.0", OLD)
 
     assert latestRelease().version == "5.3.0"
 
 
-def testAStaleMirrorDoesNotHideTheNewVersion(web):
+def testStaleMirrorsDoNotHideTheNewVersion(web):
     web.publish(MIRROR, "5.2.9", OLD)
-    web.publish(OTHER_MIRROR, "5.3.0", NEW)
+    web.publish(OTHER_MIRROR, "5.2.9", OLD)
+    web.publish(THIRD_MIRROR, "5.3.0", NEW)
+    web.publish(FOURTH_MIRROR, "5.3.0", NEW)
 
     assert latestRelease().version == "5.3.0"
 
 
+def testAVersionThatIsAPathIsRefused(web):
+    text = sums({"DJCat-Pro-v5.3.0/../../x-Windows-x86_64.zip": b""}).encode()
+    web.pages[f"{RELEASES}/latest/download/{LIST_NAME}"] = text
+
+    assert latestRelease() is None
+
+
 def testOnlyMirrorsAreEnough(web, install):
     web.publish(MIRROR, "5.3.0", NEW)
+    web.publish(OTHER_MIRROR, "5.3.0", NEW)
 
     outcome = download(web, install)
 
@@ -412,10 +381,11 @@ def check(web):
     worker = UpdateWorker()
     worker.finished.connect(lambda *args: results.append(args))
     worker.run()
-    return results[0]
+    ((release,), error) = results[0]
+    return release, error
 
 
-def testCheckingUsesTheSignedReleaseAndTheNotesOfTheServer(web):
+def testCheckingUsesTheReleaseListAndTheNotesOfTheServer(web):
     web.publish("", "5.3.0", NEW)
     web.pages[UPDATE_API] = b'{"latest_version": "5.3.0", "update_note": "notes"}'
 
@@ -435,6 +405,7 @@ def testNotesOfAnOlderVersionAreNotShown(web):
 def testCheckingWorksWithoutTheServer(web, monkeypatch):
     monkeypatch.setattr(UpdateWorker, "NOTE_TIMEOUT", 0.1)
     web.publish(MIRROR, "5.3.0", NEW)
+    web.publish(OTHER_MIRROR, "5.3.0", NEW)
 
     data, error = check(web)
 

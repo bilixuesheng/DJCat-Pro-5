@@ -14,6 +14,7 @@ import requests
 from PySide6.QtCore import QAbstractAnimation, QEvent, QRect, QSize
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+from qfluentwidgets import PrimaryPushButton
 from shiboken6 import delete
 
 from app.common import update_download as updateDownloadModule
@@ -885,7 +886,7 @@ class UpdateWindowLifecycleTest(TestCase):
             ),
         ):
             self.window._onUpdateChecked(
-                {"latest_version": "9999.0.0", "update_note": "note"},
+                [{"latest_version": "9999.0.0", "update_note": "note"}],
                 "",
                 False,
             )
@@ -908,7 +909,7 @@ class UpdateWindowLifecycleTest(TestCase):
             self.app.processEvents()
 
         self.assertTrue(versionBar.closed)
-        self.assertIsNone(self.window._updateInfoBar)
+        self.assertEqual(self.window._updateInfoBars, [])
         self.assertTrue(thread.started)
         self.assertIs(self.window._updateToast, toast)
         self.assertTrue(toast.isVisible())
@@ -1075,21 +1076,25 @@ class UpdateWindowLifecycleTest(TestCase):
 
     def testSameVersionCheckDoesNotStackOnTheUpdateToast(self):
         self.window.show()
-        self._startStubbedDownload("9999.0.0")
+        worker = self._startStubbedDownload("9999.0.0")
+        same = [{"latest_version": "9999.0.0", "update_note": "note"}]
+        other = [{"latest_version": "9999.1.0", "update_note": "note"}]
 
-        self.window._onUpdateChecked(
-            {"latest_version": "9999.0.0", "update_note": "note"},
-            "",
-            True,
-        )
-        self.assertIsNone(self.window._updateInfoBar)
+        # 下载着的时候，别的版本点「下载更新」也没反应，一样不弹。
+        for releases in (same, other):
+            self.window._onUpdateChecked(releases, "", True)
+            self.assertEqual(self.window._updateInfoBars, [])
 
-        self.window._onUpdateChecked(
-            {"latest_version": "9999.1.0", "update_note": "note"},
-            "",
-            True,
-        )
-        self.assertIsNotNone(self.window._updateInfoBar)
+        worker.finished.emit(str(Path(tempfile.gettempdir()) / "update.zip"), "", False)
+        self.window._onUpdateChecked(same, "", True)
+        self.assertEqual(self.window._updateInfoBars, [])
+        self.window._onUpdateChecked(same + other, "", True)
+        self.assertEqual(self._offeredVersions(), ["9999.1.0"])
+
+    def _offeredVersions(self):
+        """右下角的「检测到新版本」，从上到下。"""
+        bars = sorted(self.window._updateInfoBars, key=lambda bar: bar.y())
+        return [bar.title.rpartition(" v")[2] for bar in bars]
 
     def testDownloadProgressIsCoalescedBeforeUpdatingToast(self):
         with patch.object(self.window, "_onUpdateDownloadProgress") as update:
@@ -1124,14 +1129,14 @@ class UpdateWindowLifecycleTest(TestCase):
             patch("app.view.windows.main_window.PushButton", ButtonStub),
         ):
             self.window._onUpdateChecked(
-                {"latest_version": "9999.0.0", "update_note": "note"},
+                [{"latest_version": "9999.0.0", "update_note": "note"}],
                 "",
                 False,
             )
             infoBar = InfoBarStub.instances[-1]
             infoBar.destroyed.emit(object())
 
-        self.assertIsNone(self.window._updateInfoBar)
+        self.assertEqual(self.window._updateInfoBars, [])
         with patch("app.view.windows.main_window.QApplication.quit") as quitApp:
             self.window.requestQuit()
         quitApp.assert_called_once_with()
@@ -1162,20 +1167,19 @@ class UpdateWindowLifecycleTest(TestCase):
         self.addCleanup(setattr, cfg.geometry, "value", originalGeometry)
 
         self.window._onUpdateChecked(
-            {"latest_version": "9999.0.0", "update_note": "note"},
+            [{"latest_version": "9999.0.0", "update_note": "note"}],
             "",
             False,
         )
 
-        self.assertIsNone(self.window._updateInfoBar)
+        self.assertEqual(self.window._updateInfoBars, [])
 
         self.window._showMainWindow()
         self.app.processEvents()
         QTest.qWait(250)
         self.app.processEvents()
 
-        infoBar = self.window._updateInfoBar
-        self.assertIsNotNone(infoBar)
+        (infoBar,) = self.window._updateInfoBars
         self.assertEqual(
             infoBar.x(),
             self.window.width() - infoBar.width() - 24,
@@ -1186,7 +1190,7 @@ class UpdateWindowLifecycleTest(TestCase):
         self.app.processEvents()
 
         self.window._onUpdateChecked(
-            {"latest_version": "9999.0.0", "update_note": "note"},
+            [{"latest_version": "9999.0.0", "update_note": "note"}],
             "",
             False,
         )
@@ -1194,8 +1198,7 @@ class UpdateWindowLifecycleTest(TestCase):
         QTest.qWait(250)
         self.app.processEvents()
 
-        infoBar = self.window._updateInfoBar
-        self.assertIsNotNone(infoBar)
+        (infoBar,) = self.window._updateInfoBars
         self.assertEqual(
             infoBar.x(),
             self.window.width() - infoBar.width() - 24,
@@ -1285,7 +1288,7 @@ class UpdateWindowLifecycleTest(TestCase):
 
         self.assertEqual(
             results,
-            [({"latest_version": "9999.0.0"}, "")],
+            [([{"latest_version": "9999.0.0"}], "")],
         )
         response.close.assert_called_once_with()
 
@@ -1314,7 +1317,7 @@ class UpdateWindowLifecycleTest(TestCase):
         self.assertEqual(sleep.call_count, 3)
         self.assertEqual(
             results,
-            [({"latest_version": "9999.0.0"}, "")],
+            [([{"latest_version": "9999.0.0"}], "")],
         )
         response.close.assert_called_once_with()
 
@@ -1331,7 +1334,7 @@ class UpdateWindowLifecycleTest(TestCase):
         ):
             worker.run()
 
-        self.assertEqual(results[0][0], {})
+        self.assertEqual(results[0][0], [])
         self.assertIn("格式无效", results[0][1])
         response.close.assert_called_once_with()
 
@@ -1350,7 +1353,7 @@ class UpdateWindowLifecycleTest(TestCase):
         ):
             worker.run()
 
-        self.assertEqual(results[0][0], {})
+        self.assertEqual(results[0][0], [])
         self.assertIn("必须保持 HTTPS", results[0][1])
         response.close.assert_called_once_with()
 
@@ -1383,14 +1386,69 @@ class UpdateWindowLifecycleTest(TestCase):
             worker.run()
         return results[0]
 
-    def testPreviewIsOfferedWhenItIsTheNewest(self):
+    def testBothChannelsAreReportedWhileThePreviewIsNewer(self):
         release = {"latest_version": "5.3.0"}
         offline = requests.ConnectionError("offline")
-        self.assertEqual(self._checkBothChannels(release, self.PREVIEW), (self.PREVIEW, ""))
-        self.assertEqual(self._checkBothChannels(offline, self.PREVIEW), (self.PREVIEW, ""))
-        # 转正以后正式版更新。
+        self.assertEqual(
+            self._checkBothChannels(release, self.PREVIEW), ([release, self.PREVIEW], "")
+        )
+        self.assertEqual(self._checkBothChannels(offline, self.PREVIEW), ([self.PREVIEW], ""))
+        # 转正以后正式版更新，旧的预览版不用再选。
         promoted = {"latest_version": "6.0.0"}
-        self.assertEqual(self._checkBothChannels(promoted, self.PREVIEW), (promoted, ""))
+        self.assertEqual(self._checkBothChannels(promoted, self.PREVIEW), ([promoted], ""))
+        releases, error = self._checkBothChannels(offline, offline)
+        self.assertEqual(releases, [])
+        self.assertIn("offline", error)
+
+    def testEitherOfTwoNewVersionsCanBeChosen(self):
+        release = {"latest_version": "5.99.0", "update_note": "正式版"}
+        self.window.show()
+        for chosen, url, sha256 in (
+            ("5.99.0", DOWNLOAD_URL, None),
+            ("6.0.0-pre.3", self.PREVIEW["url"], "a" * 64),
+        ):
+            with self.subTest(chosen):
+                self.window._onUpdateChecked([release, self.PREVIEW], "", True)
+                for bar in self.window._updateInfoBars:
+                    self._finishToastSlideIn(bar)
+                self.assertEqual(self._offeredVersions(), ["5.99.0", "6.0.0-pre.3"])
+                bars = {bar.title.rpartition(" v")[2]: bar for bar in self.window._updateInfoBars}
+                self.assertNotIn("C# 通道", bars["5.99.0"].content)
+                self.assertIn("重新安装才能退回", bars["6.0.0-pre.3"].content)
+                # 默认宽 800 的主窗口里要放得下（右边距 24），标题不能被挤出左边。
+                self.assertLessEqual(max(bar.width() for bar in bars.values()), 800 - 24)
+                worker = DownloadWorkerStub("", Path())
+                with (
+                    patch(
+                        "app.view.windows.main_window.UpdateDownloadWorker", return_value=worker
+                    ) as workerFactory,
+                    patch(
+                        "app.view.windows.main_window.threading.Thread",
+                        return_value=ThreadStub(lambda: None, True),
+                    ),
+                ):
+                    bars[chosen].findChild(PrimaryPushButton).click()
+                self.assertEqual(workerFactory.call_args.args[0], url)
+                self.assertEqual(workerFactory.call_args.kwargs.get("expectedSha256"), sha256)
+                self.assertIn(chosen, self.window._updateToast.titleLabel.text())
+                self.assertEqual(self.window._updateInfoBars, [])
+                worker.finished.emit("", "", True)
+
+    def testOnlyTheChannelWithANewVersionIsOffered(self):
+        self.window.show()
+        self.window._onUpdateChecked([{"latest_version": "5.0.0"}, self.PREVIEW], "", True)
+        self.assertEqual(self._offeredVersions(), ["6.0.0-pre.3"])
+        self.window._onUpdateChecked([{"latest_version": "9999/evil"}, self.PREVIEW], "", True)
+        self.assertEqual(self._offeredVersions(), ["6.0.0-pre.3"])
+
+    def testHiddenWindowKeepsBothVersionsUntilItIsShown(self):
+        release = {"latest_version": "5.99.0", "update_note": "正式版"}
+        self.window._onUpdateChecked([release, self.PREVIEW], "", False)
+        self.assertEqual(self.window._updateInfoBars, [])
+        self.window._showMainWindow()
+        for bar in self.window._updateInfoBars:
+            self._finishToastSlideIn(bar)
+        self.assertEqual(self._offeredVersions(), ["5.99.0", "6.0.0-pre.3"])
 
     def testReleaseCheckSurvivesABrokenPreviewChannel(self):
         release = {"latest_version": "5.3.0"}
@@ -1403,7 +1461,7 @@ class UpdateWindowLifecycleTest(TestCase):
             {**self.PREVIEW, "sha256": ""},
         ):
             with self.subTest(preview):
-                self.assertEqual(self._checkBothChannels(release, preview), (release, ""))
+                self.assertEqual(self._checkBothChannels(release, preview), ([release], ""))
 
     def testReleaseCheckNeverAsksForPreviewsByDefault(self):
         response = Mock()
@@ -1414,7 +1472,7 @@ class UpdateWindowLifecycleTest(TestCase):
 
     def testPreviewIsDownloadedFromItsOwnAddressAndVerified(self):
         with patch.object(self.window, "_showUpdateInfoBar") as showUpdate:
-            self.window._onUpdateChecked(self.PREVIEW, "", True)
+            self.window._onUpdateChecked([self.PREVIEW], "", True)
         self.assertEqual(showUpdate.call_args.args[0], "6.0.0-pre.3")
         with (
             patch(
@@ -1436,7 +1494,7 @@ class UpdateWindowLifecycleTest(TestCase):
             patch("app.view.windows.main_window.InfoBar.error") as showError,
         ):
             self.window._onUpdateChecked(
-                {"latest_version": "9999/evil", "update_note": "bad"},
+                [{"latest_version": "9999/evil", "update_note": "bad"}],
                 "",
                 True,
             )
@@ -1456,21 +1514,23 @@ class UpdateWindowLifecycleTest(TestCase):
             patch.object(self.window, "_showUpdateInfoBar") as showUpdate,
         ):
             self.window._onUpdateChecked(
-                {"latest_version": "4.9.0", "update_note": "old"},
+                [{"latest_version": "4.9.0", "update_note": "old"}],
                 "",
                 False,
             )
 
         showUpdate.assert_not_called()
-        self.assertIsNone(self.window._pendingUpdateNotification)
+        self.assertEqual(self.window._pendingUpdates, [])
 
     def testEscapedUpdateNoteDoesNotCorruptExistingChinese(self):
         with patch.object(self.window, "_showUpdateInfoBar") as showUpdate:
             self.window._onUpdateChecked(
-                {
-                    "latest_version": "9999.0.0",
-                    "update_note": r"更新 \u4f60\u597d",
-                },
+                [
+                    {
+                        "latest_version": "9999.0.0",
+                        "update_note": r"更新 \u4f60\u597d",
+                    }
+                ],
                 "",
                 True,
             )
@@ -1491,7 +1551,7 @@ class UpdateWindowLifecycleTest(TestCase):
             side_effect=lambda *_: order.append("result"),
         ):
             self.window._onUpdateCheckFinished(
-                {"latest_version": "9999.0.0"},
+                [{"latest_version": "9999.0.0"}],
                 "",
             )
 

@@ -36,11 +36,6 @@ def versionKey(value: str) -> tuple:
     )
 
 
-def isPreviewVersion(version: str) -> bool:
-    """正式版之前的预览（带 `-pre` 这类后缀；`-kb` 是正式版之后的修订，不算）。"""
-    return versionKey(version)[1] == 0
-
-
 def isUpdateAvailable(installedVersion: str, catalogVersion: str) -> bool:
     if not installedVersion or not catalogVersion:
         return False

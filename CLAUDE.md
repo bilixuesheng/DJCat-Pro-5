@@ -216,11 +216,11 @@ AppStorePage 本身不滚动：选项卡栏固定在顶部，"已安装"和"全�
 
 Client Update 与 Application Store 的 Package 下载共用 `app/common/update_download.py` 中的 `UpdateDownloadWorker`。它只接受全程 HTTPS 的下载，调用方必须传入 `validator`：Client Update 用 `validateClientUpdateZip`，它放在轻量模块里，MainWindow 不能为此提前导入 `application_store`。支持分段的下载默认以 8 个工作线程开始；后续智能扩容和全局并发限制仍由共享下载器统一控制，不能按界面各自复制线程配置。
 
-**`app/common/incremental_update.py` 独占 Client Update 的增量路。** 正式版先走它，走不通才走整包下载，理由见 `docs/adr/0020-incremental-client-update.md`。`latestRelease()` 同时问 GitHub 和全部镜像要 Release List 和签名，只采用签名对得上的，第一个有效答复之后再等 2 秒、取版本最高的；版本号只从清单里的文件名读。`UpdateWorker` 有它的答案就用它，更新接口（`UPDATE_API`）只用来补更新日志：版本对不上或 5 秒内没答就没有日志，提示里也没有「更新日志」按钮；一个有效答复都没有才用更新接口的结果。`IncrementalUpdateWorker` 继承 `UpdateDownloadWorker`，只换下载什么、放到哪、怎么核对（`_aim()`），不另写下载器：谁先答复这一版的清单先从谁下，文件和清单对不上或断了就换下一个。它在 `UPDATE_DIR` 的 `staging-<随机>` 里拼出完整的新版本，没变的从 `APP_DIR` 硬链接、不行再复制，变了的不全在增量包里就下载完整的 ZIP，拼完逐个和 `files.txt` 核对，交给 `UpdateApplyWorker` 的是这个目录。`djcat.exe` 永远不硬链接：反弹窗拦截会原地改写它，连着的备份会一起变。任何一步失败都清掉暂存、记日志、自动改走整包下载；这时更新服务器还没有这个版本就直说，不下旧包。验签名是拼出整个 PKCS#1 v1.5 填充块再比，不去解析解出来的内容。公钥 `app/assets/release-key.pem` 不在时整条路不可用，照整包下载。
+**`app/common/incremental_update.py` 独占 Client Update 的增量路。** 正式版先走它，走不通才走整包下载，理由见 `docs/adr/0020-incremental-client-update.md`。`latestRelease()` 同时问 GitHub 和全部镜像要 Release List：GitHub 自己答了就用它的，没答时要两家镜像给得一字不差才算数（同一家的几个域名算一家），两家对上之后再等 2 秒、取版本最高的；版本号只从清单里的文件名读。`UpdateWorker` 有它的答案就用它，更新接口（`UPDATE_API`）只用来补更新日志：版本对不上或 5 秒内没答就没有日志，提示里也没有「更新日志」按钮；定不下来才用更新接口的结果。`IncrementalUpdateWorker` 继承 `UpdateDownloadWorker`，只换下载什么、放到哪、怎么核对（`_aim()`），不另写下载器：谁先答复这一版的清单先从谁下，文件和清单对不上或断了就换下一个。它在 `UPDATE_DIR` 的 `staging-<随机>` 里拼出完整的新版本，没变的从 `APP_DIR` 硬链接、不行再复制，变了的不全在增量包里就下载完整的 ZIP，拼完逐个和 `files.txt` 核对，交给 `UpdateApplyWorker` 的是这个目录。`djcat.exe` 永远不硬链接：反弹窗拦截会原地改写它，连着的备份会一起变。任何一步失败都清掉暂存、记日志、自动改走整包下载；这时更新服务器还没有这个版本就直说，不下旧包。
 
-**`app/view/components/update_toast.py` 独占 Update Toast。** Relocation Toast 是同一个组件去掉按钮的子类 `RelocationToast`：进行中没有 ×，成功 5 秒后自动收起，失败留着等用户关。Client Update 下载从开始到完成或失败都由同一张卡片表达，MainWindow 只给标题和正文、接 `installClicked`／`retryClicked`；不用 `StateToolTip`，也不另弹「下载完成」或「下载失败」的 InfoBar。下载中没有 ×；宽度在开始时按最长的进度文字预留一次，进度刷新只换文字不重新量尺寸。没有有效百分比（连接中、服务器不给总大小、重试中）时显示不确定线，确定进度沿用应用市场按钮的 150 ms 属性动画。换状态时先藏起按钮容器再换按钮，并在 `_adjustText()` 之后再 `adjustSize()` 一次，少了任何一步卡片都会停在被撑宽的尺寸；随后照 InfoBarManager 的规则重摆位置，滑入或下落动画还在跑时只改它的终点，不直接 `move()`，否则卡片会被动画拉回按旧宽度算的位置（下载一开始就失败时必然发生）。卡片在场时检查到同一版本不再弹「检测到新版本」。结构借鉴 Ghost Downloader 3 的 `progress_toast.py`，来源见文件头。
+**`app/view/components/update_toast.py` 独占 Update Toast。** Relocation Toast 是同一个组件去掉按钮的子类 `RelocationToast`：进行中没有 ×，成功 5 秒后自动收起，失败留着等用户关。Client Update 下载从开始到完成或失败都由同一张卡片表达，MainWindow 只给标题和正文、接 `installClicked`／`retryClicked`；不用 `StateToolTip`，也不另弹「下载完成」或「下载失败」的 InfoBar。下载中没有 ×；宽度在开始时按最长的进度文字预留一次，进度刷新只换文字不重新量尺寸。没有有效百分比（连接中、服务器不给总大小、重试中）时显示不确定线，确定进度沿用应用市场按钮的 150 ms 属性动画。换状态时先藏起按钮容器再换按钮，并在 `_adjustText()` 之后再 `adjustSize()` 一次，少了任何一步卡片都会停在被撑宽的尺寸；随后照 InfoBarManager 的规则重摆位置，滑入或下落动画还在跑时只改它的终点，不直接 `move()`，否则卡片会被动画拉回按旧宽度算的位置（下载一开始就失败时必然发生）。卡片在场时检查到同一版本不再弹「检测到新版本」，下载中别的版本也不弹。结构借鉴 Ghost Downloader 3 的 `progress_toast.py`，来源见文件头。
 
-**WinUI Preview 与正式版的更新各走各的。** 正式版问 `UPDATE_API`（宝塔脚本维护，版本和包地址都固定）；打开「关于」里的「接收 C# 通道的更新」（`cfg.receiveWinUIPreview`，默认关，打开前确认一次）后，`UpdateWorker` 再问一次 `PREVIEW_UPDATE_API`，哪个新报哪个。预览接口出任何错都只记日志、照正式版的结果来；预览包用接口给的地址下载并核对 SHA-256。
+**WinUI Preview 与正式版的更新各走各的。** 正式版问 `UPDATE_API`（宝塔脚本维护，版本和包地址都固定）；打开「关于」里的「接收 C# 通道的更新」（`cfg.receiveWinUIPreview`，默认关，打开前确认一次）后，`UpdateWorker` 再问一次 `PREVIEW_UPDATE_API`，两边都有新版本时各弹一张「检测到新版本」，正式版在上，更新哪个由用户选；点了其中一个，另一张跟着收起，下载期间不再弹。比正式版旧的预览版不报（Promotion 之后）。预览接口出任何错都只记日志、照正式版的结果来；预览包用接口给的地址下载并核对 SHA-256。
 
 **从 DJCat 打开的程序不得继承 `APP_DIR` 作为工作目录。** 有进程的工作目录或可执行文件在里面时，Windows 不许给 `APP_DIR` 改名，更新器的整目录换名就整次退回（5.2.2 升 5.2.3 时，主页卡片打开的程序继承了 DJCat 的工作目录，就这样失败过）。所以 `djcat.py` 启动时把工作目录换到用户文件夹，资源和配置一律按绝对路径取；「启动程序」的 Home Action 和 Process Guard 没填工作目录时经 `programWorkingDirectory()` 用程序所在的文件夹，只写程序名的和 Shell 命令跟着 DJCat。点「立即更新」时，可执行文件在 `APP_DIR` 下的进程（Portable Mode 的 Installed Application 就装在 `APP_DIR\DJCatPro\Program`）先列出来确认一次，`UpdateApplyWorker` 在启动更新器前强制关闭；`_applyUpdate()` 先让 Process Guard `holdLaunches()`，刚关掉的被守护程序不会在更新器动手前被拉回来。这些应用自己再拉起的、可执行文件在 `APP_DIR` 外面的程序会继承应用的工作目录，不在关闭之列，挡住时由更新器报告被占用。
 
@@ -238,7 +238,7 @@ Portable Mode 的 `APP_DIR\DJCatPro` 在换名前**改名**进新目录，不是
 
 ### CI
 
-`updater.exe` 由发版流水线在 windows-2022 上用 MSVC 构建，本地不需要环境。`.github/workflows/tests.yml` 在每次推送和 PR 时跑全量测试并用同样的命令构建一次 updater（`windows.yml` 的 `install` 任务拿它真的更新和卸载一遍）；`main.yml` 发版前通过 `workflow_call` 再调用它。编译和打包在 `build.yml`，`main.yml` 用它编译要发布的版本，也用同样的代码编译一个 0.0.1，发布以后由 `try-update.yml` 让 0.0.1 自己更新上来，正常一次、`hosts` 里挡住 GitHub 一次。正式 Release 的附件必须一次带齐，其中 `SHA256SUMS.txt` 由 `scripts/release/sign-list.sh` 用 Secret `RELEASE_SIGNING_KEY` 签名，签完当场用仓库里的公钥验；换密钥用 `scripts/release/new-key.ps1`，再把 `tests.yml` 的 `release-key` 任务打印的公钥提交进来，已经装出去的客户端认旧公钥，那一次更新走整包。`main.yml` 本身在发版触发路径里，改它合并到 main 时若没改版本号，`prepare` 会因 tag 已存在失败退出，不会发版。工作流里每条原生命令单独占一步；Windows 上的 offscreen 测试需要 `QT_QPA_FONTDIR` 指向系统字体目录。
+`updater.exe` 由发版流水线在 windows-2022 上用 MSVC 构建，本地不需要环境。`.github/workflows/tests.yml` 在每次推送和 PR 时跑全量测试并用同样的命令构建一次 updater（`windows.yml` 的 `install` 任务拿它真的更新和卸载一遍）；`main.yml` 发版前通过 `workflow_call` 再调用它。编译和打包在 `build.yml`，`main.yml` 用它编译要发布的版本，也用同样的代码编译一个 0.0.1，发布以后由 `try-update.yml` 让 0.0.1 自己更新上来，正常一次、`hosts` 里挡住 GitHub 一次。正式 Release 的附件必须一次带齐，其中 `SHA256SUMS.txt` 是增量更新认版本和核对文件用的。`main.yml` 本身在发版触发路径里，改它合并到 main 时若没改版本号，`prepare` 会因 tag 已存在失败退出，不会发版。工作流里每条原生命令单独占一步；Windows 上的 offscreen 测试需要 `QT_QPA_FONTDIR` 指向系统字体目录。
 
 ### AI Markdown
 
@@ -383,7 +383,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `app/platform/screens.py` | 取窗口所在屏幕，绕开 PySide 把 QScreen 挂成控件子对象的返回值启发式；把解码的大图缩到最大屏幕的物理尺寸 |
 | `app/config/` | 配置 schema、常量和 App Data Directory |
 | `app/common/` | 不依赖具体页面的 AI、更新下载、应用市场、主页动作和进程环境规则 |
-| `app/common/incremental_update.py` | Client Update 的增量路：签名的 Release List、镜像、只下载变了的文件并拼出完整的新版本 |
+| `app/common/incremental_update.py` | Client Update 的增量路：Release List、镜像、只下载变了的文件并拼出完整的新版本 |
 | `app/common/install_location.py` | Application Install Location 与 Application Relocation 的规则：位置、校验、权限、搬动与撤回、迁移记录收尾、提交；不涉及界面 |
 | `app/common/home_card_tasks.py` | Home Card Task schema 归一化、稳定 ID、触发事件和动作常量；不负责计时或 QWidget |
 | `app/common/process_guard.py` | Process Guard：守护规则、后台检查、拉起和停止原因；不知道自动任务页和 InfoBar |

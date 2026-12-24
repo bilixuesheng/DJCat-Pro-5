@@ -1064,7 +1064,7 @@ class SettingPage(QWidget):
             FluentIcon.DEVELOPER_TOOLS,
             "接收 C# 通道的更新",
             "C# 通道是用 C# 重写的电教猫 Pro 6，还不稳定。"
-            "更新过去之后，除非重新安装，否则不能退回",
+            "Pro 5 有新版本时照常提示，更新哪个由你选；更新到 C# 通道之后，除非重新安装，否则不能退回",
             cfg.receiveWinUIPreview,
         )
         self.aboutCard = PrimaryPushSettingCard(

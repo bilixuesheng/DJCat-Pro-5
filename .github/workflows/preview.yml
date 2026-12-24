@@ -20,10 +20,6 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check the signing key
-        env:
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: openssl pkey -pubout <<< "$RELEASE_SIGNING_KEY" | cmp - app/assets/release-key.pem
       - name: Read the version
         id: release
         run: |
@@ -56,10 +52,9 @@ jobs:
           sha256sum -c -- "DJCat-Pro-$TAG-Windows-x86_64-Setup.exe.sha256"
           unzip -tq "DJCat-Pro-$TAG-Windows-x86_64.zip"
           unzip -tq "DJCat-Pro-$TAG-Windows-x86_64-update.zip"
-      - name: Sign the release list
-        env:
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: scripts/release/sign-list.sh packages
+      - name: List the checksums
+        working-directory: packages
+        run: sha256sum -- *.zip *.exe > SHA256SUMS.txt
       # 附件一次带齐：客户端和服务端随时会来取。
       - name: Create release
         env:

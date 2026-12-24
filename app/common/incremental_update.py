@@ -1,12 +1,10 @@
-"""Client Update 的增量路：从 GitHub 和镜像取签名的 Release List，只下载变了的文件。
+"""Client Update 的增量路：从 GitHub 和镜像取 Release List，只下载变了的文件。
 
-镜像不需要可信：清单带签名，文件都和清单核对；哪个来源给的不对就换下一个。
+GitHub 自己的清单直接算数，镜像的要两家给得一样；文件都和清单核对，对不上就换下一个来源。
 任何一步做不下去都改走整包下载。理由见 docs/adr/0020-incremental-client-update.md。
 """
 
-import base64
 import hashlib
-import hmac
 import os
 import queue
 import re
@@ -16,14 +14,14 @@ import time
 import uuid
 import zipfile
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 
 import requests
 from loguru import logger
 from PySide6.QtCore import Signal
 
-from app.common.application_version import isPreviewVersion, isUpdateAvailable
+from app.common.application_version import isUpdateAvailable
 from app.common.update_download import (
     CLIENT_EXECUTABLE_NAME,
     UPDATER_NAME,
@@ -33,13 +31,11 @@ from app.common.update_download import (
     isHttpsResponseChain,
 )
 from app.config.constants import UPDATE_API
-from app.config.paths import APP_DIR, ASSET_DIR, UPDATE_DIR
+from app.config.paths import APP_DIR, UPDATE_DIR
 
 RELEASES = "https://github.com/bilixuesheng/djcat-pro-5/releases"
 LIST_NAME = "SHA256SUMS.txt"
-SIGNATURE_SUFFIX = ".sig"
 FILES_NAME = "files.txt"
-PUBLIC_KEY_PATH = ASSET_DIR / "release-key.pem"
 
 # 空串是 GitHub 直连，其余直接拼在完整的 GitHub 地址前面。取自 Ghost Downloader 的列表。
 SOURCES = (
@@ -60,54 +56,14 @@ SOURCES = (
 )
 
 ANSWER_TIMEOUT = 15
-# 镜像可能还留着旧清单：第一个有效答复到了之后，再给别的来源这么久。
+# 镜像可能还留着旧清单：两家给得一样以后，再给 GitHub 和别的镜像这么久。
 PATIENCE = 2
 REQUEST_TIMEOUT = (5, 10)
 MAX_TEXT_BYTES = 64 * 1024
 
 _LIST_LINE = re.compile(r"([0-9a-f]{64}) [ *](\S.*)")
-_PACKAGE_NAME = re.compile(r"DJCat-Pro-v(\d\S*?)-Windows-x86_64\.zip")
-_SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
+_PACKAGE_NAME = re.compile(r"DJCat-Pro-v(\d[0-9A-Za-z.+-]*?)-Windows-x86_64\.zip")
 _OWN_FOLDERS = frozenset({"djcatpro", "updata"})
-
-
-def _publicNumbers(pem: str) -> tuple[int, int]:
-    """从 PEM 公钥（SubjectPublicKeyInfo）里读出 RSA 的 n 和 e。"""
-
-    def read(data: bytes) -> tuple[bytes, bytes]:
-        """DER 里的第一项的内容，和它后面剩下的。"""
-        size, start = data[1], 2
-        if size & 0x80:
-            start += size & 0x7F
-            size = int.from_bytes(data[2:start], "big")
-        return data[start : start + size], data[start + size :]
-
-    der = base64.b64decode("".join(pem.split("-----")[2].split()))
-    _algorithm, rest = read(read(der)[0])
-    bits, _ = read(rest)
-    modulus, rest = read(read(bits[1:])[0])
-    exponent, _ = read(rest)
-    return int.from_bytes(modulus, "big"), int.from_bytes(exponent, "big")
-
-
-@cache
-def _publicKey() -> tuple[int, int]:
-    return _publicNumbers(PUBLIC_KEY_PATH.read_text(encoding="ascii"))
-
-
-def isSigned(data: bytes, signature: bytes) -> bool:
-    """RSA + SHA-256（PKCS#1 v1.5）：拼出应有的整个填充块再比，不去解析解出来的内容。"""
-    modulus, exponent = _publicKey()
-    size = (modulus.bit_length() + 7) // 8
-    number = int.from_bytes(signature, "big")
-    if len(signature) != size or number >= modulus:
-        return False
-    digest = _SHA256_DIGEST_INFO + hashlib.sha256(data).digest()
-    padding = b"\xff" * (size - 3 - len(digest))
-    return hmac.compare_digest(
-        pow(number, exponent, modulus).to_bytes(size, "big"),
-        b"\x00\x01" + padding + b"\x00" + digest,
-    )
 
 
 def _readSums(text: str) -> dict[str, str]:
@@ -121,16 +77,16 @@ def _readSums(text: str) -> dict[str, str]:
 
 
 @dataclass(frozen=True)
-class SignedRelease:
-    """签名对得上的一份 Release List。"""
+class ReleaseList:
+    """一次发布里每个包的 SHA-256。"""
 
     version: str
     text: bytes
     sha256: dict[str, str]
 
     @classmethod
-    def read(cls, text: bytes) -> "SignedRelease":
-        """版本号从文件名里读，签名因此也管住了版本号。"""
+    def read(cls, text: bytes) -> "ReleaseList":
+        """版本号从文件名里读。"""
         sha256 = _readSums(text.decode("ascii"))
         versions = [match[1] for name in sha256 if (match := _PACKAGE_NAME.fullmatch(name))]
         if len(versions) != 1:
@@ -179,31 +135,32 @@ def _askAll(ask) -> queue.Queue:
     return answers
 
 
-def _askForList(source: str) -> SignedRelease | None:
-    url = f"{source}{RELEASES}/latest/download/{LIST_NAME}"
-    text = _fetchText(url)
-    if not isSigned(text, base64.b64decode(_fetchText(url + SIGNATURE_SUFFIX))):
-        logger.warning("{} 给的发布清单签名不对，没有采用", source or "GitHub")
-        return None
-    release = SignedRelease.read(text)
-    # 预览版的清单用同一把密钥签名，不能让镜像拿它冒充最新的正式版。
-    if isPreviewVersion(release.version):
-        logger.warning("{} 给的是预览版的清单，没有采用", source or "GitHub")
-        return None
-    return release
+def _owner(source: str) -> str:
+    """镜像是哪一家的：gh-proxy.com 和 cdn.gh-proxy.org 是同一家。"""
+    return urlsplit(source).hostname.split(".")[-2]
 
 
-def latestRelease() -> SignedRelease | None:
-    """GitHub 和镜像上最新的正式版；一个有效答复都没有时是 None。"""
-    answers = _askAll(_askForList)
+def latestRelease() -> ReleaseList | None:
+    """最新的正式版。GitHub 自己答了就以它为准，没答时要两家镜像给得一样；定不下来是 None。"""
+    answers = _askAll(
+        lambda source: ReleaseList.read(
+            _fetchText(f"{source}{RELEASES}/latest/download/{LIST_NAME}")
+        )
+    )
     deadline = time.monotonic() + ANSWER_TIMEOUT
+    owners: dict[bytes, set[str]] = {}
     newest = None
     for _ in SOURCES:
         try:
-            _source, release = answers.get(timeout=max(0, deadline - time.monotonic()))
+            source, release = answers.get(timeout=max(0, deadline - time.monotonic()))
         except queue.Empty:
             break
         if release is None:
+            continue
+        if not source:
+            return release
+        owners.setdefault(release.text, set()).add(_owner(source))
+        if len(owners[release.text]) < 2:
             continue
         if newest is None:
             deadline = min(deadline, time.monotonic() + PATIENCE)
@@ -246,7 +203,7 @@ class IncrementalUpdateWorker(UpdateDownloadWorker):
 
     preparing = Signal()
 
-    def __init__(self, release: SignedRelease, url: str, targetPath: Path, **options):
+    def __init__(self, release: ReleaseList, url: str, targetPath: Path, **options):
         super().__init__(url, targetPath, **options)
         self.release = release
 

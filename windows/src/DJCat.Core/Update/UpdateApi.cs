@@ -14,7 +14,7 @@ namespace DJCat.Core.Update;
 public sealed record Release(string Version, string Notes, string Address, string? Sha256, bool IsAhead = false);
 
 /// <summary>
-/// 查有没有新版本。正式版先看 GitHub 和镜像上签过名的清单，都问不到才用宝塔脚本维护的更新接口，更新日志只有它有；自己是预览版时也问 WinUI Preview 的接口，两边哪个新用哪个，
+/// 查有没有新版本。正式版先看 GitHub 和镜像上的清单，定不下来才用宝塔脚本维护的更新接口，更新日志只有它有；自己是预览版时也问 WinUI Preview 的接口，两边哪个新用哪个，
 /// 所以预览版的用户在转正那天自己就回到正式版。
 /// </summary>
 /// <param name="mirrors">正式版的清单从这里问。</param>
