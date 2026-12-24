@@ -18,6 +18,7 @@ public sealed partial class SettingsPage : Page, IReleasable
     private readonly Border _outline = new() { Style = (Style)Application.Current.Resources["OutlineStyle"], OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(200) } };
     private readonly Ticker _fade;
     private IReadOnlyList<(string Text, Place Place)> _found = [];
+    private Canvas _over = new();
     private SettingSection _current;
     private ScrollViewer _view;
 
@@ -127,8 +128,9 @@ public sealed partial class SettingsPage : Page, IReleasable
                 SettingOwn own => own.Content(_bindings),
                 _ => throw new ArgumentOutOfRangeException(nameof(section)),
             });
-        (_outline.Parent as Canvas)?.Children.Clear();
-        return new ScrollViewer { Content = new Grid { Children = { column, new Canvas { Children = { _outline } } } } };
+        _over.Children.Clear(); // 不能问 _outline.Parent：页面还没显示出来时它是空的
+        _over = new() { Children = { _outline } };
+        return new ScrollViewer { Content = new Grid { Children = { column, _over } } };
     }
 
     private Border Plate(SettingGroup group)
