@@ -2,8 +2,7 @@
 name: Dry run
 
 on:
-  pull_request:
-    paths: [".github/workflows/dry-run.yml", ".github/workflows/build.yml", "scripts/release/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
