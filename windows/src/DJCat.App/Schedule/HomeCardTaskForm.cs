@@ -46,7 +46,7 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
         Add("CALENDAR", "重复频率", week, () => Trigger == TaskTrigger.Time);
         (_count, _unit) = (Number("间隔", task.Interval.Count, 1, Interval.Most), Choice("间隔的单位", Interval.UnitNames, (int)task.Interval.Unit, 90));
         Add("SYNC", "每隔", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _count, _unit } }, () => Trigger == TaskTrigger.Interval);
-        _startDate = new() { Date = new DateTimeOffset(task.Interval.Start.Date) };
+        _startDate = new() { Date = new DateTimeOffset(task.Interval.Start.Date), YearFormat = "{year.full}年", MonthFormat = "{month.integer}月", DayFormat = "{day.integer}日" };
         AutomationProperties.SetName(_startDate, "起始日期");
         _startDate.DateChanged += (_, _) => Touch();
         Add("CALENDAR", "起始日期", _startDate, () => Trigger == TaskTrigger.Interval, "从这一天开始算");
@@ -57,7 +57,7 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
         Add("APPLICATION", "守护程序", program, () => Trigger == TaskTrigger.Guard, "电教猫开着时，它一不在就重新打开");
         (var arguments, _arguments) = Settled("启动参数", task.Program.Arguments, "可选，例如 --tray");
         Add("COMMAND_PROMPT", "启动参数", arguments, () => Trigger == TaskTrigger.Guard);
-        (var folder, _folder) = Settled("工作目录", task.Program.Folder, "可选，默认为程序所在的文件夹", Items.PickFolder);
+        (var folder, _folder) = Settled("工作目录", task.Program.Folder, "默认为程序所在的文件夹", Items.PickFolder);
         Add("FOLDER", "工作目录", folder, () => Trigger == TaskTrigger.Guard);
         Add("APPLICATION", "任务类型", _mode = Choice("任务类型", HomeCardTask.ModeNames, (int)task.Mode, 180), () => Trigger != TaskTrigger.Guard);
         Add("HOME", "主页卡片", Cards(), () => Does(TaskMode.Card));

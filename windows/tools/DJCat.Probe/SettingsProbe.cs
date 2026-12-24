@@ -31,6 +31,7 @@ internal static class SettingsProbe
         drill.SaveSheet(Path.Combine(shots, "drill.png"));
         ui.Find("显示任务栏");
         ui.Save("projection");
+        Check("进了下一级，焦点没跑进搜索框", !Ui.IsTyping);
 
         // 从开关上起滑：页面滚动，开关不动。
         var toggle = Ui.Center(ui.Find("全屏时置顶", ControlType.Button));

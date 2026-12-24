@@ -50,6 +50,9 @@ internal sealed class Target(string exe) : IDisposable
             uint id;
             _ = PInvoke.GetWindowThreadProcessId(window, &id);
             if (id != Process.Id || !PInvoke.IsWindowVisible(window)) return true;
+            var cloaked = 0; // 还没画好，人看不见
+            PInvoke.DwmGetWindowAttribute(window, global::Windows.Win32.Graphics.Dwm.DWMWINDOWATTRIBUTE.DWMWA_CLOAKED, &cloaked, sizeof(int));
+            if (cloaked != 0) return true;
             PInvoke.GetWindowRect(window, out var rect);
             if (rect.Width <= 1 || rect.Height <= 1) return true;
             var text = stackalloc char[256];

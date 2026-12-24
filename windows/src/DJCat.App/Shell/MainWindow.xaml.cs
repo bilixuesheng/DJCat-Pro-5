@@ -189,7 +189,7 @@ public sealed partial class MainWindow : Window
             ShutdownPageName => typeof(ShutdownPage),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
         };
-        _host.Navigate(kind, null, _page is null ? new SuppressNavigationTransitionInfo() : new DrillInNavigationTransitionInfo());
+        _host.Go(kind, null, _page is null ? null : new DrillInNavigationTransitionInfo());
         _page = (Page)_host.Content;
         if (_pages.TryAdd(name, _page)) Connect(_page);
         SearchBox.Text = "";
@@ -402,14 +402,33 @@ public sealed partial class MainWindow : Window
         AppWindow.Hide();
     }
 
+    private bool _isDrawn;
+
     /// <summary>显示并带到最前面。</summary>
     public void Open()
     {
+        if (!_isDrawn) CoverUntilDrawn();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
         AppWindow.Show();
         Activate();
         AppWindow.MoveInZOrderAtTop();
         NotifyShown();
+    }
+
+    /// <summary>第一次打开要一会儿才画得出来，慢的电脑上有一两秒，这期间窗口是一片白：等画好了再让人看见。</summary>
+    private async void CoverUntilDrawn()
+    {
+        _isDrawn = true;
+        var window = WindowNative.GetWindowHandle(this);
+        WindowCloak.Set(window, true);
+        await Task.WhenAny(Drawn(), Task.Delay(5000)); // 不管怎样都要让人看见
+        WindowCloak.Set(window, false);
+
+        async Task Drawn()
+        {
+            await Ready();
+            for (var i = 0; i < 2; i++) await Ticker.NextFrame(); // 第二次要画的时候，第一帧已经交出去了
+        }
     }
 
     /// <summary>藏着的时候可以整个关掉，下次打开再建：没有开着的对话框，没在搬应用，页面也都说不会丢东西。</summary>

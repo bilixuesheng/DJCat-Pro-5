@@ -133,6 +133,7 @@ internal static class StoreProbe
         ui.Tap("应用市场", ControlType.Button);
         Thread.Sleep(400);
         ui.Save("location");
+        Check("说得出应用装在哪里", ui.Says("应用市场安装的应用都放在这里："));
         ui.Tap("重置", ControlType.Button);
         ui.Find("迁移已安装的应用");
         ui.Save("relocate");

@@ -167,6 +167,7 @@ internal static partial class TimersProbe
         ui.Tap("时间", ControlType.Button);
         Thread.Sleep(3000); // 等第一次校时有结果
         ui.Save("settings");
+        Check("说得出同步得怎么样", new[] { "上次同步", "同步失败", "正在同步", "未同步" }.Any(ui.Says));
         Check("只开着校时：两种时间", Times(ui.Window).Count == 2, string.Join(" ", Times(ui.Window)));
         var first = Times(ui.Window);
         Thread.Sleep(2100);

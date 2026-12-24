@@ -42,6 +42,12 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public AutomationElement Find(string name, ControlType? type = null) => Target.Find(Window, name, type);
 
+    /// <summary>键盘焦点在一个输入框里。</summary>
+    public static bool IsTyping => AutomationElement.FocusedElement?.Current.ControlType == ControlType.Edit;
+
+    /// <summary>窗口里看得见以这几个字开头的一段文字。</summary>
+    public bool Says(string start) => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Any(t => t.Current.Name.StartsWith(start));
+
     public bool Exists(string name) => AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name)) is not null;
 
     public void Tap(string name, ControlType? type = null)

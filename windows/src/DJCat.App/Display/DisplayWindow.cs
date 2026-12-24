@@ -190,7 +190,7 @@ public abstract partial class DisplayWindow : Window
             _stage.Clip(null);
             _stage.CoversTaskbar = false; // 窗口差一个像素也是改大小，要在动画之前改完
             _stage.Topmost = true; // 动画途中不让别的窗口插到上面
-            for (var i = 0; i < 3; i++) await NextFrame(); // 新的一面先画好、显示过，动画第一帧才不卡
+            for (var i = 0; i < 3; i++) await Ticker.NextFrame(); // 新的一面先画好、显示过，动画第一帧才不卡
             var prepared = clock.ElapsedMilliseconds;
             var ended = new TaskCompletionSource();
             _morph.Start(from, new(old, old.ActualWidth, old.ActualHeight, old is DisplayFace), to, new(face, box.Width, box.Height, face is DisplayFace),
@@ -234,18 +234,6 @@ public abstract partial class DisplayWindow : Window
     {
         if (_look == Look.Button) _stage.Clip(_box, StageShape.Ellipse);
         else _stage.Clip(_look == Look.Windowed ? _box.Inflated(24) : _box);
-    }
-
-    private static Task NextFrame()
-    {
-        var done = new TaskCompletionSource();
-        void Tick(object? sender, object e)
-        {
-            CompositionTarget.Rendering -= Tick;
-            done.SetResult();
-        }
-        CompositionTarget.Rendering += Tick;
-        return done.Task;
     }
 
     private void OnScreenChanged()

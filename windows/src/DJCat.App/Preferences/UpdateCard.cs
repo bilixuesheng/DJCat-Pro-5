@@ -19,7 +19,7 @@ internal static class UpdateCard
         var card = new SettingCard("INFO", Program.Name, "", button);
         var bar = new ProgressBar { Margin = new(48, 0, 16, 16) };
         AutomationProperties.SetName(bar, "更新进度");
-        var notes = new StackPanel { Margin = new(48, 0, 16, 16), Spacing = 4 };
+        var notes = new StackPanel { Margin = new(48, 0, 16, 16), Spacing = 4, Visibility = Visibility.Collapsed }; // 空着也会占它的外边距
         var pictures = new Pictures(root);
         Release? written = null;
 
@@ -87,6 +87,7 @@ internal static class UpdateCard
             if (written == updates.Release) return;
             written = updates.Release;
             notes.Children.Clear();
+            notes.Visibility = written is { Notes.Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
             if (written is not { Notes.Length: > 0 }) return;
             notes.Children.Add(new TextBlock { Text = $"{version} 更新了什么", Style = (Style)Application.Current.Resources["BodyStrongTextStyle"] });
             notes.Children.Add(new MarkdownView(written.Notes, pictures));
