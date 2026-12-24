@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
+using Windows.Win32.Foundation;
 
 namespace DJCat.Platform;
 
@@ -36,6 +37,7 @@ public static class ActionRunner
                     }
             }
         }
+        catch (Win32Exception e) when (e.NativeErrorCode == (int)WIN32_ERROR.ERROR_CANCELLED) { return "这个程序需要管理员权限，但没有在 Windows 的提示里点「是」"; }
         catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or ArgumentException)
         {
             return e.Reason();
@@ -47,18 +49,24 @@ public static class ActionRunner
 
     private static Process Start(HomeAction action)
     {
-        var folder = Environment.ExpandEnvironmentVariables(action.WorkingDirectory);
-        if (action.Kind == ActionKind.Shell)
+        if (action.Kind == ActionKind.Program)
         {
-            // 电教猫没有自己的控制台，要看见窗口时不拦着就行，Windows 会给新进程开一个。
-            return Process.Start(new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe")
-            {
-                Arguments = $"/c \"{action.Target}\"", WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = !action.ShowConsole,
-            })!;
+            try { return StartProgram(action.Target, action.Arguments, action.WorkingDirectory); }
+            catch (Win32Exception e) when (e.NativeErrorCode == (int)WIN32_ERROR.ERROR_ELEVATION_REQUIRED) { return StartProgram(action.Target, action.Arguments, action.WorkingDirectory, elevated: true); }
         }
-        var target = Environment.ExpandEnvironmentVariables(action.Target);
-        var start = new ProcessStartInfo(target) { WorkingDirectory = folder.Length > 0 ? folder : FolderOf(target), UseShellExecute = false };
-        foreach (var argument in HomeAction.SplitArguments(action.Arguments)) start.ArgumentList.Add(argument);
+        // 电教猫没有自己的控制台，要看见窗口时不拦着就行，Windows 会给新进程开一个。
+        return Process.Start(new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe")
+        {
+            Arguments = $"/c \"{action.Target}\"", WorkingDirectory = Environment.ExpandEnvironmentVariables(action.WorkingDirectory), UseShellExecute = false, CreateNoWindow = !action.ShowConsole,
+        })!;
+    }
+
+    /// <summary>打开一个程序，三项里都可以写环境变量。elevated 时弹 UAC，等到有了答复才返回。</summary>
+    internal static Process StartProgram(string program, string arguments, string workingDirectory, bool elevated = false)
+    {
+        var (target, folder) = (Environment.ExpandEnvironmentVariables(program), Environment.ExpandEnvironmentVariables(workingDirectory));
+        var start = new ProcessStartInfo(target) { WorkingDirectory = folder.Length > 0 ? folder : FolderOf(target), UseShellExecute = elevated, Verb = elevated ? "runas" : "" }; // CreateProcess 不弹 UAC，ShellExecute 才弹
+        foreach (var argument in HomeAction.SplitArguments(arguments)) start.ArgumentList.Add(argument);
         return Process.Start(start)!;
     }
 

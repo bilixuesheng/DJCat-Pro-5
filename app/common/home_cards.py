@@ -20,6 +20,7 @@ from app.common.process_environment import (
     programWorkingDirectory,
 )
 from app.config.paths import HOME_CARD_ICON_DIR
+from app.platform.elevation import ERROR_ELEVATION_REQUIRED, startElevated
 from app.platform.wallpaper import setDesktopWallpaper
 
 
@@ -27,6 +28,7 @@ DIRECT_APPLICATION_PRESET_ID = 0
 ACTION_TYPES = ("program", "shell", "url", "path", "wallpaper", "delay")
 # Windows 能直接设为壁纸的格式，与 Wallpaper Task 相同。
 WALLPAPER_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".bmp")
+ELEVATION_DECLINED = "这个程序需要管理员权限，但没有在 Windows 的提示里点「是」"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
 
@@ -350,11 +352,20 @@ def executeAction(action: dict, cancel: threading.Event) -> str | None:
         if actionType == "program":
             target = os.path.expandvars(action["target"])
             arguments = QProcess.splitCommand(action["arguments"])
-            process = subprocess.Popen(
-                [target, *arguments],
-                cwd=programWorkingDirectory(target, workingDir),
-                env=externalProcessEnvironment(globals().get("__compiled__")),
-            )
+            folder = programWorkingDirectory(target, workingDir)
+            try:
+                process = subprocess.Popen(
+                    [target, *arguments],
+                    cwd=folder,
+                    env=externalProcessEnvironment(globals().get("__compiled__")),
+                )
+            except OSError as error:
+                if getattr(error, "winerror", None) != ERROR_ELEVATION_REQUIRED:
+                    raise
+                # 动作都在后台线程里执行，等 UAC 答复不会卡住界面。
+                process = startElevated([target, *arguments], cwd=folder)
+                if process is None:
+                    return ELEVATION_DECLINED
         else:
             flags = 0
             if os.name == "nt":

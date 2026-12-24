@@ -814,6 +814,61 @@ class HomeCustomCardTest(TestCase):
         )
         self.assertEqual(popen.call_args.kwargs["cwd"], str(Path.home()))
 
+    def runProgramNeedingAdministrator(self, wait=False, **startElevated):
+        refused = OSError("请求的操作需要提升。")
+        refused.winerror = 740
+        with (
+            mock.patch("app.common.home_cards.subprocess.Popen", side_effect=refused),
+            mock.patch(
+                "app.common.home_cards.startElevated", **startElevated
+            ) as start,
+        ):
+            error = executeAction(
+                {
+                    "type": "program",
+                    "target": "admin.exe",
+                    "arguments": "--tray",
+                    "working_dir": str(Path.home()),
+                    "wait": wait,
+                },
+                threading.Event(),
+            )
+        return error, start
+
+    def testProgramNeedingAdministratorIsStartedThroughUac(self):
+        error, start = self.runProgramNeedingAdministrator()
+        self.assertIsNone(error)
+        start.assert_called_once_with(["admin.exe", "--tray"], cwd=str(Path.home()))
+
+        finished = mock.Mock(returncode=3)
+        finished.poll.return_value = 3
+        error, _start = self.runProgramNeedingAdministrator(
+            wait=True, return_value=finished
+        )
+        self.assertEqual(error, "进程退出码: 3")
+
+    def testDeclinedUacAndOtherFailuresAreReported(self):
+        error, _start = self.runProgramNeedingAdministrator(return_value=None)
+        self.assertIn("管理员权限", error)
+
+        error, _start = self.runProgramNeedingAdministrator(
+            side_effect=OSError("拒绝访问。")
+        )
+        self.assertEqual(error, "拒绝访问。")
+
+        with (
+            mock.patch(
+                "app.common.home_cards.subprocess.Popen",
+                side_effect=FileNotFoundError("找不到文件"),
+            ),
+            mock.patch("app.common.home_cards.startElevated") as start,
+        ):
+            error = executeAction(
+                {"type": "program", "target": "gone.exe"}, threading.Event()
+            )
+        self.assertEqual(error, "找不到文件")
+        start.assert_not_called()
+
     # creationflags 只在 Windows 上非零，其他平台没有 CREATE_NEW_CONSOLE 可选。
     @unittest.skipUnless(os.name == "nt", "控制台窗口标志是 Windows 专有行为")
     @mock.patch("app.common.home_cards.subprocess.Popen")
