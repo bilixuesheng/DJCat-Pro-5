@@ -102,7 +102,7 @@ internal static class TourProbe
             Window("考试倒计时");
             if (full)
             {
-                Go("1时0分0秒");
+                Go("倒计时时长：1时0分0秒");
                 Window("考试倒计时-选时间");
                 Input.Key(VIRTUAL_KEY.VK_ESCAPE);
                 Thread.Sleep(400);
