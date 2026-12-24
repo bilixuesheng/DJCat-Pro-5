@@ -11,6 +11,8 @@ namespace DJCat.App.Preferences;
 /// <summary>设置页有哪些 Setting Section 和卡片，顺序、标题和说明照 Pro 5。还没做的功能不放卡片。</summary>
 internal static class SettingTree
 {
+    public const string About = "关于";
+
     public static SettingSection Build(Services services, Notice notify)
     {
         var settings = services.Settings;
@@ -25,10 +27,11 @@ internal static class SettingTree
         AddBanner(personalization, services);
         TrayCards.AddTo(personalization, services, notify);
         SoftwareCards.AddTo(root, settings, services.Keeper, services.Relocation, notify);
-        root.Add(new("关于", "INFO", "版本、支持和项目相关信息")).Cards(
+        root.Add(new(About, "INFO", "版本、更新和项目相关信息")).Cards(
+            UpdateCard.For(services),
             Items.Button("PROJECTOR", "了解作者", "发现更多 XUESHENG 的作品", "打开作者的个人空间", _ => ActionRunner.Open("https://space.bilibili.com/1956850051")),
-            Items.Button("CERTIFICATE", "开源许可证", "电教猫和它用到的开源组件的许可证", "打开", _ => ActionRunner.Open(Path.Combine(AppContext.BaseDirectory, "Assets", "licenses.txt"))),
-            new("INFO", "关于", $"© Copyright 2026, XUESHENG. Version {Program.Version}", _ => new Border()));
+            Items.Button("CERTIFICATE", "开源许可证", "电教猫和它用到的开源组件的许可证", "打开", _ => ActionRunner.Open(Path.Combine(AppContext.BaseDirectory, "Assets", "licenses.txt"))))
+            .Own(_ => new TextBlock { Text = "© Copyright 2026, XUESHENG", Style = (Style)Application.Current.Resources["CaptionTextStyle"], Opacity = 0.6, Margin = new(4, 12, 0, 0) });
         return root;
     }
 

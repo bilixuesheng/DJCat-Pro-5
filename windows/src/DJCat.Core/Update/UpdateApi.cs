@@ -49,7 +49,7 @@ public sealed partial class UpdateApi(HttpClient http, string root, string curre
             try
             {
                 var answer = await Ask(_root, cancel).ConfigureAwait(false);
-                return new(Version(answer) ?? throw new IOException("更新接口返回格式无效"), Unescape(Text(answer["update_note"])), Package, null);
+                return new(Version(answer) ?? throw new IOException("更新接口返回格式无效"), Notes(Unescape(Text(answer["update_note"]))), Package, null);
             }
             catch (Exception e) when (attempt < Attempts && e is HttpRequestException or IOException) { }
             await Task.Delay(RetryWait, cancel).ConfigureAwait(false);
@@ -62,7 +62,7 @@ public sealed partial class UpdateApi(HttpClient http, string root, string curre
         try
         {
             var answer = await Ask($"{_root}/app-store/client-preview", cancel).ConfigureAwait(false);
-            if (Version(answer) is { } version && Web.Https(Text(answer["url"])) is { } address && Text(answer["sha256"]) is var sha && Sha256().IsMatch(sha)) return new(version, Text(answer["update_note"]), address, sha);
+            if (Version(answer) is { } version && Web.Https(Text(answer["url"])) is { } address && Text(answer["sha256"]) is var sha && Sha256().IsMatch(sha)) return new(version, Notes(Text(answer["update_note"])), address, sha);
             Log.Warn("预览版的信息无效");
         }
         catch (Exception e) when (e is HttpRequestException or IOException) { Log.Info($"没有查到预览版：{e.Message}"); }
@@ -85,10 +85,14 @@ public sealed partial class UpdateApi(HttpClient http, string root, string curre
 
     private static string Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : "";
 
+    /// <summary>只留更新了什么：发版说明开头的版本号卡片上有了，分割线以后是下载表格和对比链接。</summary>
+    private static string Notes(string body) => Title().Replace(body.Replace("\r\n", "\n"), "").Split("\n---\n")[0].Trim();
+
     /// <summary>正式版的日志是脚本拼的，换行和一部分汉字写成了转义。</summary>
     private static string Unescape(string notes) => Escaped().Replace(notes, m => ((char)Convert.ToInt32(m.Value[2..], 16)).ToString()).Replace("\\n", "\n");
 
     [GeneratedRegex("^[0-9]+(\\.[0-9]+)+([-+][0-9A-Za-z.+-]+)?$")] private static partial Regex VersionLike();
     [GeneratedRegex("^[0-9a-f]{64}$")] private static partial Regex Sha256();
+    [GeneratedRegex(@"\A\s*## \[.*\n?")] private static partial Regex Title();
     [GeneratedRegex(@"\\u[0-9a-fA-F]{4}")] private static partial Regex Escaped();
 }

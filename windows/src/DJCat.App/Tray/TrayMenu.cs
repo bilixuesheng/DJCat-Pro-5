@@ -33,16 +33,21 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
         stage.Frame.Clip(new(x, y, 1, 1)); // 别的地方照样点得到后面的窗口
 
         TrayRow? chosen = null;
+        var (closed, finished) = (false, false);
         var menu = new MenuFlyout { ShouldConstrainToRootBounds = false };
-        foreach (var item in Items(TrayRow.All(settings.Tray, settings.Schedule, shortcuts), icons, cardIcons, row => chosen = row)) menu.Items.Add(item);
-        // 没有收起动画时（系统关了动画，或者还没展开完就点了）先报关闭、后报点了哪一行，所以等这一轮过去再看。
-        menu.Closed += (_, _) => stage.Window.DispatcherQueue.TryEnqueue(() =>
+        foreach (var item in Items(TrayRow.All(settings.Tray, settings.Schedule, shortcuts), icons, cardIcons, row =>
         {
+            chosen = row;
+            if (closed) stage.Window.DispatcherQueue.TryEnqueue(Finish);
+        })) menu.Items.Add(item);
+        // 没有收起动画时（系统关了动画，或者还没展开完就点了）先报关闭、后报点了哪一行，所以没点过的多等一会儿。
+        menu.Closed += (_, _) =>
+        {
+            closed = true;
             if (_open == menu) _open = null;
-            if (chosen is not (null or TrayRow.Quit)) Choose(chosen); // 先打开要看的窗口再关这一扇，焦点才不会落到别的程序上
-            stage.Dispose();
-            if (chosen is TrayRow.Quit) Choose(chosen);
-        });
+            if (chosen is not null) stage.Window.DispatcherQueue.TryEnqueue(Finish);
+            else Ticker.After(TimeSpan.FromMilliseconds(500), Finish);
+        };
         stage.Window.Activated += (_, e) =>
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated) menu.Hide();
@@ -53,6 +58,15 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
         });
         _open = menu;
         stage.Frame.Show(activate: true);
+
+        void Finish()
+        {
+            if (finished) return;
+            finished = true;
+            if (chosen is not (null or TrayRow.Quit)) Choose(chosen); // 先打开要看的窗口再关这一扇，焦点才不会落到别的程序上
+            stage.Dispose();
+            if (chosen is TrayRow.Quit) Choose(chosen);
+        }
     }
 
     private void Choose(TrayRow row)

@@ -228,7 +228,7 @@ Client Update 下载完成后，MainWindow 使用后台 `UpdateApplyWorker` 解�
 
 Portable Mode 的 `APP_DIR\DJCatPro` 在换名前**改名**进新目录，不是复制。安装目录不可写时申请提权；提权后必须借 `Shell_TrayWnd` 的令牌用 `CreateProcessAsUserW` 降权重启 DJCat。更新失败时更新器在 `APP_DIR` 写 `update-failed.txt`，MainWindow 启动时用 `takeUpdateFailure()` 读走并提示一次；换名因为被占用而放弃时，原因写成"安装目录正被其他程序占用，请先关闭从电教猫打开的程序"。以上理由见 `tools/updater/updater.c` 文件头和各函数注释。
 
-整目录换名会把 Inno Setup 放的 `unins000.exe`／`unins000.dat` 一起换掉，更新一次以后 Windows「设置 › 应用」里的卸载入口就指向不存在的文件。`unins000.dat` 只认得安装那一刻的文件，不能带进新目录。所以 `updater.exe` 自带卸载（`--uninstall`，先问一句，再从 `%TEMP%` 里的副本动手），`djcat.py` 每次启动经 `app/platform/uninstall_entry.py` 核对入口：`InstallLocation` 是本目录、而 `unins000.exe` 不在时，改指 `updater.exe --uninstall`，显示的版本一并改对；重新运行安装包会换回 Inno Setup 的。卸载不删 App Data Directory（与 Inno Setup 的卸载相同），只有入口说的就是这个目录时才删入口和快捷方式。
+整目录换名会把 Inno Setup 放的 `unins000.exe`／`unins000.dat` 一起换掉，更新一次以后 Windows「设置 › 应用」里的卸载入口就指向不存在的文件。`unins000.dat` 只认得安装那一刻的文件，不能带进新目录。所以 `updater.exe` 自带卸载（`--uninstall`，先问一句，再从 `%TEMP%` 里的副本动手），`djcat.py` 每次启动经 `app/platform/uninstall_entry.py` 核对入口：`InstallLocation` 是本目录、而 `unins000.exe` 不在时，改指 `updater.exe --uninstall`，显示的版本一并改对；重新运行安装包会换回 Inno Setup 的。换名之前就做不下去时（UAC 点了「否」、更新包移不出来），更新器也会把原来的版本再打开，不会让电教猫就此消失。卸载不删 App Data Directory（与 Inno Setup 的卸载相同），只有入口说的就是这个目录时才删入口和快捷方式。
 
 `restoreUpdaterBinary()` 只为从旧版本升上来的那一次保留：旧更新器仍会留下 `updater.exe.old`。新更新器不再改名自己。
 

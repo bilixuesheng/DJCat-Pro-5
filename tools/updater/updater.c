@@ -99,7 +99,7 @@ static void logMsg(const wchar_t *format, ...) {
 
 static void openLog(const wchar_t *directory) {
     formatPath(g_logPath, PATH_BUF, L"%ls\\updater.log", directory);
-    g_log = _wfopen(g_logPath, L"a");
+    g_log = _wfopen(g_logPath, L"a, ccs=UTF-8");  /* 路径里常有中文 */
 }
 
 static void closeLog(void) {
@@ -957,11 +957,11 @@ static int uninstallMode(BOOL quiet) {
     if (!quiet) {
         if (dataDirectory(appDir, data))
             formatPath(text, PATH_BUF * 2,
-                       L"电教猫会被关闭，「%ls」里的程序文件会被删除。\n\n"
+                       L"电教猫会被关闭，「%ls」里的东西都会被删除，包括你自己放进去的文件。\n\n"
                        L"设置和应用市场装的软件会留在「%ls」。", appDir, data);
         else
             formatPath(text, PATH_BUF * 2,
-                       L"电教猫会被关闭，「%ls」里的程序文件会被删除。", appDir);
+                       L"电教猫会被关闭，「%ls」里的东西都会被删除，包括你自己放进去的文件。", appDir);
         if (!showDialog(appDir, L"卸载电教猫？", text, L"卸载")) return EXIT_OK;
     }
 
@@ -1036,6 +1036,16 @@ static int uninstallFrom(int argc, wchar_t **argv, BOOL quiet) {
     return EXIT_OK;
 }
 
+/* 还没动程序目录就做不下去了：电教猫已经为更新退出，把原来的版本再打开，由它说明原因。 */
+static int giveUp(const wchar_t *appDir, const wchar_t *exePath,
+                  const wchar_t *reason, int status) {
+    writeFailureMarker(appDir, reason);
+    relaunchApp(exePath, appDir, FALSE);
+    logMsg(L"=== updater gave up (exit %d) ===\n", status);
+    closeLog();
+    return status;
+}
+
 int wmain(int argc, wchar_t *argv[]) {
     if (argc >= 2 && wcscmp(argv[1], L"--stamp-product-name") == 0)
         return stampMode(argc, argv);
@@ -1075,23 +1085,18 @@ int wmain(int argc, wchar_t *argv[]) {
     logMsg(L"=== DJCat updater started ===");
     logMsg(L"pid=%lu appDir=\"%ls\" exe=\"%ls\" staging=\"%ls\"",
            pid, appDir, exePath, stagingDir);
+    waitForProcess(pid);
     if (relocated < 0) {
         logMsg(L"could not relocate out of the install directory");
-        writeFailureMarker(appDir, L"更新器无法从安装目录移出");
-        closeLog();
-        return EXIT_SWAP_FAILED;
+        return giveUp(appDir, exePath, L"更新器无法从安装目录移出", EXIT_SWAP_FAILED);
     }
-
-    waitForProcess(pid);
 
     /* The staged tree must be able to replace the install, or nothing moves. */
     wchar_t stagedExe[PATH_BUF];
     formatPath(stagedExe, PATH_BUF, L"%ls\\%ls", stagingDir, baseNameOf(exePath));
     if (!hasDir(stagingDir) || !hasFile(stagedExe)) {
         logMsg(L"staged tree has no \"%ls\", refusing to swap", stagedExe);
-        writeFailureMarker(appDir, L"更新包内容不完整");
-        closeLog();
-        return EXIT_STAGING_INVALID;
+        return giveUp(appDir, exePath, L"更新包内容不完整", EXIT_STAGING_INVALID);
     }
 
     wchar_t parentDir[PATH_BUF];
@@ -1108,9 +1113,7 @@ int wmain(int argc, wchar_t *argv[]) {
         } else {
             logMsg(L"\"%ls\" is not writable even when elevated", parentDir);
         }
-        writeFailureMarker(appDir, L"安装目录不可写，更新未执行");
-        closeLog();
-        return EXIT_NOT_WRITABLE;
+        return giveUp(appDir, exePath, L"安装目录不可写，更新未执行", EXIT_NOT_WRITABLE);
     }
 
     wchar_t stagedDir[PATH_BUF], backupDir[PATH_BUF], portableInApp[PATH_BUF];
@@ -1123,9 +1126,8 @@ int wmain(int argc, wchar_t *argv[]) {
     /* The staged tree sits under Updata\, inside the directory being renamed. */
     if (!moveTree(stagingDir, stagedDir)) {
         logMsg(L"could not move the staged tree out of the install directory");
-        writeFailureMarker(appDir, g_moveLocked ? LOCKED_REASON : L"无法移动更新包");
-        closeLog();
-        return EXIT_SWAP_FAILED;
+        return giveUp(appDir, exePath, g_moveLocked ? LOCKED_REASON : L"无法移动更新包",
+                      EXIT_SWAP_FAILED);
     }
 
     BOOL hasPortableData = hasDir(portableInApp);

@@ -28,7 +28,7 @@
 - **发预览版要作者开口。** 第一次发之前，作者还要确认宝塔脚本会跳过 GitHub 上标为预发布的版本。
 - **不做的：** Pro 5 开发人员选项里只为 Qt 准备的四项和「显示帧率」。
 - **以后要补的小事：**
-  - 「关于」里的「检查更新」跟 #131 一起做。
+  - #131 还差安装包、发布流程和服务端的包名；更新界面和卸载做好了。安装包打算不放 Inno Setup 自己的卸载程序，入口一律指 `updater.exe --uninstall`。
   - 设置里控制 Pro 6 更新的文字照 Pro 5 叫「C# 通道」。
   - 预览版的附件名（`server/preview_channel.py` 的 `PACKAGE_NAME`）去掉 6，跟 #131 一起改。
   - 转正时仓库改名为 `DJCat-Pro`（作者同意了）：先发一版新旧名字都认的服务端（`server_update.py` 写死了仓库名），作者看过宝塔脚本再改。
@@ -58,6 +58,7 @@
 - **新建和编辑的窗口先放最要紧的。** 默认窗口只有 800×450：标题和图标占一行，动作从菜单里选好种类直接填；任务表单按“什么时候”“做什么”分组，说明只在光看名字看不懂时才写。
 - **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
 - **声音只经 `BroadcastQueue` 放**，一条接一条；`Speaker` 不出声时抛的说明直接给人看。Edge TTS 的协议在 `Speech/EdgeSpeech.cs`，移植自 edge-tts。
+- **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
 - **卸载靠每个版本都带着的 `updater.exe`**：更新会换掉整个目录，安装包放的卸载程序跟着没了，`UninstallEntry` 在启动时把 Windows 里的入口改过去（与 Pro 5 相同）。`tools/ci/try-install.ps1` 在 CI 上真的装一遍发布过的 Pro 5、更新成这一版、再卸载。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。

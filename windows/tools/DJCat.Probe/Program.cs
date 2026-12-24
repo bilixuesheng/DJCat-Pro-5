@@ -1,7 +1,7 @@
 using System.IO;
 using DJCat.Probe;
 
-// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store|schedule|auto|shutdown|tray|fonts|tour> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store|schedule|auto|shutdown|tray|fonts|update|tour> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 if (args is ["drag-source", .. var files]) return PasteProbe.OfferDrag(files); // 它自己启动的那一份
@@ -14,7 +14,7 @@ using var watchdog = new Timer(_ =>
     Console.WriteLine($"超过 {clock.Elapsed.TotalSeconds:F0} 秒没做完");
     Report();
     Environment.Exit(2);
-}, null, TimeSpan.FromSeconds(what is "data" or "auto" or "shutdown" or "tray" or "fonts" or "tour" ? 300 : 150), Timeout.InfiniteTimeSpan);
+}, null, TimeSpan.FromSeconds(what is "data" or "auto" or "shutdown" or "tray" or "fonts" or "update" or "tour" ? 300 : 150), Timeout.InfiniteTimeSpan);
 try
 {
     Action<Target, string> run = what switch
@@ -34,6 +34,7 @@ try
         "shutdown" => ShutdownProbe.Run,
         "tray" => TrayProbe.Run,
         "fonts" => FontsProbe.Run,
+        "update" => UpdateProbe.Run,
         "tour" => TourProbe.Run,
         _ => throw new ProbeFailed($"不认识的探测：{what}"),
     };

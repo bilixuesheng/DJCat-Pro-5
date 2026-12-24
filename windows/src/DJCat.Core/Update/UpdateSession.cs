@@ -28,6 +28,8 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
 {
     private readonly CancellationTokenSource _stop = new();
     private CancellationTokenSource? _download;
+    private Task _cleared = Task.CompletedTask; // 正在删上次剩下的，删完才能往里下
+    private bool _news;
 
     public UpdateStep Step { get; private set; }
 
@@ -50,15 +52,30 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
 
     public event Action? Changed;
 
-    /// <summary>接下来会关掉程序、退出。</summary>
+    /// <summary>接下来会关掉从程序文件夹运行的程序。</summary>
     public event Action? Closing;
 
-    /// <summary>启动时自己查，查不到就隔一阵再查，直到查成或退出。</summary>
-    public Task CheckAtStart() => Retry.Until("检查更新", async () =>
+    /// <summary>更新器在等着，该马上退出了。</summary>
+    public event Action? Handed;
+
+    /// <summary>有没有还没告诉人的进展：查到新版本、下好了，或者没下成。问过一次就算告诉了。</summary>
+    public bool TakeNews()
     {
-        await Check();
-        return CheckedAt is not null || Step != UpdateStep.Idle;
-    }, time, _stop.Token);
+        var news = _news;
+        _news = false;
+        return news;
+    }
+
+    /// <summary>程序启动时：删掉上次剩下的；<paramref name="check"/> 就查一次，查不到隔一阵再查，直到查成或退出。</summary>
+    public async Task Start(bool check)
+    {
+        _cleared = Task.Run(folder.Clear);
+        if (check) await Retry.Until("检查更新", async () =>
+        {
+            await Check();
+            return CheckedAt is not null || Step != UpdateStep.Idle;
+        }, time, _stop.Token);
+    }
 
     public async Task Check()
     {
@@ -68,6 +85,7 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
         {
             Release = await api.Newer(_stop.Token);
             CheckedAt = time.GetLocalNow();
+            _news = Release is not null;
             Go(Release is null ? UpdateStep.Idle : UpdateStep.Available);
         }
         catch (OperationCanceledException) { }
@@ -89,6 +107,7 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
         Go(UpdateStep.Downloading);
         try
         {
+            await _cleared;
             var download = new Download(http, release.Address, folder.Zip, PackageZip.Check, UpdateFolder.Limit, release.Sha256);
             download.Progress += progress.Report;
             download.Retrying += (n, _, reason) =>
@@ -100,18 +119,20 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
             Go(UpdateStep.Unpacking);
             await Task.Run(() => folder.Unpack(unpacked.Report, cancel.Token), CancellationToken.None);
             cancel.Token.ThrowIfCancellationRequested();
+            _news = true;
             Go(UpdateStep.Ready);
         }
         catch (OperationCanceledException) { Go(UpdateStep.Available); }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or StoreException)
         {
             Log.Error($"下载 {release.Version} 失败", e);
+            _news = true;
             Go(UpdateStep.Available, e.Reason());
         }
         finally
         {
             _download = null;
-            if (Step != UpdateStep.Ready) _ = Task.Run(folder.Clear);
+            if (Step != UpdateStep.Ready) _cleared = Task.Run(folder.Clear);
         }
 
         void When(UpdateStep step, Action change)
@@ -124,15 +145,14 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
 
     public void Cancel() => _download?.Cancel();
 
-    /// <summary>换上新版本：关掉从程序文件夹运行的程序，交给更新器。返回 true 就该马上退出，更新器等着。</summary>
-    /// <param name="exe">更新器换完以后打开的程序。</param>
-    public async Task<bool> Install(int process, string exe)
+    /// <summary>换上新版本：关掉从程序文件夹运行的程序，交给更新器，它等电教猫退出后换掉文件夹、再打开。</summary>
+    public async Task Install()
     {
-        if (Step != UpdateStep.Ready) return false;
+        if (Step != UpdateStep.Ready) return;
         // 便携版里应用市场装的应用就在程序文件夹里，开着时换不了。
         var running = await Task.Run(() => host.ProgramsUnder(folder.App).Select(p => Path.GetFileName(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-        if (running.Length > 0 && !await messages.Ask("安装更新", $"以下程序从电教猫的文件夹里运行，安装更新前会被强制关闭，没保存的内容会丢失：\n{string.Join('\n', running.Select(p => $"· {p}"))}", "安装更新")) return false;
-        if (Step != UpdateStep.Ready) return false;
+        if (running.Length > 0 && !await messages.Ask("安装更新", $"以下程序从电教猫的文件夹里运行，安装更新前会被强制关闭，没保存的内容会丢失：\n{string.Join('\n', running.Select(p => $"· {p}"))}", "安装更新")) return;
+        if (Step != UpdateStep.Ready) return;
         Go(UpdateStep.Installing);
         Closing?.Invoke();
         try
@@ -141,16 +161,16 @@ public sealed class UpdateSession(UpdateApi api, HttpClient http, UpdateFolder f
             {
                 // 还关不掉的交给更新器，它换不了文件夹时会说明被占用。
                 if (host.CloseUnder(folder.App) is { Count: > 0 } left) Log.Warn($"更新前没能关掉 {string.Join('、', left.Select(s => s.Program))}");
-                if (host.Start(folder.Updater, [process.ToString(), folder.App, exe, folder.Staged], Path.GetTempPath()) is null) throw new IOException("更新程序需要管理员权限");
+                if (host.Start(folder.Updater, [Environment.ProcessId.ToString(), folder.App, Environment.ProcessPath!, folder.Staged], Path.GetTempPath()) is null) throw new IOException("更新程序需要管理员权限");
             });
-            return true;
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
         {
             Log.Error("更新器没能启动", e);
             Go(UpdateStep.Ready, e.Reason());
-            return false;
+            return;
         }
+        Handed?.Invoke();
     }
 
     /// <summary>退出：停下正在做的。</summary>

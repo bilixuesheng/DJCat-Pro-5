@@ -10,6 +10,7 @@ using DJCat.Core.Home;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
 using DJCat.Core.Time;
+using DJCat.Core.Update;
 using DJCat.Platform;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
@@ -75,6 +76,7 @@ public sealed partial class MainWindow : Window
             if (!on && Layout.Selected == MainLayout.Credits) GoHome();
         });
         services.Relocation.Noticed += OnRelocation;
+        services.Updates.Changed += TellUpdate;
         Root.ActualThemeChanged += (_, _) => TintCaptionButtons();
         TintCaptionButtons();
         AppWindow.Closing += OnClosing;
@@ -229,6 +231,7 @@ public sealed partial class MainWindow : Window
         (_page as StorePage)?.NotifyShown();
         (_page as ProjectionEditor)?.NotifyShown();
         (_page as ITaskPage)?.NotifyShown();
+        TellUpdate();
     }
 
     // ---- 标题栏里的搜索框 ----
@@ -282,6 +285,48 @@ public sealed partial class MainWindow : Window
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
         Ticker.After(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
+    }
+
+    private InfoBar? _update;
+
+    /// <summary>更新有了进展就提示一句，点按钮去「关于」；人正看着那里的更新卡片时不说，藏在托盘里时等打开再说。</summary>
+    private void TellUpdate()
+    {
+        var updates = _services.Updates;
+        if (_page is SettingsPage { ShowsUpdate: true } || updates.Step is UpdateStep.Downloading or UpdateStep.Installing) CloseUpdate(); // 说的已经过时了
+        if (!AppWindow.IsVisible || !updates.TakeNews() || _page is SettingsPage { ShowsUpdate: true }) return;
+        CloseUpdate();
+        var version = updates.Release!.Version;
+        var (severity, title, text, action, act) = (updates.Step, updates.Problem) switch
+        {
+            (UpdateStep.Ready, _) => (InfoBarSeverity.Success, $"{version} 已准备好", "更新时会重启电教猫。", "立即更新", updates.Install),
+            (_, "") => (InfoBarSeverity.Informational, $"有新版本 {version}", "请及时更新以体验最新功能。", "下载更新", updates.Download),
+            var (_, problem) => (InfoBarSeverity.Error, $"{version} 没能下载", problem, "重试", (Func<Task>)updates.Download),
+        };
+        var (yes, look) = (new Button { Content = action, Style = (Style)Application.Current.Resources["AccentButtonStyle"] }, new Button { Content = "查看" });
+        yes.Click += (_, _) =>
+        {
+            OpenUpdate();
+            _ = act();
+        };
+        look.Click += (_, _) => OpenUpdate();
+        // 等人来点，不自己收起。
+        var bar = _update = new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes, look } } };
+        bar.Closed += (_, _) => Notices.Children.Remove(bar);
+        Notices.Children.Add(bar);
+    }
+
+    private void CloseUpdate()
+    {
+        if (_update is not null) _update.IsOpen = false;
+        _update = null;
+    }
+
+    private void OpenUpdate()
+    {
+        Layout.Selected = MainLayout.Settings;
+        (_page as SettingsPage)?.OpenUpdate();
+        CloseUpdate();
     }
 
     private RelocationToast? _relocation;
@@ -361,6 +406,7 @@ public sealed partial class MainWindow : Window
     {
         _bindings.Dispose();
         _services.Relocation.Noticed -= OnRelocation;
+        _services.Updates.Changed -= TellUpdate;
         foreach (var page in _pages.Values) (page as IDisposable)?.Dispose();
     }
 

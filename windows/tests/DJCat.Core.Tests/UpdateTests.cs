@@ -92,6 +92,14 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task NotesAreWhatChangedWithoutTheDownloadTable()
+    {
+        _official = Official("6.0.1", @"## [6.0.1] - 2027-01-02 - 体验更新\n\n### 问题修复\n\n- 一\n\n---\n\n### 下载\n\n| 平台 |");
+
+        Assert.Equal("### 问题修复\n\n- 一", (await Api("6.0.0").Newer(default))!.Notes);
+    }
+
+    [Fact]
     public async Task UpdateIsDownloadedUnpackedAndHandedToTheUpdater()
     {
         (_official, _preview) = (Official("5.2.9"), Preview("6.0.0-pre.2"));
@@ -108,8 +116,11 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal("Assets/a.txt", File.ReadAllText(Path.Combine(folder.Staged, "Assets", "a.txt")));
         Assert.Equal([folder.Staged], Directory.GetFileSystemEntries(Path.GetDirectoryName(folder.Staged)!)); // 压缩包不留
 
-        Assert.True(await session.Install(42, "C:/x/djcat.exe"));
-        Assert.Equal(["close DJCat Pro", $"start updater.exe 42 {App} C:/x/djcat.exe {folder.Staged}"], _host.Calls);
+        var handed = 0;
+        session.Handed += () => handed++;
+        await session.Install();
+        Assert.Equal(["close DJCat Pro", $"start updater.exe {Environment.ProcessId} {App} {Environment.ProcessPath} {folder.Staged}"], _host.Calls);
+        Assert.Equal((UpdateStep.Installing, 1), (session.Step, handed));
         Assert.Empty(_messages.Asked);
     }
 
@@ -123,13 +134,14 @@ public sealed class UpdateTests : IDisposable
         _host.Running.Add(App);
         _messages.Answer = false;
 
-        Assert.False(await session.Install(42, "djcat.exe"));
+        await session.Install();
         Assert.Contains("· app.exe", _messages.Asked.Single());
         Assert.Empty(_host.Calls);
         Assert.Equal(UpdateStep.Ready, session.Step);
 
         _messages.Answer = true;
-        Assert.True(await session.Install(42, "djcat.exe"));
+        await session.Install();
+        Assert.Equal(UpdateStep.Installing, session.Step);
     }
 
     [Theory]
@@ -158,6 +170,7 @@ public sealed class UpdateTests : IDisposable
         await session.Download();
 
         Assert.Equal((UpdateStep.Available, "下载文件 SHA-256 校验失败"), (session.Step, session.Problem));
+        Assert.True(session.TakeNews());
     }
 
     [Fact]
@@ -166,6 +179,8 @@ public sealed class UpdateTests : IDisposable
         _official = Official("6.0.1");
         var session = Session("6.0.0");
         await session.Check();
+        Assert.True(session.TakeNews());
+        Assert.False(session.TakeNews()); // 只说一次
         _serve = request =>
         {
             session.Cancel();
@@ -175,13 +190,14 @@ public sealed class UpdateTests : IDisposable
         await session.Download();
 
         Assert.Equal((UpdateStep.Available, ""), (session.Step, session.Problem));
+        Assert.False(session.TakeNews()); // 是人自己取消的
     }
 
     [Fact]
     public async Task CheckAtStartWaitsForTheNetwork()
     {
         var session = Session("6.0.0");
-        var checking = session.CheckAtStart();
+        var checking = session.Start(check: true);
         await Until(() => _time.Waiting == 1);
         Assert.Equal((UpdateStep.Idle, "服务器返回 HTTP 502"), (session.Step, session.Problem));
 

@@ -77,6 +77,11 @@ public sealed partial class SettingsPage : Page, IReleasable
         }
     }
 
+    /// <summary>更新卡片正开着：进展写在上面，不用另外提示。</summary>
+    internal bool ShowsUpdate => _current.Title == SettingTree.About;
+
+    internal void OpenUpdate() => Open(_current.Route.First().Children.Single(s => s.Title == SettingTree.About));
+
     internal void Open(SettingSection section)
     {
         if (section == _current) return;
@@ -131,7 +136,12 @@ public sealed partial class SettingsPage : Page, IReleasable
         var stack = new StackPanel();
         foreach (var item in group.Items)
         {
-            List<Border> rows = [item.Whole is { } whole ? Below(whole(_bindings), 12) : new() { Child = SettingCard.For(item, _bindings) }];
+            List<Border> rows = [item switch
+            {
+                { Whole: { } drawn, Title.Length: > 0 } => new() { Child = drawn(_bindings) },
+                { Whole: { } row } => Below(row(_bindings), 12),
+                _ => new() { Child = SettingCard.For(item, _bindings) },
+            }];
             _cards[item] = rows[0];
             foreach (var option in item.Options?.Invoke(_bindings) ?? []) rows.Add(Below(option, 4));
             foreach (var row in rows)

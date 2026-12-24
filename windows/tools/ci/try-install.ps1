@@ -63,12 +63,8 @@ function Get-Dialog([string]$text) {
     }
 }
 
-# 按编号找：“取消”是系统给的，写什么字跟着 Windows 的语言。
-function Press($dialog, [int]$id) {
-    $button = $dialog.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition $automation::AutomationIdProperty, "CommandButton_$id"))
-    if (-not $button) { throw "没有 $id 号按钮" }
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-}
+# 按编号点：“取消”是系统给的，写什么字跟着 Windows 的语言。
+function Press($dialog, [int]$id) { [Native.Window]::PostMessageW($dialog.Current.NativeWindowHandle, 0x466, $id, 0) | Out-Null } # TDM_CLICK_BUTTON
 
 function Get-App([string]$folder) { Get-Process djcat -ErrorAction SilentlyContinue | Where-Object Path -eq (Join-Path $folder 'djcat.exe') }
 function Get-Shortcuts { ($programs, $desktop | ForEach-Object { Get-ChildItem $_ -Filter '电教猫*.lnk' } | ForEach-Object Name) -join '、' }
@@ -80,6 +76,7 @@ Write-Host "装在 $folder"
 Check '安装包放了自己的卸载程序' (Test-Path "$folder\unins000.exe")
 New-Item -ItemType Directory -Force $data | Out-Null
 '{"Personalization": {"WindowTitle": "三年二班"}}' | Set-Content "$data\UserConfig.json" -Encoding utf8NoBOM
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run DJCatPro5 "`"$folder\djcat.exe`" --silence"
 Start-Process "$folder\djcat.exe"
 $old = Wait-Until 'Pro 5 打开' { Get-App $folder | Where-Object MainWindowTitle -eq '三年二班' } 90

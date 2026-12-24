@@ -21,6 +21,7 @@ using DJCat.Core.Storage;
 using DJCat.Core.Theming;
 using DJCat.Core.Time;
 using DJCat.Core.Tray;
+using DJCat.Core.Update;
 using DJCat.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -29,7 +30,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, AppFont Font, Clock Clock, TimeSync Sync, HomeBoard Board, TrayShortcuts Shortcuts, AppIcons Icons, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, AppFont Font, Clock Clock, TimeSync Sync, HomeBoard Board, TrayShortcuts Shortcuts, AppIcons Icons, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper, UpdateSession Updates);
 
 /// <summary>各类 Scheduled Task 和到点时做事的那几样。</summary>
 internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge, AutoTasks Auto, TaskList<ShutdownTask> Shutdowns, ShutdownRunner Shutdown);
@@ -41,6 +42,7 @@ public partial class App : Application
 {
     /// <summary>关机被人拦下以后，过多久接着守护。</summary>
     private static readonly TimeSpan AfterSessionEnd = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan BeforeUpdater = TimeSpan.FromMinutes(1);
     private readonly DataFolder _folder;
     private readonly SingleInstance _instance;
     private readonly bool _silent;
@@ -107,7 +109,8 @@ public partial class App : Application
         var relocation = new RelocationSession(location, Settings.AppStore, _file, _folder, store, host, messages, FolderAccess.GrantModify);
         store.ImageReady += _ => board.Refresh();
         var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
-        Services = new Services(Settings, _folder, theme, font, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), MoveData));
+        var updating = new UpdateFolder(_folder.App);
+        Services = new Services(Settings, _folder, theme, font, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), MoveData), new UpdateSession(new UpdateApi(web, ServerApi.Root, Program.Version), web, updating, host, messages, TimeProvider.System));
         var auto = Services.Schedule.Auto;
         store.IsGuarded = auto.IsGuarding;
         auto.Failed += (task, problem) =>
@@ -117,6 +120,11 @@ public partial class App : Application
             ShowMainWindow();
             _window!.Notify(InfoBarSeverity.Error, "自动任务执行失败", $"{task}：{problem}");
         };
+        var updates = Services.Updates;
+        updates.Closing += () => auto.Guard.Hold(BeforeUpdater); // 刚关掉的程序被拉回来，更新器就换不了文件夹
+        updates.Handed += Quit;
+        if (updating.TakeFailure() is { } failure) messages.Show(NoticeLevel.Warning, "更新未完成", $"{failure}。当前仍是原版本，可稍后重试更新。", 8);
+        _ = updates.Start(Settings.Software.CheckUpdateAtStartUp.Value);
         Services.Sync.Start();
         CheckIn();
         TidyStore(apps);
@@ -417,6 +425,7 @@ public partial class App : Application
         Services.Schedule.Audio.Stop();
         _tray.Dispose();
         _trayIcon.Dispose();
+        Services.Updates.Stop();
         Services.Sync.Stop();
         Services.Relocation.Stop();
         Services.Store.Dispose();

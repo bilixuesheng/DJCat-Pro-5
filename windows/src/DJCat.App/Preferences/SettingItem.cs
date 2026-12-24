@@ -73,8 +73,11 @@ internal sealed record SettingItem(string Icon, string Title, string Description
     /// <summary>卡片下面的几个选项，各占一行，和卡片一样用分割线隔开；只在 Linked Setting Cards 里用。</summary>
     public Func<Bindings, IEnumerable<FrameworkElement>>? Options { get; init; }
 
-    /// <summary>没有图标和标题，整行自己画：上一张卡片打开以后露出来的输入框。只在 Linked Setting Cards 里用。</summary>
+    /// <summary>没有图标和标题，内容自己画：上一张卡片打开以后露出来的输入框。只在 Linked Setting Cards 里用。</summary>
     public static SettingItem Row(Func<Bindings, FrameworkElement> content) => new("", "", "", null) { Whole = content };
+
+    /// <summary>整张卡片自己画；<paramref name="title"/> 只给搜索用。</summary>
+    public static SettingItem Drawn(string title, Func<Bindings, FrameworkElement> content) => new("", title, "", null) { Whole = content };
 
     public Func<Bindings, FrameworkElement>? Whole { get; private init; }
 
