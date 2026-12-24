@@ -10,12 +10,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button x:Name="BackButton" Width="40" Height="36" Padding="0" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" Click="OnBack">
-                <FontIcon x:Name="BackIcon" FontSize="16" />
-            </Button>
-            <TextBlock Text="考试倒计时" Style="{StaticResource TitleTextStyle}" VerticalAlignment="Center" />
-        </StackPanel>
+        <TextBlock Text="考试倒计时" Style="{StaticResource TitleTextStyle}" />
         <!-- 负边距让滚动条靠边，卡片仍和上下对齐。 -->
         <ScrollViewer Grid.Row="1" Margin="0,0,-16,0" Padding="0,0,16,0">
             <StackPanel x:Name="Cards" Spacing="4" />

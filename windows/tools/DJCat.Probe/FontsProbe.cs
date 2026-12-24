@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows.Automation;
@@ -29,10 +30,7 @@ internal static class FontsProbe
             Thread.Sleep(500);
             ui.Tap("个性化", ControlType.Button);
             ui.Tap("字体", ControlType.Button);
-            Thread.Sleep(1500);
-            var rect = target.Windows().First(w => w.Handle == ui.Window).Rect;
-            var color = Screen.Capture()[(rect.left + rect.right) / 2, rect.top + 170];
-            Check("预览里有横幅", color.G > color.R + 20, $"{color}");
+            WaitForBanner();
         }
 
         Pick("字体", "宋体");
@@ -130,6 +128,18 @@ internal static class FontsProbe
         }
 
         // 走一遍，停在最后的「字体」上。
+        // 预览里的横幅要解码，机器忙时会晚一点出来。
+        void WaitForBanner()
+        {
+            var clock = Stopwatch.StartNew();
+            Target.Wait("预览里有横幅", () =>
+            {
+                var rect = target.Windows().First(w => w.Handle == ui.Window).Rect;
+                return Screen.Capture()[(rect.left + rect.right) / 2, rect.top + 170] is var color && color.G > color.R + 20;
+            });
+            Console.WriteLine($"预览里的横幅：{clock.ElapsedMilliseconds} ms");
+        }
+
         Dictionary<string, Shot> Visit(string name)
         {
             Dictionary<string, Shot> seen = [];
@@ -140,6 +150,7 @@ internal static class FontsProbe
                 ui.Tap(page, page is "主页" or "设置" ? ControlType.RadioButton : ControlType.Button);
                 Thread.Sleep(600);
                 if (page == "设置" && ui.Exists("字体模式")) ui.Tap("设置", ControlType.Button); // 停在下面几级时，点面包屑回到最上面
+                if (page == "字体") WaitForBanner();
                 Thread.Sleep(900);
                 var rect = target.Windows().First(w => w.Handle == ui.Window).Rect;
                 seen[page] = Screen.Capture().Crop(rect.left + 8, rect.top + 1, rect.right - 8, rect.bottom - 8);

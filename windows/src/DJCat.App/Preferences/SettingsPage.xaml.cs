@@ -9,7 +9,7 @@ namespace DJCat.App.Preferences;
 /// <summary>
 /// 设置页：一棵 Setting Section 树，一次看一级，进入和返回时推移。每一级打开时新建、离开时放掉，只记得各自滚到了哪里。
 /// </summary>
-public sealed partial class SettingsPage : Page, IReleasable
+public sealed partial class SettingsPage : Page, IReleasable, ILeveled
 {
     private readonly Dictionary<SettingSection, double> _offsets = [];
     private Bindings _bindings = new(); // 眼下这一级的
@@ -91,7 +91,12 @@ public sealed partial class SettingsPage : Page, IReleasable
         _bindings.Dispose();
         (_bindings, _current) = (new(), section);
         _view = Show(transition);
+        LevelChanged?.Invoke();
     }
+
+    bool ILeveled.IsInside => _current.Parent is not null;
+    public event Action? LevelChanged;
+    void ILeveled.GoUp() => Open(_current.Parent!);
 
     private ScrollViewer Show(NavigationTransitionInfo? transition = null)
     {

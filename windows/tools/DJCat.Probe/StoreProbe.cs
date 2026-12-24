@@ -100,7 +100,7 @@ internal static class StoreProbe
         Check("没有再开一份", System.Diagnostics.Process.GetProcessesByName("board").Length == 1);
         ui.Bring();
         ui.Save("opened");
-        ui.Tap("返回应用列表", ControlType.Button);
+        ui.Tap("返回", ControlType.Button);
         Thread.Sleep(900);
 
         // 开着卸载：说明会关掉它，然后真的关掉。

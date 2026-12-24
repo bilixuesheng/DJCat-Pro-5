@@ -10,13 +10,26 @@
         </Grid.RowDefinitions>
         <!-- 没有选背景材质时的窗口底色。 -->
         <Border x:Name="Backplate" Grid.RowSpan="2" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
-        <Grid x:Name="TitleRow" Padding="16,0" ColumnSpacing="12">
+        <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Image x:Name="LogoImage" Width="18" Height="18" VerticalAlignment="Center" />
-            <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <!-- 不放进 TitleRow：那一条都是拖动区，点不到。 -->
+            <Button x:Name="BackButton" Style="{StaticResource NavigationBackButtonNormalStyle}" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" KeyboardAcceleratorPlacementMode="Hidden">
+                <Button.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="Left" Modifiers="Menu" />
+                    <KeyboardAccelerator Key="GoBack" />
+                </Button.KeyboardAccelerators>
+            </Button>
+            <Grid x:Name="TitleRow" Grid.Column="1" Padding="16,0" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image x:Name="LogoImage" Width="18" Height="18" VerticalAlignment="Center" />
+                <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            </Grid>
         </Grid>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>

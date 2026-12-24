@@ -28,7 +28,7 @@ public sealed partial class ProjectionEditor : Page, IReleasable
     public ProjectionEditor()
     {
         InitializeComponent();
-        (BackIcon.Glyph, ImportIcon.Glyph, PasteIcon.Glyph, PictureIcon.Glyph, ProjectIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("DOCUMENT"), IconLibrary.Glyph("PASTE"), IconLibrary.Glyph("PHOTO"), IconLibrary.Glyph("SEND"));
+        (ImportIcon.Glyph, PasteIcon.Glyph, PictureIcon.Glyph, ProjectIcon.Glyph) = (IconLibrary.Glyph("DOCUMENT"), IconLibrary.Glyph("PASTE"), IconLibrary.Glyph("PHOTO"), IconLibrary.Glyph("SEND"));
         TitleInput.Text = _settings.Title.Value;
         _paster = new(ContentInput, DropArea, App.Services.Pasted, () => _settings.MarkdownEnabled.Value, hint => Hinted?.Invoke("粘贴", hint, 3));
         _live = new(ContentInput, Glow);
@@ -72,10 +72,11 @@ public sealed partial class ProjectionEditor : Page, IReleasable
         var (markdown, idle) = (_settings.MarkdownEnabled.Value, !_live.IsRunning);
         ContentInput.PlaceholderText = markdown ? "支持 Markdown 语法" : "在此输入要投送的正文";
         OrganizeBox.Visibility = markdown ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var control in (Control[])[BackButton, TitleInput, OrganizeBox, MarkdownBox, ImportButton, PasteButton]) control.IsEnabled = idle;
+        foreach (var control in (Control[])[TitleInput, OrganizeBox, MarkdownBox, ImportButton, PasteButton]) control.IsEnabled = idle;
         PictureButton.IsEnabled = AIButton.IsEnabled = idle && markdown;
         ProjectText.Text = !idle ? "取消" : !Organizes ? "投送" : _quota.IsShort ? "投送（额度不足）" : "整理并投送";
         AutomationProperties.SetName(ProjectButton, ProjectText.Text);
+        OrganizingChanged?.Invoke();
     }
 
     /// <summary>窗口窄的时候，按钮上的字少写几个。</summary>
@@ -89,8 +90,10 @@ public sealed partial class ProjectionEditor : Page, IReleasable
     /// <summary>点了「投送」。</summary>
     internal event Action<ProjectionSnapshot>? Submitted;
 
-    /// <summary>点了「返回」。</summary>
-    internal event Action? Left;
+    /// <summary>正在整理：这时不能返回。</summary>
+    internal bool IsOrganizing => _live.IsRunning;
+
+    internal event Action? OrganizingChanged;
 
     /// <summary>贴不了、整理不了，要告诉用户为什么：标题、原因和显示几秒。</summary>
     internal event Action<string, string, int>? Hinted;
@@ -113,15 +116,13 @@ public sealed partial class ProjectionEditor : Page, IReleasable
 
     private void OnTitleLeft(object sender, RoutedEventArgs e) => SaveTitle();
 
-    private async void OnBack(object sender, RoutedEventArgs e)
+    /// <summary>要返回了：正文清空，还写着东西就先问一句。说不退就是假。</summary>
+    internal async Task<bool> Discard()
     {
-        if (Written.Trim().Length > 0)
-        {
-            if (!await Dialogs.Ask(this, "未投送内容", "您还有内容未投送，是否退出？", "退出")) return;
-        }
+        if (Written.Trim().Length > 0 && !await Dialogs.Ask(this, "未投送内容", "您还有内容未投送，是否退出？", "退出")) return false;
         SaveTitle();
         ClearContent();
-        Left?.Invoke();
+        return true;
     }
 
     private void OnImportOpening(object sender, object e)

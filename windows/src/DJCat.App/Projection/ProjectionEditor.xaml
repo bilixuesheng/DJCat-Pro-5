@@ -13,15 +13,11 @@
         </Grid.RowDefinitions>
         <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="BackButton" Width="40" Height="36" Padding="0" AutomationProperties.Name="返回" ToolTipService.ToolTip="返回" Click="OnBack">
-                <FontIcon x:Name="BackIcon" FontSize="16" />
-            </Button>
-            <TextBlock Grid.Column="1" Text="全屏投送编辑器" Style="{StaticResource TitleTextStyle}" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16">
+            <TextBlock Text="全屏投送编辑器" Style="{StaticResource TitleTextStyle}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
                 <CheckBox x:Name="OrganizeBox" Content="整理并投送" MinWidth="0" />
                 <CheckBox x:Name="MarkdownBox" Content="使用 Markdown 语法" />
             </StackPanel>

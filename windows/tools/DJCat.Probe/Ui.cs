@@ -88,6 +88,7 @@ internal sealed class Ui(Target target, string shots, string prefix)
     public void Pick(string box, string item)
     {
         var combo = Find(box, ControlType.ComboBox);
+        combo.SetFocus(); // 像人点它那样：不然收起来时焦点回到原来的输入框，页面跟着滚过去
         ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
         Thread.Sleep(300);
         // 没滚到的选项还没有建出来，要先请下拉框找到它。

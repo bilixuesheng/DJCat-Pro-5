@@ -14,7 +14,7 @@ public static class IconLibrary
         ["CUT"] = '\uE8C6', ["IOT"] = '\uF22C', ["PIN"] = '\uE718', ["TAG"] = '\uE8EC',
         ["VPN"] = '\uE705', ["CAFE"] = '\uEC32', ["CHAT"] = '\uE8F2', ["COPY"] = '\uE8C8',
         ["CODE"] = '\uE943', ["DOWN"] = '\uE74B', ["EDIT"] = '\uE70F', ["FLAG"] = '\uE7C1',
-        ["FONT"] = '\uE8D2', ["GAME"] = '\uE7FC', ["HELP"] = '\uE9CE', ["HIDE"] = '\uE733',
+        ["FONT"] = '\uE8D2', ["GAME"] = '\uE7FC', ["HELP"] = '\uE9CE', ["HIDE"] = '\uE9A9',
         ["HOME"] = '\uE80F', ["INFO"] = '\uE946', ["LEAF"] = '\uE8BE', ["LINK"] = '\uE8A7',
         ["MAIL"] = '\uE715', ["MENU"] = '\uE700', ["MUTE"] = '\uE74F', ["MORE"] = '\uE712',
         ["MOVE"] = '\uE759', ["PLAY"] = '\uE768', ["SAVE"] = '\uE74E', ["SEND"] = '\uE724',

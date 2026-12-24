@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace DJCat.App.Store;
 
 /// <summary>应用下载：目录和应用详情两级。状态都在 <see cref="StoreSession"/> 里，这里几页只画，关掉重开不丢下载。</summary>
-public sealed partial class StorePage : Page, IReleasable
+public sealed partial class StorePage : Page, IReleasable, ILeveled
 {
     private readonly StoreSession _session = App.Services.Store;
     private readonly CatalogPage _catalog;
@@ -38,15 +38,20 @@ public sealed partial class StorePage : Page, IReleasable
     private void OpenDetail(StoreApp app)
     {
         _detail = Levels.Show<AppDetail>(new DrillInNavigationTransitionInfo());
-        _detail.Left += LeaveDetail;
         _detail.Show(app);
+        LevelChanged?.Invoke();
     }
+
+    bool ILeveled.IsInside => _detail is not null;
+    public event Action? LevelChanged;
+    void ILeveled.GoUp() => LeaveDetail();
 
     private void LeaveDetail()
     {
         if (_detail is null) return;
         _detail = null;
         Levels.GoBack(new DrillInNavigationTransitionInfo());
+        LevelChanged?.Invoke();
     }
 
     private void Refresh()

@@ -36,12 +36,8 @@ public sealed partial class TaskBoard : UserControl
     public TaskBoard()
     {
         InitializeComponent();
-        (BackIcon.Glyph, AddIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("ADD"));
-        BackButton.Click += (_, _) => Left?.Invoke();
+        AddIcon.Glyph = IconLibrary.Glyph("ADD");
     }
-
-    /// <summary>点了「返回」。</summary>
-    internal event Action? Left;
 
     /// <summary>任务用到的东西在外面变了，卡片跟着变。</summary>
     internal void Renew()

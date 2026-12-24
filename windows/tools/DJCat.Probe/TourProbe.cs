@@ -66,7 +66,7 @@ internal static class TourProbe
             ui.Scroll(0);
             Go("画板");
             Window("应用下载-详情");
-            ui.Tap("返回应用列表", ControlType.Button);
+            ui.Tap("返回", ControlType.Button);
             if (full)
             {
                 ui.Tap("特别鸣谢");

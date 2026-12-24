@@ -19,7 +19,7 @@ public sealed partial class CountdownEditor : Page, IReleasable
     public CountdownEditor()
     {
         InitializeComponent();
-        (BackIcon.Glyph, StartIcon.Glyph) = (IconLibrary.Glyph("RETURN"), IconLibrary.Glyph("PLAY"));
+        StartIcon.Glyph = IconLibrary.Glyph("PLAY");
         AutomationProperties.SetName(_voice, "语音播报");
         Add("FONT", "倒计时标题", "显示在倒计时上方", _title);
         Add("FONT", "结束时标题", "倒计时结束后显示在上方", _endTitle);
@@ -40,17 +40,12 @@ public sealed partial class CountdownEditor : Page, IReleasable
     /// <summary>点了「开始倒计时」。</summary>
     internal event Action<CountdownPlan>? Submitted;
 
-    /// <summary>点了「返回」。</summary>
-    internal event Action? Left;
-
     private static TextBox Line(string name, string text)
     {
         var box = new TextBox { Text = text, PlaceholderText = text, Width = 240 };
         AutomationProperties.SetName(box, name);
         return box;
     }
-
-    private void OnBack(object sender, RoutedEventArgs e) => Left?.Invoke();
 
     private async void OnStart(object sender, RoutedEventArgs e)
     {

@@ -19,6 +19,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
@@ -46,6 +47,11 @@ public sealed partial class MainWindow : Window
         var pages = ElementCompositionPreview.GetElementVisual(_host);
         pages.Clip = pages.Compositor.CreateInsetClip(); // 推移的页面不画到侧边栏上
         Layout.Picked += Show;
+        Layout.Back.Click += (_, _) => GoBack();
+        Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed && Layout.Back is { Visibility: Visibility.Visible, IsEnabled: true }) GoBack(); // 鼠标侧面的后退键
+        }), handledEventsToo: true);
         GoHome();
         Place();
         ExtendsContentIntoTitleBar = true;
@@ -190,8 +196,24 @@ public sealed partial class MainWindow : Window
         SearchBox.ItemsSource = null;
         SearchBox.Visibility = _page is StorePage or SettingsPage ? Visibility.Visible : Visibility.Collapsed;
         SearchBox.PlaceholderText = _page is SettingsPage ? "搜索设置" : "搜索应用";
+        ShowBack();
         PlaceSearchBox();
         NotifyShown();
+    }
+
+    /// <summary>从主页卡片进来的页面，和应用下载、设置里面的几级，都比侧边栏那几页低，能返回。</summary>
+    private void ShowBack()
+    {
+        Layout.Back.Visibility = Layout.Selected is null || _page is ILeveled { IsInside: true } ? Visibility.Visible : Visibility.Collapsed;
+        Layout.Back.IsEnabled = _page is not ProjectionEditor { IsOrganizing: true };
+    }
+
+    /// <summary>回到上一级。</summary>
+    private async void GoBack()
+    {
+        if (IsAsking) return;
+        if (_page is ILeveled { IsInside: true } levels) levels.GoUp();
+        else if (_page is not ProjectionEditor editor || await editor.Discard()) GoHome();
     }
 
     /// <summary>页面第一次打开时建好了，接上它要外面做的事。</summary>
@@ -204,22 +226,22 @@ public sealed partial class MainWindow : Window
                 break;
             case StorePage store:
                 store.SearchCleared += () => SearchBox.Text = "";
+                store.LevelChanged += ShowBack;
                 break;
             case SettingsPage settings:
                 settings.Noticed += Notify;
+                settings.LevelChanged += ShowBack;
                 break;
             case ProjectionEditor editor:
                 editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
                 editor.Hinted += (title, hint, seconds) => Notify(InfoBarSeverity.Warning, title, hint, seconds);
                 editor.ConversionFailed += problem => Tell("整理失败", problem);
-                editor.Left += GoHome;
+                editor.OrganizingChanged += ShowBack;
                 break;
             case CountdownEditor countdown:
                 countdown.Submitted += plan => CountdownRequested?.Invoke(plan);
-                countdown.Left += GoHome;
                 break;
             case ITaskPage tasks:
-                tasks.Board.Left += GoHome;
                 tasks.Noticed += Notify;
                 break;
         }
@@ -238,9 +260,9 @@ public sealed partial class MainWindow : Window
 
     private void PlaceSearchBox()
     {
-        var width = Layout.TitleArea.ActualWidth;
+        var (width, title) = (Layout.ActualWidth, Layout.TitleArea.ActualWidth); // 有返回按钮时标题从它右边开始
         SearchBox.Width = Math.Clamp(width - 300, 200, 360);
-        Layout.TitleWidth = SearchBox.Visibility == Visibility.Visible ? Math.Max(0, (width - SearchBox.Width) / 2 - 60) : double.PositiveInfinity;
+        Layout.TitleWidth = SearchBox.Visibility == Visibility.Visible ? Math.Max(0, title - (width + SearchBox.Width) / 2 - 60) : double.PositiveInfinity;
     }
 
     private RectInt32 _hole;
@@ -428,6 +450,14 @@ public sealed partial class MainWindow : Window
         _icon.Dispose();
         Memory.LetGo(this);
     }
+}
+
+/// <summary>里面还分级的页面：不在最上面一级时能返回。</summary>
+internal interface ILeveled
+{
+    bool IsInside { get; }
+    event Action? LevelChanged;
+    void GoUp();
 }
 
 /// <summary>弹一条提示，几秒后收起。</summary>

@@ -13,13 +13,10 @@ public sealed partial class AppDetail : Page
     public AppDetail()
     {
         InitializeComponent();
-        BackIcon.Glyph = IconLibrary.Glyph("LEFT_ARROW");
-        BackButton.Click += (_, _) => Left?.Invoke();
         Work.Clicked += async () => await _session.Act(App!, showUpdate: true);
     }
 
     internal StoreApp? App { get; private set; }
-    internal event Action? Left;
 
     internal void Show(StoreApp app)
     {

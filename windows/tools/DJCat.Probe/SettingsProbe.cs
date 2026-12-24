@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Automation;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.WindowsAndMessaging;
 using static DJCat.Probe.ShellProbe;
 
@@ -66,6 +67,16 @@ internal static class SettingsProbe
         Thread.Sleep(900); // 主页还在淡出时，先找到的是它的滚动条
         Check("切页再回来停在原处", Math.Abs(ui.Scrolled() - before) < 1, $"{before:F1}% → {ui.Scrolled():F1}%");
 
+        // 标题栏里的返回按钮一级一级往回走，走到最上面就没有了；Alt+← 和它一样。
+        ui.Save("back");
+        ui.Tap("返回", ControlType.Button);
+        ui.Find("个性化", ControlType.Button);
+        Target.Wait("最上面一级没有返回按钮", () => !ui.Exists("返回"));
+        ui.Tap("个性化", ControlType.Button);
+        ui.Tap("外观", ControlType.Button);
+        ui.Find("应用主题");
+        Input.Key(VIRTUAL_KEY.VK_LEFT, VIRTUAL_KEY.VK_MENU);
+        ui.Find("主页横幅", ControlType.Button);
         ui.Tap("设置", ControlType.Button); // 面包屑里的那个；侧边栏的是 RadioButton
         ui.Find("个性化");
         ui.Tap("个性化", ControlType.Button);

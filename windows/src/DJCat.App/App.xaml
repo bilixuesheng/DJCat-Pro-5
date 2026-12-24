@@ -43,6 +43,14 @@
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
             </Style>
 
+            <!-- 课堂上写的字不要画红色波浪线。 -->
+            <Style TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+                <Setter Property="IsSpellCheckEnabled" Value="False" />
+            </Style>
+            <Style x:Key="SearchTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}">
+                <Setter Property="IsSpellCheckEnabled" Value="False" />
+            </Style>
+
             <!-- 侧边栏的一项：图标在上、文字在下，选中时有底和左边的主题色竖条。 -->
             <Style x:Key="RailItemStyle" TargetType="RadioButton">
                 <Setter Property="GroupName" Value="Rail" />

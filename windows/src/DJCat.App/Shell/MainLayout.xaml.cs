@@ -39,6 +39,9 @@ public sealed partial class MainLayout : UserControl
 
     internal FrameworkElement TitleArea => TitleRow;
 
+    /// <summary>标题栏最左边的返回按钮，在比侧边栏低一级的页面上才露出来。</summary>
+    internal Button Back => BackButton;
+
     /// <summary>右边放的页面。</summary>
     internal UIElement? Page { set => Panel.Child = value; }
 

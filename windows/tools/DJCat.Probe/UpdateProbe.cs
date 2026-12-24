@@ -91,7 +91,8 @@ internal static class UpdateProbe
     }
 
     /// <summary>程序旁边不该有的：换名途中的新旧文件夹。</summary>
-    private static string[] Siblings(Target target) => [.. Directory.GetDirectories(Path.GetDirectoryName(target.Folder)!, $"{Path.GetFileName(target.Folder)}.*").Select(d => Path.GetFileName(d)!)];
+    /// <summary>程序文件夹旁边的 .new 和 .backup。</summary>
+    private static string[] Siblings(Target target) => [.. Directory.GetDirectories(Path.GetDirectoryName(target.Folder)!).Select(d => Path.GetFileName(d)!).Where(name => name.StartsWith($"{Path.GetFileName(target.Folder)}."))];
 
     private static string[] Leftover(Target target) => Path.Combine(target.Folder, "Updata") is var folder && Directory.Exists(folder) ? Directory.GetFileSystemEntries(folder) : [];
 
