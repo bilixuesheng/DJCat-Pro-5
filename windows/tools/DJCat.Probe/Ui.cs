@@ -156,11 +156,12 @@ internal sealed class Ui(Target target, string shots, string prefix)
             return !at.IsEmpty && at.Top > view.Top + 4 && at.Bottom < view.Bottom - 4; // 差一两个像素是取整来的，不是没被切
         }
 
+        // 从外往里找，留最里面那层；顺着父级往上找的话，中间断了就找不到。
         AutomationElement? Scrollable()
         {
-            var at = TreeWalker.RawViewWalker.GetParent(Find(name, type));
-            while (at is not null && !(at.TryGetCurrentPattern(ScrollPattern.Pattern, out var found) && ((ScrollPattern)found).Current.VerticallyScrollable)) at = TreeWalker.RawViewWalker.GetParent(at);
-            return at;
+            var inside = new AndCondition(new OrCondition(new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.AutomationIdProperty, name)), new PropertyCondition(AutomationElement.ControlTypeProperty, type));
+            return AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
+                .LastOrDefault(s => Scrolling(s).Current.VerticallyScrollable && s.FindFirst(TreeScope.Descendants, inside) is not null);
         }
 
         bool IsCut() => Find(name, type).Current.BoundingRectangle is var at && (at.IsEmpty || at.Bottom > target.Windows().First(w => w.Handle == Window).Rect.bottom - 14); // 窗口的矩形里有看不见的边
