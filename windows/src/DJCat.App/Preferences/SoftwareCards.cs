@@ -16,7 +16,7 @@ internal static class SoftwareCards
     {
         var section = root.Add(new("应用", "SETTING", "启动、更新、存储、缓存、日志和应用市场")).Cards(
             Items.Toggle("UPDATE", "在应用程序启动时检查更新", "新版本将更稳定，并具有更多功能", settings.Software.CheckUpdateAtStartUp),
-            Items.Toggle("VPN", "开机启动", "在系统启动时静默运行电教猫 Pro", settings.Software.AutoRun),
+            Items.Toggle("POWER_BUTTON", "开机启动", "在系统启动时静默运行电教猫 Pro", settings.Software.AutoRun),
             StorageMode(keeper),
             Cache(keeper.Cache, notify),
             Items.Button("FOLDER", "日志", "打开保存运行日志的文件夹", "打开文件夹", _ => keeper.OpenLogs()));

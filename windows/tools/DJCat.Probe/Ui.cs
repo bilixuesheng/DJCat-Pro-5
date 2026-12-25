@@ -119,8 +119,10 @@ internal sealed class Ui(Target target, string shots, string prefix)
             ?? AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, item), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))));
         ((SelectionItemPattern)option.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(300);
+        var chosen = Where();
         list.Collapse();
         Thread.Sleep(300);
+        Console.WriteLine($"“{box}”选了“{item}”：{string.Join("；", tries)}；选好 {chosen}；收起 {Where()}");
 
         string Where() => $"在 {Find(box, ControlType.ComboBox).Current.BoundingRectangle}，滚到 {Scrolled():F1}%，焦点在“{AutomationElement.FocusedElement?.Current.Name}”";
     }
@@ -137,48 +139,57 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool CanScroll => Scroller() is not null;
 
-    /// <summary>滚到整个露出来；它可能在上面，也可能在下面。不在能滚的地方里就不用滚。</summary>
+    /// <summary>滚到整个露出来，和人一样用滚轮；它可能在上面，也可能在下面。</summary>
     public void Reveal(string name, ControlType? type = null)
     {
         type ??= ControlType.Button;
         Find(name, type);
-        Settle(); // 刚打开的页面还没排好，这时还看不出它能滚
-        var place = Scrollable();
-        for (var i = 0; i < 10 && place is null && IsCut(); i++) // 慢的机器上还要再等等
+        Settle(); // 刚打开的页面还没排好
+        for (var i = 0; i < 5 && !IsShown(); i++) Thread.Sleep(200); // 慢的机器上还要再等等
+        if (IsShown()) return;
+        var (x, y) = Beside();
+        for (var i = 0; i < 5; i++) Turn(10);
+        for (var i = 0; i < 40; i++)
         {
-            Thread.Sleep(200);
-            place = Scrollable();
+            if (IsShown()) return;
+            Turn(-1);
         }
-        if (place is null || IsWhole()) return;
-        // 用滚轮，和人一样；指针放在左边的空白上，免得转到控件的数。
-        var box = place.Current.BoundingRectangle;
-        var (x, y) = ((int)box.Left + 6, (int)(box.Top + box.Height / 2));
-        while (Scrolling(place).Current.VerticalScrollPercent > 0.5) Turn(10);
-        while (!IsWhole() && Scrolling(place).Current.VerticalScrollPercent < 99.5) Turn(-1);
+        throw new ProbeFailed($"滚到底也没露出“{name}”，它在 {Find(name, type).Current.BoundingRectangle}，滚轮在 {x},{y}；{Areas()}");
+
+        // 指针放在滚动区左边的空白上，免得转到控件的数。系统报告的滚动区有时不全，那就放在控件左边。
+        (int X, int Y) Beside()
+        {
+            var at = Find(name, type).Current.BoundingRectangle;
+            var place = Scrollers().Where(s => Scrolling(s).Current.VerticallyScrollable).Select(s => s.Current.BoundingRectangle).LastOrDefault(r => at.IsEmpty || (r.Left <= at.Left && r.Right >= at.Right));
+            if (place is { IsEmpty: false, Width: > 0 }) return ((int)place.Left + 6, (int)(place.Top + place.Height / 2));
+            Console.WriteLine($"“{name}”在 {at}，没露全，却找不到装着它的滚动区：{Areas()}");
+            var window = target.Windows().First(w => w.Handle == Window).Rect;
+            return (at.IsEmpty ? (window.left + window.right) / 2 : (int)at.Left - 20, (window.top + window.bottom) / 2);
+        }
 
         void Turn(int notches)
         {
-            var from = Scrolling(place).Current.VerticalScrollPercent;
             Input.Wheel(x, y, notches);
-            Settle(); // 滚动带动画，途中报告的位置不算数
-            if (Scrolling(place).Current.VerticalScrollPercent == from) throw new ProbeFailed($"找“{name}”时滚不动，停在 {from:F1}%");
+            Settle(); // 滚动带动画，途中的位置不算数
         }
 
-        bool IsWhole() // 报告的位置只是看得见的那一块：碰到边就是被切掉了，整个滚出去的是空的
+        // 上下两边碰到的都是它，才算整个露出来：报告的位置里可能有被对话框的按钮盖住的一截。
+        bool IsShown()
         {
-            var (at, view) = (Find(name, type).Current.BoundingRectangle, place.Current.BoundingRectangle);
-            return !at.IsEmpty && at.Top > view.Top + 2 && at.Bottom < view.Bottom - 2; // 差一两个像素是取整来的，不是没被切
-        }
+            var control = Find(name, type);
+            var at = control.Current.BoundingRectangle;
+            return !at.IsEmpty && Touches(at.Top + 3) && Touches(at.Bottom - 3);
 
-        // 从外往里找，留最里面那层；顺着父级往上找的话，中间断了就找不到。
-        AutomationElement? Scrollable()
-        {
-            var inside = new AndCondition(new OrCondition(new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.AutomationIdProperty, name)), new PropertyCondition(AutomationElement.ControlTypeProperty, type));
-            return AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
-                .LastOrDefault(s => Scrolling(s).Current.VerticallyScrollable && s.FindFirst(TreeScope.Descendants, inside) is not null);
+            bool Touches(double height)
+            {
+                AutomationElement? hit;
+                try { hit = AutomationElement.FromPoint(new(at.Left + at.Width / 2, height)); }
+                catch (Exception e) when (e is ElementNotAvailableException or System.Runtime.InteropServices.COMException) { return false; }
+                for (var i = 0; i < 6 && hit is not null; i++, hit = TreeWalker.RawViewWalker.GetParent(hit))
+                    if (hit == control) return true;
+                return false;
+            }
         }
-
-        bool IsCut() => Find(name, type).Current.BoundingRectangle is var at && (at.IsEmpty || at.Bottom > target.Windows().First(w => w.Handle == Window).Rect.bottom - 14); // 窗口的矩形里有看不见的边
     }
 
     public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;
@@ -189,7 +200,13 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(500);
     }
 
-    private ScrollPattern? Scroller() => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>().Select(Scrolling).FirstOrDefault(p => p.Current.VerticallyScrollable);
+    private IEnumerable<AutomationElement> Scrollers() =>
+        AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>();
+
+    /// <summary>界面报告了哪些滚动区，各自能不能滚。</summary>
+    private string Areas() => string.Join("；", Scrollers().Select(s => $"{s.Current.ClassName}“{s.Current.Name}”在 {s.Current.BoundingRectangle}，{(Scrolling(s).Current.VerticallyScrollable ? "能滚" : "不能滚")}，露出 {Scrolling(s).Current.VerticalViewSize:F0}%"));
+
+    private ScrollPattern? Scroller() => Scrollers().Select(Scrolling).FirstOrDefault(p => p.Current.VerticallyScrollable);
 
     private static ScrollPattern Scrolling(AutomationElement scroller) => (ScrollPattern)scroller.GetCurrentPattern(ScrollPattern.Pattern);
 

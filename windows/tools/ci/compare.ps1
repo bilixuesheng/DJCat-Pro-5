@@ -122,8 +122,8 @@ foreach ($app in @(@{ Name = '5'; Folder = $old }, @{ Name = '6'; Folder = $Pack
     "HomePage": {"CustomCards": [{"id": "list", "title": "放学清单", "description": "", "icon": {"type": "fluent", "name": "SAVE"}, "actions": [{"id": "1", "type": "delay", "seconds": 7}]}]},
     "Schedule": {
         "Tasks": [
-            {"id": "a", "name": "课间", "time": "10:05:00", "weeks": [0, 1, 2], "type": "系统TTS", "content": "该休息眼睛了", "repeat": 2, "volume": 80, "enabled": false},
-            {"id": "d", "name": "午休", "time": "12:30:00", "weeks": [0, 1, 2, 3, 4], "type": "系统TTS", "content": "午休开始", "repeat": 1, "volume": 80, "enabled": false}
+            {"id": "a", "name": "课间", "time": "10:05:00", "weeks": [0, 1, 2], "type": "系统TTS", "content": "该休息眼睛了", "file": "", "voice": "zh-CN-XiaoxiaoNeural", "repeat": 2, "volume": 80, "enabled": false},
+            {"id": "d", "name": "午休", "time": "12:30:00", "weeks": [0, 1, 2, 3, 4], "type": "系统TTS", "content": "午休开始", "file": "", "voice": "zh-CN-XiaoxiaoNeural", "repeat": 1, "volume": 80, "enabled": false}
         ],
         "HomeCardTasks": [{"id": "b", "name": "月考", "time": "08:00:00", "weeks": [3], "trigger": "time", "mode": "existing", "operation": "open", "targetKey": "考试倒计时", "targetTitle": "考试倒计时", "actions": [], "enabled": false}]
     }
@@ -133,7 +133,7 @@ foreach ($app in @(@{ Name = '5'; Folder = $old }, @{ Name = '6'; Folder = $Pack
     foreach ($page in $pages.Keys) {
         $process = Start-App $app.Folder
         $window = $process.MainWindowHandle
-        [Native.User]::SetWindowPos($window, 0, 400, 100, 1000, 780, 0x40) | Out-Null
+        [Native.User]::SetWindowPos($window, 0, 400, 60, 1000, 900, 0x40) | Out-Null
         [Native.User]::SetForegroundWindow($window) | Out-Null
         Start-Sleep -Milliseconds 800
         $at = [Native.User]::Seen($window)
@@ -146,7 +146,11 @@ foreach ($app in @(@{ Name = '5'; Folder = $old }, @{ Name = '6'; Folder = $Pack
             $match = New-Object System.Windows.Automation.AndCondition @(
                 (New-Object System.Windows.Automation.PropertyCondition $automation::NameProperty, $step),
                 (New-Object System.Windows.Automation.PropertyCondition $automation::IsOffscreenProperty, $false))
-            $found = $automation::FromHandle($window).FindFirst('Descendants', $match)
+            for ($i = 0; $i -lt 25; $i++) { # 页面第一次打开时建得慢
+                $found = $automation::FromHandle($window).FindFirst('Descendants', $match)
+                if ($found) { break }
+                Start-Sleep -Milliseconds 200
+            }
             if (-not $found) { Write-Host "$($app.Name) 的「$page」里没找到「$step」"; continue }
             $box = $found.Current.BoundingRectangle
             Click ($box.X + $box.Width / 2) ($box.Y + $box.Height / 2)

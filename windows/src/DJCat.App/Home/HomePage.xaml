@@ -27,7 +27,7 @@
                     <FontIcon x:Name="EditIcon" FontSize="16" />
                 </Button>
             </Grid>
-            <shell:SortPanel x:Name="Cards" ItemWidth="210" ItemHeight="120" Gap="10" Margin="30,20,30,0" />
+            <shell:SortPanel x:Name="Cards" ItemWidth="210" ItemHeight="120" Gap="10" Margin="30,20,10,0" /> <!-- 左边和标题对齐，两边一共 40，每行放几张与 Pro 5 相同 -->
         </StackPanel>
     </ScrollViewer>
 </Page>
