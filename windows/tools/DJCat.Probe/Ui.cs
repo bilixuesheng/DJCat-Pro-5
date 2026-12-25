@@ -51,6 +51,22 @@ internal sealed class Ui(Target target, string shots, string prefix)
     /// <summary>键盘焦点在一个输入框里。</summary>
     public static bool IsTyping => AutomationElement.FocusedElement?.Current.ControlType == ControlType.Edit;
 
+    /// <summary>键盘焦点在谁身上。</summary>
+    public static string? Focused => AutomationElement.FocusedElement?.Current.Name;
+
+    /// <summary>盯一会儿，焦点或滚动一变就记下是什么时候。</summary>
+    public void Watch(string what, int milliseconds)
+    {
+        var (start, last) = (Environment.TickCount64, "");
+        while (Environment.TickCount64 - start is var passed && passed < milliseconds)
+        {
+            var now = $"滚到 {Scrolled():F1}%，焦点在“{Focused}”";
+            if (now != last) Console.WriteLine($"{what} {passed} 毫秒：{now}");
+            last = now;
+            Thread.Sleep(50);
+        }
+    }
+
     /// <summary>窗口里看得见以这几个字开头的一段文字。</summary>
     public bool Says(string start) => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Any(t => t.Current.Name.StartsWith(start));
 
@@ -125,7 +141,7 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(300);
         Console.WriteLine($"“{box}”选了“{item}”：{string.Join("；", tries)}；选好 {chosen}；收起 {Where()}");
 
-        string Where() => $"在 {Find(box, ControlType.ComboBox).Current.BoundingRectangle}，滚到 {Scrolled():F1}%，焦点在“{AutomationElement.FocusedElement?.Current.Name}”";
+        string Where() => $"在 {Find(box, ControlType.ComboBox).Current.BoundingRectangle}，滚到 {Scrolled():F1}%，焦点在“{Focused}”";
     }
 
     /// <summary>展开一张卡片，或者收起来。</summary>
