@@ -11,8 +11,8 @@
 | `src/DJCat.App` | WinUI 3 界面和组合根（`App.xaml.cs`） |
 | `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由同一文件夹里的 `generate_*.py` 跑 Pro 5 的代码得出 |
 | `installer` | 安装包和打包脚本 `pack.ps1`（完整的压缩包、增量包、安装包） |
-| `tools/ci` | CI 上的安装、更新和卸载（`try-install.ps1`），以及和 Pro 5 同一页各拍一张（`compare.ps1`，在 `shots-compare-*` 产物里） |
-| `tools/DJCat.Probe` | 在 CI 的 Windows 上操作打包好的程序：截图、录下每次过渡逐帧检查、量按下到变样的时间 |
+| `tools/ci` | CI 上的安装、更新和卸载（`try-install.ps1`） |
+| `tools/DJCat.Probe` | 在 CI 的 Windows 上操作打包好的程序：截图、录下每次过渡逐帧检查、量按下到变样的时间。`measure` 量启动时间和内存，Pro 5 的 `djcat.exe` 也能量，不在每次的 CI 里跑；2026-12-25 两个版本的数字在 #133 |
 
 版本号只写在 `VERSION`。
 

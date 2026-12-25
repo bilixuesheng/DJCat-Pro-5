@@ -111,69 +111,6 @@ jobs:
           path: shots
           retention-days: 14
 
-  # 同样的几页，Pro 5 和 Pro 6 各拍一张放在一起看。逐项对照（#133）做完就去掉。
-  compare:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, windows-2025]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: DJCat-Pro-win-x64
-          path: app
-      - name: Compare
-        timeout-minutes: 12
-        run: ./windows/tools/ci/compare.ps1 -Package app/DJCat-Pro -Shots shots
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: shots-compare-${{ matrix.os }}
-          path: shots
-          retention-days: 14
-
-  # 打开要多久、占多少内存，Pro 5 和 Pro 6 各量一遍。逐项对照（#133）做完就去掉。
-  measure:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, windows-2025]
-        version: [5, 6]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: DJCat-Pro-win-x64
-          path: app
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: probe
-          path: probe
-      - name: Replace the app with Pro 5
-        if: matrix.version == 5
-        run: |
-          Remove-Item app -Recurse -Force
-          Invoke-WebRequest https://github.com/bilixuesheng/DJCat-Pro-5/releases/download/v5.3.1/DJCat-Pro-v5.3.1-Windows-x86_64.zip -OutFile pro5.zip
-          7z x pro5.zip -oapp -y | Out-Null
-      - name: Measure
-        timeout-minutes: 25
-        run: |
-          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 api.djcatpro.top" # 别到线上的服务器去报到
-          ./probe/DJCat.Probe.exe measure (Get-ChildItem app -Recurse -Filter djcat.exe | Select-Object -First 1).FullName shots
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: shots-measure-${{ matrix.version }}-${{ matrix.os }}
-          path: shots
-          retention-days: 14
-
   # 从装着的 Pro 5 更新上来、用安装包装在它上面，再从 Windows 里卸载。
   install:
     needs: pack
