@@ -94,7 +94,7 @@ function Measure-Start([string]$folder) {
     $part = New-Object System.Drawing.Rectangle 660, 340, 600, 400
     $frame = New-Object System.Drawing.Bitmap $part.Width, $part.Height
     $painter = [System.Drawing.Graphics]::FromImage($frame)
-    $last, $changed = '', 0
+    $last, $changed, $before, $moments = '', 0, $null, @()
     $clock = [Diagnostics.Stopwatch]::StartNew()
     Start-Process "$folder\djcat.exe"
     while ($clock.ElapsedMilliseconds -lt [math]::Max(8000, $changed + 3000) -and $clock.ElapsedMilliseconds -lt 30000) {
@@ -103,10 +103,18 @@ function Measure-Start([string]$folder) {
         $stream = New-Object IO.MemoryStream
         $frame.Save($stream, [System.Drawing.Imaging.ImageFormat]::Bmp)
         $now = [Convert]::ToHexString([Security.Cryptography.MD5]::HashData($stream.ToArray()))
-        if ($last -and $now -ne $last) { $changed = $at }
-        $last = $now
+        if ($last -and $now -ne $last) {
+            $changed = $at
+            $moments += $at
+            if ($at -gt 2000 -and $moments.Count -le 40) { # 早该停了还在变：前后各存一张，看看变的是什么
+                [IO.File]::WriteAllBytes((Join-Path $Shots "late-$(Split-Path $folder -Leaf)-$at-1.bmp"), $before)
+                [IO.File]::WriteAllBytes((Join-Path $Shots "late-$(Split-Path $folder -Leaf)-$at-2.bmp"), $stream.ToArray())
+            }
+        }
+        $last, $before = $now, $stream.ToArray()
         Start-Sleep -Milliseconds 20
     }
+    if ($changed -gt 2000) { Write-Host "画面变化的时刻：$($moments -join '、')" }
     $changed
 }
 
