@@ -53,8 +53,10 @@ public sealed class IncrementalUpdateTests : IDisposable
         using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
             foreach (var (name, content) in files)
             {
-                using var entry = archive.CreateEntry(name).Open();
-                entry.Write(content);
+                var entry = archive.CreateEntry(name);
+                entry.LastWriteTime = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero); // 各个来源上是同一个包，不能因为做的时刻不同就不一样
+                using var stream = entry.Open();
+                stream.Write(content);
             }
         return zip.ToArray();
     }
