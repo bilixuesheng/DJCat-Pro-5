@@ -102,11 +102,14 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Reveal(box, ControlType.ComboBox);
         var combo = Find(box, ControlType.ComboBox);
         var list = (ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        var tries = new List<string>();
         for (var i = 0; list.Current.ExpandCollapseState != ExpandCollapseState.Expanded; i++)
         {
-            if (i == 3) throw new ProbeFailed($"“{box}”点不开");
+            if (i == 3) throw new ProbeFailed($"“{box}”点不开：{string.Join("；", tries)}");
+            var before = Where();
             Tap(box, ControlType.ComboBox);
             Thread.Sleep(500);
+            tries.Add($"{before} → {Where()}");
         }
         // 没滚到的选项还没有建出来，要先请下拉框找到它。
         if (combo.TryGetCurrentPattern(ItemContainerPattern.Pattern, out var items)
@@ -118,6 +121,8 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(300);
         list.Collapse();
         Thread.Sleep(300);
+
+        string Where() => $"在 {Find(box, ControlType.ComboBox).Current.BoundingRectangle}，滚到 {Scrolled():F1}%，焦点在“{AutomationElement.FocusedElement?.Current.Name}”";
     }
 
     /// <summary>展开一张卡片，或者收起来。</summary>
@@ -144,16 +149,25 @@ internal sealed class Ui(Target target, string shots, string prefix)
             Thread.Sleep(200);
             place = Scrollable();
         }
-        for (var percent = 0; place is not null && !IsWhole() && percent <= 100; percent += 10)
+        if (place is null || IsWhole()) return;
+        // 用滚轮，和人一样；指针放在左边的空白上，免得转到控件的数。
+        var box = place.Current.BoundingRectangle;
+        var (x, y) = ((int)box.Left + 6, (int)(box.Top + box.Height / 2));
+        while (Scrolling(place).Current.VerticalScrollPercent > 0.5) Turn(10);
+        while (!IsWhole() && Scrolling(place).Current.VerticalScrollPercent < 99.5) Turn(-1);
+
+        void Turn(int notches)
         {
-            Scrolling(place).SetScrollPercent(ScrollPattern.NoScroll, percent);
+            var from = Scrolling(place).Current.VerticalScrollPercent;
+            Input.Wheel(x, y, notches);
             Settle(); // 滚动带动画，途中报告的位置不算数
+            if (Scrolling(place).Current.VerticalScrollPercent == from) throw new ProbeFailed($"找“{name}”时滚不动，停在 {from:F1}%");
         }
 
         bool IsWhole() // 报告的位置只是看得见的那一块：碰到边就是被切掉了，整个滚出去的是空的
         {
             var (at, view) = (Find(name, type).Current.BoundingRectangle, place.Current.BoundingRectangle);
-            return !at.IsEmpty && at.Top > view.Top + 4 && at.Bottom < view.Bottom - 4; // 差一两个像素是取整来的，不是没被切
+            return !at.IsEmpty && at.Top > view.Top + 2 && at.Bottom < view.Bottom - 2; // 差一两个像素是取整来的，不是没被切
         }
 
         // 从外往里找，留最里面那层；顺着父级往上找的话，中间断了就找不到。

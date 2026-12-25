@@ -1,3 +1,4 @@
+using DJCat.App.Shell;
 using DJCat.Core.AI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -5,16 +6,15 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App.Projection;
 
 /// <summary>「AI 整理 Markdown」：看着 AI 一段段写出来，满意了才换进正文。</summary>
-public sealed partial class ConversionDialog : ContentDialog
+public sealed partial class ConversionDialog : AppDialog
 {
     private readonly LiveConversion _live;
     private readonly QuotaWatch _quota;
     private string? _result;
 
-    private ConversionDialog(FrameworkElement owner, string text)
+    private ConversionDialog(FrameworkElement owner, string text) : base(owner)
     {
         InitializeComponent();
-        (XamlRoot, RequestedTheme) = (owner.XamlRoot, owner.ActualTheme);
         _live = new(Input, Glow);
         _quota = new(() => _result is null, Refresh);
         Input.Text = text;

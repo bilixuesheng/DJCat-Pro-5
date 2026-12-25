@@ -5,7 +5,7 @@ param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Sho
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw '只在 CI 上跑：它会删掉这台电脑上电教猫的设置。' }
 Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 api.djcatpro.top" # 别到线上的服务器去报到，那里会多出一台电脑
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 Add-Type -Namespace Native -Name User -UsingNamespace System.Text -MemberDefinition @'
 public delegate bool Each(IntPtr window, IntPtr state);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
@@ -76,9 +76,6 @@ function Start-App([string]$folder) {
     $process
 }
 
-Write-Host "换成 1920 × 1080：$([Native.User]::Resize(1920, 1080))"
-Start-Sleep -Seconds 2
-
 # 花的壁纸和透明效果：看得出菜单透不透。这种机器没有显卡，DWM 默认不画模糊，要它照画。
 $wallpaper = Join-Path $env:RUNNER_TEMP 'wallpaper.bmp'
 $picture = New-Object System.Drawing.Bitmap 1920, 1080
@@ -93,6 +90,10 @@ Set-ItemProperty $themes EnableTransparency 1 -Type DWord
 Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' ForceEffectMode 2 -Type DWord
 Stop-Process -Name dwm -Force
 Start-Sleep -Seconds 8
+$result = [Native.User]::Resize(1920, 1080) # 放在重启 DWM 之后，它一重启就还原成原来的大小
+Start-Sleep -Seconds 2
+$screen = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+if ($screen.Width -ne 1920 -or $screen.Height -ne 1080) { throw "屏幕没换成 1920 × 1080：$result，现在是 $screen" }
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep -Seconds 1
 Save-Screen 'desktop'

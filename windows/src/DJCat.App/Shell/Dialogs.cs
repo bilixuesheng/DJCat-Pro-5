@@ -25,7 +25,7 @@ internal static class Dialogs
 }
 
 /// <summary>跟着软件的主题和 App Font 走的对话框：系统的模板把字体写死了。</summary>
-internal partial class AppDialog : ContentDialog
+public partial class AppDialog : ContentDialog
 {
     public AppDialog(FrameworkElement owner)
     {
