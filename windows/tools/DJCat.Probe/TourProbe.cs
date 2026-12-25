@@ -134,8 +134,11 @@ internal static class TourProbe
             {
                 Window("定时播报-添加");
                 ui.Pick("播报类型", "Edge TTS（需要联网）");
+                ui.Watch("等音色回来", 3000);
                 ui.Scroll(100);
+                ui.Watch("滚到底以后", 2000);
                 Window("定时播报-添加-下半");
+                Check("滚到底就停在底下", ui.Scrolled() > 90, $"在 {ui.Scrolled():F1}%，焦点在“{Ui.Focused}”");
             }
             ui.Tap("添加", ControlType.Button);
             Window("定时播报");
