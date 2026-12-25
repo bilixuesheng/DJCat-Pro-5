@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Automation;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace DJCat.Probe;
 
@@ -139,81 +140,23 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool CanScroll => Scroller() is not null;
 
-    /// <summary>滚到整个露出来，和人一样用滚轮；它可能在上面，也可能在下面。</summary>
+    /// <summary>
+    /// 滚到整个露出来，和用键盘的人一样：焦点交给它，按 Tab 离开再退回来，WinUI 会把它滚进来。
+    /// 不靠位置判断露没露全：系统报告的滚动区有时是整块内容那么大，按坐标又只问得到窗口。
+    /// </summary>
     public void Reveal(string name, ControlType? type = null)
     {
         type ??= ControlType.Button;
         Find(name, type);
         Settle(); // 刚打开的页面还没排好
-        for (var i = 0; i < 5 && !IsShown(); i++) Thread.Sleep(200); // 慢的机器上还要再等等
-        if (IsShown()) return;
-        if (Scrollers().All(s => !Scrolling(s).Current.VerticallyScrollable) && !Find(name, type).Current.BoundingRectangle.IsEmpty)
-        {
-            Console.WriteLine($"没有能滚的地方，照点“{name}”，那里是 {string.Join(" 和 ", Hits())}；{Areas()}");
-            return;
-        }
-        var (x, y) = Beside();
-        for (var i = 0; i < 5; i++) Turn(10);
-        for (var i = 0; i < 40; i++)
-        {
-            if (IsShown()) return;
-            Turn(-1);
-        }
-        throw new ProbeFailed($"滚到底也没露出“{name}”，它在 {Find(name, type).Current.BoundingRectangle}，滚轮在 {x},{y}，那里是 {string.Join(" 和 ", Hits())}；{Areas()}");
-
-        // 指针放在滚动区左边的空白上，免得转到控件的数。系统报告的滚动区有时不全，那就放在控件左边。
-        (int X, int Y) Beside()
-        {
-            var at = Find(name, type).Current.BoundingRectangle;
-            var place = View(at);
-            if (place is { IsEmpty: false, Width: > 0 }) return ((int)place.Left + 6, (int)(place.Top + place.Height / 2));
-            Console.WriteLine($"“{name}”在 {at}，没露全，却找不到装着它的滚动区：{Areas()}");
-            var window = target.Windows().First(w => w.Handle == Window).Rect;
-            return (at.IsEmpty ? (window.left + window.right) / 2 : (int)at.Left - 20, (window.top + window.bottom) / 2);
-        }
-
-        void Turn(int notches)
-        {
-            Input.Wheel(x, y, notches);
-            Settle(); // 滚动带动画，途中的位置不算数
-        }
-
-        // 上下两边碰到的都是它，才算整个露出来：报告的位置里可能有被对话框的按钮盖住的一截。下拉框报告的位置比看得见的四周各大 4 像素，所以往里收。
-        // 只碰到最外层的窗格时说明不了什么，拿位置和滚动区比。
-        bool IsShown()
-        {
-            var hits = Hits();
-            if (hits.All(h => h == name)) return true;
-            var at = Find(name, type).Current.BoundingRectangle;
-            return hits.All(h => h.StartsWith('?')) && View(at) is var view && at.Top >= view.Top - 4 && at.Bottom <= view.Bottom + 4;
-        }
-
-        System.Windows.Rect View(System.Windows.Rect at) => Scrollers().Where(s => Scrolling(s).Current.VerticallyScrollable).Select(s => s.Current.BoundingRectangle).LastOrDefault(r => at.IsEmpty || (r.Left <= at.Left && r.Right >= at.Right));
-
-        // 离上下两边不远的两点碰到了什么；碰到它或它里面的东西都算它。
-        string[] Hits()
-        {
-            var control = Find(name, type);
-            var at = control.Current.BoundingRectangle;
-            if (at.IsEmpty) return ["没有位置"];
-            var inset = Math.Min(8, at.Height / 3);
-            return [At(at.Top + inset), At(at.Bottom - inset)];
-
-            string At(double height)
-            {
-                AutomationElement? hit;
-                try { hit = AutomationElement.FromPoint(new(at.Left + at.Width / 2, height)); }
-                catch (Exception e) when (e is ElementNotAvailableException or System.Runtime.InteropServices.COMException) { return e.Message; }
-                var met = new List<string>();
-                if (hit?.Current.ControlType is { } kind && (kind == ControlType.Pane || kind == ControlType.Window)) return $"?{hit.Current.ClassName}“{hit.Current.Name}”";
-                for (var i = 0; i < 6 && hit is not null; i++, hit = TreeWalker.RawViewWalker.GetParent(hit))
-                {
-                    if (hit == control || (hit.Current.ControlType == type && hit.Current.BoundingRectangle == at)) return name;
-                    met.Add($"{hit.Current.ClassName}“{hit.Current.Name}”");
-                }
-                return string.Join(" < ", met);
-            }
-        }
+        Find(name, type).SetFocus();
+        Input.Key(VIRTUAL_KEY.VK_TAB);
+        Thread.Sleep(100);
+        Input.Key(VIRTUAL_KEY.VK_TAB, VIRTUAL_KEY.VK_SHIFT);
+        Settle(); // 滚动带动画
+        var focus = AutomationElement.FocusedElement?.Current;
+        var at = Find(name, type).Current;
+        if (focus?.Name != name || at.IsOffscreen) throw new ProbeFailed($"没能露出“{name}”，它在 {at.BoundingRectangle}，焦点在“{focus?.Name}”");
     }
 
     public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;
@@ -224,15 +167,9 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(500);
     }
 
-    private IEnumerable<AutomationElement> Scrollers() =>
-        AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>();
-
-    /// <summary>界面报告了哪些滚动区，各自能不能滚。</summary>
-    private string Areas() => string.Join("；", Scrollers().Select(s => $"{s.Current.ClassName}“{s.Current.Name}”在 {s.Current.BoundingRectangle}，{(Scrolling(s).Current.VerticallyScrollable ? "能滚" : "不能滚")}，露出 {Scrolling(s).Current.VerticalViewSize:F0}%"));
-
-    private ScrollPattern? Scroller() => Scrollers().Select(Scrolling).FirstOrDefault(p => p.Current.VerticallyScrollable);
-
-    private static ScrollPattern Scrolling(AutomationElement scroller) => (ScrollPattern)scroller.GetCurrentPattern(ScrollPattern.Pattern);
+    private ScrollPattern? Scroller() =>
+        AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
+            .Select(s => (ScrollPattern)s.GetCurrentPattern(ScrollPattern.Pattern)).FirstOrDefault(p => p.Current.VerticallyScrollable);
 
     /// <summary>已经存进设置文件的值。</summary>
     public JsonNode? Saved(string group, string name)

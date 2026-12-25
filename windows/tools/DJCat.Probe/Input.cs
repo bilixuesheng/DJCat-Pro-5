@@ -47,15 +47,6 @@ internal static class Input
         Up();
     }
 
-    /// <summary>在这一点上转滚轮，正数往上。</summary>
-    public static void Wheel(int x, int y, int notches)
-    {
-        Move(x, y);
-        Nudge();
-        Thread.Sleep(30);
-        for (var i = 0; i < Math.Abs(notches); i++) Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL, data: Math.Sign(notches) * 120);
-    }
-
     private static void Mouse(MOUSE_EVENT_FLAGS flags, int dx = 0, int dy = 0, int data = 0) =>
         Send(new INPUT { type = INPUT_TYPE.INPUT_MOUSE, Anonymous = { mi = new() { dwFlags = flags, dx = dx, dy = dy, mouseData = (uint)data } } });
 

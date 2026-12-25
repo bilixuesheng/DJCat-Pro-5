@@ -89,9 +89,9 @@ function Stop-App([string]$folder) {
     Wait-Until '关掉了' { -not (Get-App $folder) } | Out-Null
 }
 
-# 打开主窗口要多久：从启动到屏幕中间那一块不再变。先开过一次再量，两边都不算第一次读盘。
+# 打开主窗口要多久：从启动到窗口里那一块不再变。先开过一次再量，两边都不算第一次读盘。
 function Measure-Start([string]$folder) {
-    $part = New-Object System.Drawing.Rectangle 660, 340, 600, 400
+    $part = New-Object System.Drawing.Rectangle 200, 200, 600, 340 # 不能碰到任务栏，那里的时钟会走
     $frame = New-Object System.Drawing.Bitmap $part.Width, $part.Height
     $painter = [System.Drawing.Graphics]::FromImage($frame)
     $last, $changed, $before, $moments = '', 0, $null, @()
