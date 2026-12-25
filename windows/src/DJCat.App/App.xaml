@@ -11,27 +11,21 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ProjectionBackgroundBrush" Color="#FFFFFF" />
-                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="ProjectionBackgroundBrush" Color="#202020" />
-                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <!-- 系统的文字样式把字体写死了，换成跟着 App Font 的；菜单和浮层在自己的窗口层里，继承不到外面的字体，也在这里给。
-                 标题的粗细不用系统的半粗：微软雅黑没有这一档，WinUI 会退回常规，中文标题就不粗了。 -->
+            <!-- 系统的文字样式把字体写死了，换成跟着 App Font 的；菜单和浮层在自己的窗口层里，继承不到外面的字体，也在这里给。 -->
             <Style x:Key="TitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
-                <Setter Property="FontWeight" Value="Bold" />
             </Style>
             <Style x:Key="SubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
-                <Setter Property="FontWeight" Value="Bold" />
             </Style>
             <Style x:Key="BodyStrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
-                <Setter Property="FontWeight" Value="Bold" />
             </Style>
             <Style x:Key="BodyTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
@@ -132,6 +126,7 @@
                 </Setter>
             </Style>
             <Style x:Key="TraySeparatorStyle" TargetType="MenuFlyoutSeparator">
+                <Setter Property="Background" Value="{ThemeResource MenuFlyoutSeparatorBackground}" />
                 <Setter Property="Padding" Value="0,4" />
             </Style>
             <Style x:Key="TrayMenuStyle" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">

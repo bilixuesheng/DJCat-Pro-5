@@ -1,5 +1,4 @@
 using DJCat.App.Credits;
-using DJCat.App.Display;
 using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
@@ -53,7 +52,6 @@ public sealed partial class MainWindow : Window
         {
             if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed && Layout.Back is { Visibility: Visibility.Visible, IsEnabled: true }) GoBack(); // 鼠标侧面的后退键
         }), handledEventsToo: true);
-        GoHome();
         Place();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(Layout.TitleArea);
@@ -63,6 +61,7 @@ public sealed partial class MainWindow : Window
         {
             icon.PutOn(WindowNative.GetWindowHandle(this));
             Layout.Logo = icon.File;
+            if (Splash.Visibility == Visibility.Visible) Splash.Logo = icon.File;
         });
         services.Theme.Follow(Root);
         Layout.Follow(settings.Personalization, _bindings);
@@ -73,8 +72,7 @@ public sealed partial class MainWindow : Window
             {
                 BackgroundEffect.Mica when MicaController.IsSupported() => new MicaBackdrop(),
                 BackgroundEffect.MicaAlt when MicaController.IsSupported() => new MicaBackdrop { Kind = MicaKind.BaseAlt },
-                BackgroundEffect.Acrylic when DesktopAcrylicController.IsSupported() => new ThinAcrylic(),
-                BackgroundEffect.Aero when DesktopAcrylicController.IsSupported() => new ThinAcrylic(0),
+                BackgroundEffect.Acrylic or BackgroundEffect.Aero when DesktopAcrylicController.IsSupported() => new DesktopAcrylicBackdrop(),
                 _ => null,
             };
             Layout.IsSeeThrough = SystemBackdrop is not null;
@@ -305,7 +303,7 @@ public sealed partial class MainWindow : Window
     /// <param name="button">提示里的按钮。</param>
     internal void Notify(InfoBarSeverity severity, string title, string message, int seconds, Button? button)
     {
-        var bar = Dialogs.Bold(new() { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true });
+        var bar = new InfoBar { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true };
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
         Ticker.After(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
@@ -335,7 +333,7 @@ public sealed partial class MainWindow : Window
         };
         look.Click += (_, _) => OpenUpdate();
         // 等人来点，不自己收起。
-        var bar = _update = Dialogs.Bold(new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes, look } } });
+        var bar = _update = new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes, look } } };
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
     }
@@ -404,12 +402,12 @@ public sealed partial class MainWindow : Window
         AppWindow.Hide();
     }
 
-    private bool _isDrawn;
+    private bool _isStarted;
 
     /// <summary>显示并带到最前面。</summary>
     public void Open()
     {
-        if (!_isDrawn) CoverUntilDrawn();
+        if (!_isStarted) Start();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
         AppWindow.Show();
         Activate();
@@ -417,18 +415,37 @@ public sealed partial class MainWindow : Window
         NotifyShown();
     }
 
-    /// <summary>第一次打开要一会儿才画得出来，慢的电脑上有一两秒，这期间窗口是一片白：等画好了再让人看见。</summary>
-    private async void CoverUntilDrawn()
+    /// <summary>第一次打开：先让人看见启动屏，再建主页，建好了启动屏淡出。慢的电脑上建主页要一两秒。</summary>
+    private async void Start()
     {
-        _isDrawn = true;
+        _isStarted = true;
         var window = WindowNative.GetWindowHandle(this);
-        WindowCloak.Set(window, true);
-        await Task.WhenAny(Drawn(), Task.Delay(5000)); // 不管怎样都要让人看见
+        WindowCloak.Set(window, true); // 启动屏自己画出来以前，窗口是一片白
+        await Task.WhenAny(Covered(), Task.Delay(1000)); // 不管怎样都要让人看见
         WindowCloak.Set(window, false);
+        await Drawn();
+        if (Content is null) return; // 还没打开完就退出了
+        if (_page is null) GoHome(); // 已经被带去别的页面了（回到编辑器改投送的内容）就不回主页
+        if (!_page!.IsLoaded)
+        {
+            var loaded = new TaskCompletionSource();
+            _page.Loaded += (_, _) => loaded.TrySetResult();
+            await Task.WhenAny(loaded.Task, Task.Delay(5000));
+        }
+        await Drawn();
+        if (Content is null) return;
+        Splash.Opacity = 0;
+        Ticker.After(TimeSpan.FromMilliseconds(200), () => Splash.Visibility = Visibility.Collapsed);
 
-        async Task Drawn()
+        async Task Covered()
         {
             await Ready();
+            await Splash.Seen;
+            await Drawn();
+        }
+
+        static async Task Drawn()
+        {
             for (var i = 0; i < 2; i++) await Ticker.NextFrame(); // 第二次要画的时候，第一帧已经交出去了
         }
     }

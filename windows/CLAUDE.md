@@ -37,7 +37,7 @@
 ## 规则
 
 - **行为以 Pro 5 的代码为准，先从头读一遍再写**，不只对着样子还原，也不加它没有的按钮（考试倒计时没有最小化，只有投送能收成悬浮按钮和改大小）。发现 Pro 5 的 bug 就在这边修好，不带过来。
-- **WinUI 自带的控件和过渡优先。** Pro 5 为了模仿系统而自己做的（设置页的推移动画、菜单展开……）不照抄；页面布局觉得 Pro 5 排得不好可以改。系统没有的才自己做，用系统的部件拼：`SecondsTimePicker` 是带秒的时间选择器。
+- **WinUI 自带的控件、材质、文字样式和过渡优先。** Pro 5 为了模仿系统而自己做的（设置页的推移动画、菜单展开、窗口背景材质、标题粗细……）不照抄，也不拿它的数值去改 WinUI 原生的（作者 2026-12-25 说的）；页面布局觉得 Pro 5 排得不好可以改。系统没有的才自己做，用系统的部件拼：`SecondsTimePicker` 是带秒的时间选择器。
 - **要等的事显示进度。** 都在主窗口里：页面上的进度环、右下角的通知，或 `Shell/MovingDialog`（切换存储模式：别的都停下，主窗口留着显示进度，搬完重新打开；规则在 `StorageSwitch`、`StorageMigration`，抄文件都走 `FolderCopy`）。
 - **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。窗口位置存的是看得见的那一块，不含 Windows 藏起来的边。
 - **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
@@ -48,6 +48,7 @@
 - **设置页由数据描述。** 有哪些 Setting Section、哪些卡片、什么条件下显示都写在 `Preferences/SettingTree.cs`；做完一项功能就把 Pro 5 对应的卡片加进去，没做完的不出现。
 - **搜设置只给建议。** `SettingIndex` 按卡片标题找，`SettingsPage.Reveal` 过去、滚到看得见、描一圈边；不筛选页面，也不替人改设置。卡片写进设置树就搜得到。
 - **设置里的预览用真的控件画**（`Preferences/Previews.cs`）：主窗口是 `MainLayout` 加真的 `HomePage`，展示窗口是 `DisplayFace`，托盘菜单是 `TrayMenu.Items`，再缩小。改了这些地方，预览自己跟着变，不另画一份。
+- **启动屏（`Shell/Splash.xaml`）先出来，再建主页**，建好了淡出（`MainWindow.Start`）；窗口刚建好时还没有页面，被带去别的页面的就不再回主页。
 - **主页有哪些卡片只问 `HomeBoard`。** 设置里认不出的卡片留着原来的位置。
 - **拖动排序用 `Shell/SortPanel.cs`**，占哪个格子的规则在 `SortSlots`（与 Pro 5 相同）；**对话框里还要再选东西用 `Shell/PagedDialog.cs` 往里换一页**，WinUI 一次只许开一个对话框。
 - **Markdown 只有一套读法。** `DJCat.Core/Markdown` 把正文读成一块一块的内容（与 GitHub 不同的四处见 `docs/adr/0015`），`DJCat.App/Markdown` 只管画，投送和更新日志共用。`tests/golden/markdown.json` 由 Pro 5 的解析器给出；比 Pro 5 读得好的几处写在 `ReadsBetterThanPro5`。图片能不能读只问 `ImageAddress`，网上的图只经 `ImageDownload`。
@@ -58,8 +59,7 @@
 - **自动任务**：做事的是 `HomeTaskRunner`（同一条还在跑就跳过，退出时等它做完），间隔和补执行在 `IntervalTasks`，守护在 `ProcessGuard`，都与 Pro 5 相同（理由见 `docs/adr/0011`、`0013`），由 `App/Schedule/AutoTasks` 拼起来。从托盘退出先让守护放手，再做「电教猫关闭时」的任务，做完才走。
 - **定时关机**：提醒、等一分钟、睡醒不补都在 `ShutdownRunner`；提醒每块屏幕上都有一份（`ShutdownHost`），在哪块上点都算。探测用环境变量 `DJCAT_SHUTDOWN` 换掉真正的关机程序。
 - **新建和编辑的窗口先放最要紧的。** 默认窗口只有 800×450：标题和图标占一行，动作从菜单里选好种类直接填；任务表单按“什么时候”“做什么”分组，说明只在光看名字看不懂时才写。
-- **标题要粗就写 `Bold`**，不用系统的半粗：微软雅黑没有半粗，WinUI 退回常规，中文标题就不粗了（`TitleTextStyle` 这几种已经改好；通知经 `Dialogs.Bold`，对话框从 `AppDialog` 派生）。
-- **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。样子照 Pro 5（作者 2026-12-25 说原来那版不像）：一行高 28、图标 14、很透的亚克力，写在 `App.xaml` 的 `Tray*Style` 和 `Display/ThinAcrylic.cs`，不用系统菜单按手指大小排的那一套。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
+- **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。样子照 Pro 5（作者 2026-12-25 说原来那版不像）：一行高 28、图标 14，写在 `App.xaml` 的 `Tray*Style`，不用系统菜单按手指大小排的那一套；背景是 WinUI 自带的薄亚克力（`Tray/ThinAcrylic.cs`）。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
 - **声音只经 `BroadcastQueue` 放**，一条接一条；`Speaker` 不出声时抛的说明直接给人看。Edge TTS 的协议在 `Speech/EdgeSpeech.cs`，移植自 edge-tts。
 - **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。先从 GitHub 和镜像（`Mirrors`）拿清单（`ReleaseList`），只下变了的文件、没变的用硬链接，在 `UpdateFolder` 里拼成完整的一份；哪一步不成就改下整个的包（理由见 `docs/adr/0020`）。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
 - **卸载靠每个版本都带着的 `updater.exe`**：更新会换掉整个目录，留不住安装包放的卸载程序，所以安装包不放，入口直接写 `updater.exe --uninstall`；从 Pro 5 更新上来的由 `UninstallEntry` 在启动时改过去。它删掉整个文件夹，所以安装包遇到已经有东西的文件夹会在里面单独建一个。`tools/ci/try-install.ps1` 在 CI 上真的装一遍发布过的 Pro 5，更新成这一版、用安装包盖过去，再卸载。

@@ -14,23 +14,28 @@ internal sealed class Ui(Target target, string shots, string prefix)
     public void Start()
     {
         target.Start();
-        Window = Target.Wait("主窗口", target.MainWindow, 30);
-        Thread.Sleep(1200);
+        Opened();
     }
 
     /// <summary>再运行一次程序，让藏着的主窗口出来。</summary>
     public void Reopen()
     {
         target.Launch().WaitForExit();
-        Window = Target.Wait("主窗口", target.MainWindow, 30);
-        Thread.Sleep(1200);
+        Opened();
     }
 
     /// <summary>等程序自己退出又打开。</summary>
     public void Follow()
     {
         target.Follow();
+        Opened();
+    }
+
+    private void Opened()
+    {
         Window = Target.Wait("主窗口", target.MainWindow, 30);
+        Thread.Sleep(300);
+        Target.Wait("启动屏收起", () => !Exists("正在打开电教猫"));
         Thread.Sleep(1200);
     }
 
@@ -133,8 +138,12 @@ internal sealed class Ui(Target target, string shots, string prefix)
         type ??= ControlType.Button;
         Find(name, type);
         Settle(); // 刚打开的页面还没排好，这时还看不出它能滚
-        var place = TreeWalker.RawViewWalker.GetParent(Find(name, type));
-        while (place is not null && !(place.TryGetCurrentPattern(ScrollPattern.Pattern, out var found) && ((ScrollPattern)found).Current.VerticallyScrollable)) place = TreeWalker.RawViewWalker.GetParent(place);
+        var place = Scrollable();
+        for (var i = 0; i < 10 && place is null && IsCut(); i++) // 慢的机器上还要再等等
+        {
+            Thread.Sleep(200);
+            place = Scrollable();
+        }
         for (var percent = 0; place is not null && !IsWhole() && percent <= 100; percent += 10)
         {
             Scrolling(place).SetScrollPercent(ScrollPattern.NoScroll, percent);
@@ -144,8 +153,17 @@ internal sealed class Ui(Target target, string shots, string prefix)
         bool IsWhole() // 报告的位置只是看得见的那一块：碰到边就是被切掉了，整个滚出去的是空的
         {
             var (at, view) = (Find(name, type).Current.BoundingRectangle, place.Current.BoundingRectangle);
-            return !at.IsEmpty && at.Top > view.Top && at.Bottom < view.Bottom;
+            return !at.IsEmpty && at.Top > view.Top + 4 && at.Bottom < view.Bottom - 4; // 差一两个像素是取整来的，不是没被切
         }
+
+        AutomationElement? Scrollable()
+        {
+            var at = TreeWalker.RawViewWalker.GetParent(Find(name, type));
+            while (at is not null && !(at.TryGetCurrentPattern(ScrollPattern.Pattern, out var found) && ((ScrollPattern)found).Current.VerticallyScrollable)) at = TreeWalker.RawViewWalker.GetParent(at);
+            return at;
+        }
+
+        bool IsCut() => Find(name, type).Current.BoundingRectangle is var at && (at.IsEmpty || at.Bottom > target.Windows().First(w => w.Handle == Window).Rect.bottom - 14); // 窗口的矩形里有看不见的边
     }
 
     public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;

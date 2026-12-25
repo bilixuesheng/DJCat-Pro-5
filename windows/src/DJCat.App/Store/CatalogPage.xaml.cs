@@ -18,7 +18,6 @@ public sealed partial class CatalogPage : Page, IDisposable
     public CatalogPage()
     {
         InitializeComponent();
-        Dialogs.Bold(LocationBar);
         UpdatesIcon.Glyph = RefreshIcon.Glyph = IconLibrary.Glyph("SYNC");
         _installed = Lists.Show<InstalledPage>();
         _installed.Opened += app => Opened?.Invoke(app);

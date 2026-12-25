@@ -28,6 +28,27 @@ internal static class Previews
     /// <summary>整个主窗口，和真的一样大小、一样的卡片，停在主页上。</summary>
     public static FrameworkElement MainWindow(Services services, Bindings bindings) => Card(Shrunk(Home(services, bindings), 248));
 
+    /// <summary>软件图标出现的地方：启动屏、标题栏、任务栏，还有默认跟着它的托盘。</summary>
+    public static FrameworkElement AppIcon(Services services, Bindings bindings)
+    {
+        var splash = new Splash();
+        Follow(services, bindings, () => services.Icons.App, file => splash.Logo = file);
+        var row = new Grid { ColumnDefinitions = { new(), new() } };
+        foreach (var (window, caption) in ((FrameworkElement, string)[])[(Sized(new() { Children = { splash, CaptionButtons() } }, bindings), "启动时"), (Home(services, bindings), "运行时")])
+        {
+            var frame = Shrunk(window, 184);
+            frame.Margin = new(row.Children.Count == 0 ? 16 : 8, 16, row.Children.Count == 0 ? 8 : 16, 0);
+            var column = new StackPanel
+            {
+                Spacing = 6, Margin = new(0, 0, 0, 12),
+                Children = { frame, new TextBlock { Text = caption, Style = (Style)Application.Current.Resources["CaptionTextStyle"], HorizontalAlignment = HorizontalAlignment.Center } },
+            };
+            Grid.SetColumn(column, row.Children.Count);
+            row.Children.Add(column);
+        }
+        return Card(row, Taskbar(services, bindings));
+    }
+
     private static Grid Home(Services services, Bindings bindings)
     {
         var home = new HomePage();
@@ -36,7 +57,15 @@ internal static class Previews
             home.Dispose();
             Memory.LetGo(home);
         });
-        var window = Window(services, bindings, home);
+        var layout = new MainLayout { Page = home, Selected = MainLayout.Home };
+        layout.Follow(services.Settings.Personalization, bindings);
+        Follow(services, bindings, () => services.Icons.App, file => layout.Logo = file);
+        return Sized(new() { Children = { layout, CaptionButtons() } }, bindings);
+    }
+
+    /// <summary>跟着真的主窗口一样大。</summary>
+    private static Grid Sized(Grid window, Bindings bindings)
+    {
         XamlRoot? root = null;
         window.Loaded += (_, _) =>
         {
@@ -59,12 +88,6 @@ internal static class Previews
             _window = size;
             (window.Width, window.Height) = (size.Width, size.Height);
         }
-    }
-
-    /// <summary>软件图标出现的地方：标题栏、任务栏，还有默认跟着它的托盘。</summary>
-    public static FrameworkElement AppIcon(Services services, Bindings bindings)
-    {
-        return Card(Shrunk(Home(services, bindings), 184), Taskbar(services, bindings));
     }
 
     /// <summary>屏幕右下角：开着的托盘菜单，和指着图标时出现的提示文字。</summary>
@@ -146,15 +169,12 @@ internal static class Previews
         }
     }
 
-    private static Grid Window(Services services, Bindings bindings, UIElement page)
+    /// <summary>右上角三个按钮在真的窗口上是系统画的，这里补上。</summary>
+    private static StackPanel CaptionButtons()
     {
-        var layout = new MainLayout { Page = page, Selected = MainLayout.Home };
-        layout.Follow(services.Settings.Personalization, bindings);
-        Follow(services, bindings, () => services.Icons.App, file => layout.Logo = file);
-        // 右上角三个按钮是系统画的，这里补上。
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
         foreach (var glyph in "\uE921\uE922\uE8BB") buttons.Children.Add(new FontIcon { Glyph = glyph.ToString(), FontSize = 10, Width = 46, Height = 32 });
-        return new Grid { Children = { layout, buttons } };
+        return buttons;
     }
 
     private static Border Taskbar(Services services, Bindings bindings)

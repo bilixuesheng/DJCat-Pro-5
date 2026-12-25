@@ -1,4 +1,3 @@
-using DJCat.App.Shell;
 using DJCat.Core.AI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,7 +14,6 @@ public sealed partial class ConversionDialog : ContentDialog
     private ConversionDialog(FrameworkElement owner, string text)
     {
         InitializeComponent();
-        Dialogs.Bold(Problem);
         (XamlRoot, RequestedTheme) = (owner.XamlRoot, owner.ActualTheme);
         _live = new(Input, Glow);
         _quota = new(() => _result is null, Refresh);

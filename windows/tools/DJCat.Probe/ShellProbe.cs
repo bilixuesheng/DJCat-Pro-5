@@ -24,7 +24,13 @@ internal static class ShellProbe
         target.Start();
         var window = Target.Wait("主窗口", target.MainWindow, 30);
         Console.WriteLine($"启动到主窗口出现：{clock.ElapsedMilliseconds} ms");
-        Thread.Sleep(2000);
+        var opening = Screen.Capture();
+        opening.Save(Path.Combine(shots, "shell-splash.png"));
+        var place = Seen(window);
+        var icon = opening.Crop(place.left + place.Width / 2 - 48, place.top + place.Height / 2 - 48, place.left + place.Width / 2 + 48, place.top + place.Height / 2 + 48);
+        var rail = opening.Crop(place.left + 8, place.top + 56, place.left + 64, place.top + 180);
+        Check("一出来就是启动屏", Colors(icon) > 20 && Colors(rail) == 1, $"正中 {Colors(icon)} 种颜色，侧边栏 {Colors(rail)} 种");
+        Thread.Sleep(3000);
         var shot = Screen.Capture();
         shot.Save(Path.Combine(shots, "shell-dark.png"));
         var rect = target.Windows().First(w => w.Handle == window).Rect;
@@ -65,6 +71,8 @@ internal static class ShellProbe
     }
 
     /// <summary>窗口看得见的那一块，不算外面那圈看不见的边。</summary>
+    private static int Colors(Shot shot) => System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(shot.Pixels).ToArray().Distinct().Count();
+
     private static unsafe RECT Seen(nint window)
     {
         RECT seen;

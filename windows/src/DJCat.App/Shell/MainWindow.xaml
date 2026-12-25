@@ -10,6 +10,7 @@
             <!-- 盖在标题栏上，不在里面：标题栏整条都是拖动区，输入框那一块要另外让出来。 -->
             <AutoSuggestBox x:Name="SearchBox" TextBoxStyle="{StaticResource SearchTextBoxStyle}" QueryIcon="Find" UpdateTextOnSelect="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Visibility="Collapsed" TextChanged="OnSearch" QuerySubmitted="OnSearchSubmitted" />
             <StackPanel x:Name="Notices" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" MaxWidth="480" />
+            <local:Splash x:Name="Splash" />
         </Grid>
     </UserControl>
 </Window>

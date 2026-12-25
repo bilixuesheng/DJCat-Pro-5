@@ -14,6 +14,7 @@ public delegate bool Each(IntPtr window, IntPtr state);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint action, uint value, string text, uint flags);
+[DllImport("user32.dll")] static extern int ChangeDisplaySettingsW(byte[] mode, uint flags);
 [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr state);
 [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr state);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder name, int length);
@@ -21,6 +22,12 @@ public delegate bool Each(IntPtr window, IntPtr state);
 [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out RECT rect, int size);
 public struct RECT { public int Left, Top, Right, Bottom; }
 public static RECT Seen(IntPtr window) { DwmGetWindowAttribute(window, 9, out var rect, 16); return rect; } // 不含看不见的边
+public static int Resize(int width, int height)
+{
+    var mode = new byte[220]; // DEVMODEW，只填大小、用到哪几项和宽高
+    foreach (var (at, value) in new[] { (68, 220), (72, 0x180000), (172, width), (176, height) }) BitConverter.GetBytes(value).CopyTo(mode, at);
+    return ChangeDisplaySettingsW(mode, 0);
+}
 public static IntPtr Tray(int process)
 {
     var found = IntPtr.Zero;
@@ -69,6 +76,9 @@ function Start-App([string]$folder) {
     $process
 }
 
+Write-Host "换成 1920 × 1080：$([Native.User]::Resize(1920, 1080))"
+Start-Sleep -Seconds 2
+
 # 花的壁纸和透明效果：看得出菜单透不透。这种机器没有显卡，DWM 默认不画模糊，要它照画。
 $wallpaper = Join-Path $env:RUNNER_TEMP 'wallpaper.bmp'
 $picture = New-Object System.Drawing.Bitmap 1920, 1080
@@ -83,11 +93,14 @@ Set-ItemProperty $themes EnableTransparency 1 -Type DWord
 Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' ForceEffectMode 2 -Type DWord
 Stop-Process -Name dwm -Force
 Start-Sleep -Seconds 8
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep -Seconds 1
 Save-Screen 'desktop'
 
 $zip = Join-Path $env:RUNNER_TEMP 'pro5.zip'
 Invoke-WebRequest "https://github.com/bilixuesheng/DJCat-Pro-5/releases/download/v$version/DJCat-Pro-v$version-Windows-x86_64.zip" -OutFile $zip
-Expand-Archive $zip "$env:RUNNER_TEMP\pro5"
+7z x $zip "-o$env:RUNNER_TEMP\pro5" -y | Out-Null # Pro 5 的包用 LZMA 压的，.NET 解不开
+if ($LASTEXITCODE) { throw '解不开 Pro 5 的包' }
 $old = (Get-ChildItem "$env:RUNNER_TEMP\pro5" -Recurse -Filter djcat.exe | Select-Object -First 1).DirectoryName
 
 # 数字是侧边栏上的按钮：0、1 从上数，-1、-2 从下数，两边排得一样；别的照字点。

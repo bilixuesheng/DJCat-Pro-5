@@ -90,6 +90,12 @@ internal static class HomeProbe
         ui.Tap("保存", ControlType.Button);
         ui.Find("至少添加一个动作");
         ui.Tap("添加动作", ControlType.Button);
+        Thread.Sleep(1000);
+        if (!ui.Exists("执行 Shell 命令"))
+        {
+            Console.WriteLine("第一下没点开：提示条刚出来，把按钮顶下去了");
+            ui.Tap("添加动作", ControlType.Button);
+        }
         ui.Save("action-kinds");
         ui.Tap("执行 Shell 命令", ControlType.MenuItem);
         ui.Tap("添加", ControlType.Button);
