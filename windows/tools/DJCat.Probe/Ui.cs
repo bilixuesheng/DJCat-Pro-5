@@ -147,6 +147,11 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Settle(); // 刚打开的页面还没排好
         for (var i = 0; i < 5 && !IsShown(); i++) Thread.Sleep(200); // 慢的机器上还要再等等
         if (IsShown()) return;
+        if (Scrollers().All(s => !Scrolling(s).Current.VerticallyScrollable) && !Find(name, type).Current.BoundingRectangle.IsEmpty)
+        {
+            Console.WriteLine($"没有能滚的地方，照点“{name}”，那里是 {string.Join(" 和 ", Hits())}；{Areas()}");
+            return;
+        }
         var (x, y) = Beside();
         for (var i = 0; i < 5; i++) Turn(10);
         for (var i = 0; i < 40; i++)
@@ -154,13 +159,13 @@ internal sealed class Ui(Target target, string shots, string prefix)
             if (IsShown()) return;
             Turn(-1);
         }
-        throw new ProbeFailed($"滚到底也没露出“{name}”，它在 {Find(name, type).Current.BoundingRectangle}，滚轮在 {x},{y}；{Areas()}");
+        throw new ProbeFailed($"滚到底也没露出“{name}”，它在 {Find(name, type).Current.BoundingRectangle}，滚轮在 {x},{y}，那里是 {string.Join(" 和 ", Hits())}；{Areas()}");
 
         // 指针放在滚动区左边的空白上，免得转到控件的数。系统报告的滚动区有时不全，那就放在控件左边。
         (int X, int Y) Beside()
         {
             var at = Find(name, type).Current.BoundingRectangle;
-            var place = Scrollers().Where(s => Scrolling(s).Current.VerticallyScrollable).Select(s => s.Current.BoundingRectangle).LastOrDefault(r => at.IsEmpty || (r.Left <= at.Left && r.Right >= at.Right));
+            var place = View(at);
             if (place is { IsEmpty: false, Width: > 0 }) return ((int)place.Left + 6, (int)(place.Top + place.Height / 2));
             Console.WriteLine($"“{name}”在 {at}，没露全，却找不到装着它的滚动区：{Areas()}");
             var window = target.Windows().First(w => w.Handle == Window).Rect;
@@ -173,21 +178,40 @@ internal sealed class Ui(Target target, string shots, string prefix)
             Settle(); // 滚动带动画，途中的位置不算数
         }
 
-        // 上下两边碰到的都是它，才算整个露出来：报告的位置里可能有被对话框的按钮盖住的一截。
+        // 上下两边碰到的都是它，才算整个露出来：报告的位置里可能有被对话框的按钮盖住的一截。下拉框报告的位置比看得见的四周各大 4 像素，所以往里收。
+        // 只碰到最外层的窗格时说明不了什么，拿位置和滚动区比。
         bool IsShown()
+        {
+            var hits = Hits();
+            if (hits.All(h => h == name)) return true;
+            var at = Find(name, type).Current.BoundingRectangle;
+            return hits.All(h => h.StartsWith('?')) && View(at) is var view && at.Top >= view.Top - 4 && at.Bottom <= view.Bottom + 4;
+        }
+
+        System.Windows.Rect View(System.Windows.Rect at) => Scrollers().Where(s => Scrolling(s).Current.VerticallyScrollable).Select(s => s.Current.BoundingRectangle).LastOrDefault(r => at.IsEmpty || (r.Left <= at.Left && r.Right >= at.Right));
+
+        // 离上下两边不远的两点碰到了什么；碰到它或它里面的东西都算它。
+        string[] Hits()
         {
             var control = Find(name, type);
             var at = control.Current.BoundingRectangle;
-            return !at.IsEmpty && Touches(at.Top + 3) && Touches(at.Bottom - 3);
+            if (at.IsEmpty) return ["没有位置"];
+            var inset = Math.Min(8, at.Height / 3);
+            return [At(at.Top + inset), At(at.Bottom - inset)];
 
-            bool Touches(double height)
+            string At(double height)
             {
                 AutomationElement? hit;
                 try { hit = AutomationElement.FromPoint(new(at.Left + at.Width / 2, height)); }
-                catch (Exception e) when (e is ElementNotAvailableException or System.Runtime.InteropServices.COMException) { return false; }
+                catch (Exception e) when (e is ElementNotAvailableException or System.Runtime.InteropServices.COMException) { return e.Message; }
+                var met = new List<string>();
+                if (hit?.Current.ControlType is { } kind && (kind == ControlType.Pane || kind == ControlType.Window)) return $"?{hit.Current.ClassName}“{hit.Current.Name}”";
                 for (var i = 0; i < 6 && hit is not null; i++, hit = TreeWalker.RawViewWalker.GetParent(hit))
-                    if (hit == control) return true;
-                return false;
+                {
+                    if (hit == control || (hit.Current.ControlType == type && hit.Current.BoundingRectangle == at)) return name;
+                    met.Add($"{hit.Current.ClassName}“{hit.Current.Name}”");
+                }
+                return string.Join(" < ", met);
             }
         }
     }
