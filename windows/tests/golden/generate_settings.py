@@ -22,12 +22,13 @@ from app.view.components.window_background import closeButtonColors  # noqa: E40
 
 cfg = module.cfg
 DROPPED_GROUPS = {"Experimental", "QFluentWidgets"}
+DROPPED = {"ReceiveWinUIPreview"}  # 只在 Pro 5 里有用
 
 
 def items():
     for name in dir(type(cfg)):
         item = getattr(type(cfg), name)
-        if isinstance(item, ConfigItem) and item.group not in DROPPED_GROUPS:
+        if isinstance(item, ConfigItem) and item.group not in DROPPED_GROUPS and item.name not in DROPPED:
             yield item
 
 

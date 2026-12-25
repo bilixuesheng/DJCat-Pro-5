@@ -3,7 +3,9 @@ using DJCat.App.Shell;
 using DJCat.Core.Home;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace DJCat.App.Credits;
 
@@ -65,7 +67,12 @@ public sealed partial class CreditsPage : Page, IReleasable
 
     private static Grid Row(Entry entry)
     {
-        var portrait = new PersonPicture { Width = 34, Height = 34, ProfilePicture = new BitmapImage(new($"ms-appx:///Assets/Support/{entry.Avatar}")) { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = 34 } };
+        // 不用 PersonPicture：它在透明的图片后面垫一层灰底。
+        var portrait = new Ellipse
+        {
+            Width = 34, Height = 34, VerticalAlignment = VerticalAlignment.Center,
+            Fill = new ImageBrush { Stretch = Stretch.UniformToFill, ImageSource = new BitmapImage(new($"ms-appx:///Assets/Support/{entry.Avatar}")) { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = 34 } },
+        };
         var text = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,

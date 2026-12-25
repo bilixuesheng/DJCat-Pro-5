@@ -301,11 +301,12 @@ public sealed partial class MainWindow : Window
     internal void Notify(InfoBarSeverity severity, string title, string message, int seconds = 5) => Notify(severity, title, message, seconds, null);
 
     /// <param name="button">提示里的按钮。</param>
-    internal void Notify(InfoBarSeverity severity, string title, string message, int seconds, Button? button)
+    internal async void Notify(InfoBarSeverity severity, string title, string message, int seconds, Button? button)
     {
         var bar = new InfoBar { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true };
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
+        await _uncovered.Task; // 启动屏还盖着时不算时间：慢的电脑上等它收起，提示已经没了
         Ticker.After(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
     }
 
@@ -403,6 +404,7 @@ public sealed partial class MainWindow : Window
     }
 
     private bool _isStarted;
+    private readonly TaskCompletionSource _uncovered = new(); // 启动屏收起了
 
     /// <summary>显示并带到最前面。</summary>
     public void Open()
@@ -435,7 +437,11 @@ public sealed partial class MainWindow : Window
         await Drawn();
         if (Content is null) return;
         Splash.Opacity = 0;
-        Ticker.After(TimeSpan.FromMilliseconds(200), () => Splash.Visibility = Visibility.Collapsed);
+        Ticker.After(TimeSpan.FromMilliseconds(200), () =>
+        {
+            Splash.Visibility = Visibility.Collapsed;
+            _uncovered.SetResult();
+        });
 
         async Task Covered()
         {

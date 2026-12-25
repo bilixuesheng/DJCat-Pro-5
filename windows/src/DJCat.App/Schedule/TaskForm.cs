@@ -9,12 +9,12 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace DJCat.App.Schedule;
 
-/// <summary>一条任务的表单，一行一项，分成“什么时候”和“做什么”。新建对话框里每行各成一张卡，展开的任务里只画分割线。</summary>
+/// <summary>一条任务的表单，一行一项，名字、说明和顺序照 Pro 5。新建对话框里每行各成一张卡，展开的任务里只画分割线。</summary>
 internal abstract class TaskForm<T> where T : ScheduledTask
 {
     protected const string EveryWeek = "选择在一周中的哪几天执行";
     private static readonly string[] DayNames = ["一", "二", "三", "四", "五", "六", "日"];
-    private readonly List<(FrameworkElement Content, Func<bool> Applies, bool IsHeading)> _rows = [];
+    private readonly List<(FrameworkElement Content, Func<bool> Applies)> _rows = [];
     private readonly List<(Border Row, Func<bool> Applies)> _laid = [];
     private bool _ready;
 
@@ -35,10 +35,9 @@ internal abstract class TaskForm<T> where T : ScheduledTask
     public StackPanel Lay(string rowStyle, double spacing)
     {
         var column = new StackPanel { Spacing = spacing };
-        foreach (var (content, applies, isHeading) in _rows)
+        foreach (var (content, applies) in _rows)
         {
-            var row = new Border { Child = content };
-            if (!isHeading) row.Style = (Style)Application.Current.Resources[rowStyle];
+            var row = new Border { Child = content, Style = (Style)Application.Current.Resources[rowStyle] };
             _laid.Add((row, applies));
             column.Children.Add(row);
         }
@@ -64,10 +63,7 @@ internal abstract class TaskForm<T> where T : ScheduledTask
     protected void Add(string icon, string title, FrameworkElement control, string description, Func<bool>? applies = null) => Add(new SettingCard(icon, title, description, control).Compact(), applies);
 
     /// <summary>占满一整行的内容。</summary>
-    protected void Add(FrameworkElement content, Func<bool>? applies = null) => _rows.Add((content, applies ?? (() => true), false));
-
-    /// <summary>下面几行说的是什么。</summary>
-    protected void Group(string title) => _rows.Add((new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextStyle"], Margin = new(16, 16, 16, 4) }, () => true, true));
+    protected void Add(FrameworkElement content, Func<bool>? applies = null) => _rows.Add((content, applies ?? (() => true)));
 
     protected TextBox Line(string name, string text, string placeholder)
     {

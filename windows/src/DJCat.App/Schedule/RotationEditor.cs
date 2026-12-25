@@ -124,7 +124,7 @@ internal sealed partial class RotationEditor : Grid
             if (e.EffectiveViewport.IsEmpty || e.BringIntoViewDistanceY > Ahead) return;
             row.EffectiveViewportChanged -= Fill;
             var handle = new Border { Style = (Style)Application.Current.Resources["DragHandleStyle"], Child = CardFace.Glyph("MOVE", 16) };
-            ToolTipService.SetToolTip(handle, "拖动调整顺序");
+            ToolTipService.SetToolTip(handle, "拖动调整图片顺序");
             row.Child = Content(row, path, handle);
             _rows.MakeDraggable(row, handle);
         }

@@ -38,7 +38,6 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
         Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：打开课程表"), "设置该自动任务的标题");
         _name.MaxLength = HomeCardTask.LongestName;
 
-        Group("什么时候");
         Add("HISTORY", "触发时机", _trigger = Choice("触发时机", HomeCardTask.TriggerNames, (int)task.Trigger, 180), "选择固定时间、软件行为、间隔时间或进程守护");
         Add("APPLICATION", "软件行为", _event = Choice("软件行为", HomeCardTask.EventNames, (int)task.Event, 220), "选择触发任务的软件行为", () => Trigger == TaskTrigger.Software);
         Add("ALBUM", "执行时间", _time = Clock("执行时间", task.Time), "设置触发任务的具体时间", () => Trigger == TaskTrigger.Time);
@@ -52,7 +51,6 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
         Add("CALENDAR", "起始日期", _startDate, "间隔从这一天开始算", () => Trigger == TaskTrigger.Interval);
         Add("ALBUM", "起始时间", _startTime = Clock("起始时间", task.Interval.Start.TimeOfDay), "没开时错过的，下次打开补一次", () => Trigger == TaskTrigger.Interval);
 
-        Group("做什么");
         (var program, _program) = Settled("守护程序", task.Program.Path, "要一直开着的 .exe", PickFile(".exe"), path => Program(path).Problem(Others, HomeTaskRunner.Exists));
         Add("APPLICATION", "守护程序", program, "电教猫运行期间，它一不在就把它重新打开", () => Trigger == TaskTrigger.Guard);
         (var arguments, _arguments) = Settled("启动参数", task.Program.Arguments, "可选，例如 --tray");
