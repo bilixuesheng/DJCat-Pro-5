@@ -3,7 +3,6 @@ using System.IO;
 using System.Text.Json.Nodes;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace DJCat.Probe;
 
@@ -25,7 +24,13 @@ internal static class ShellProbe
         target.Start();
         var window = Target.Wait("主窗口", target.MainWindow, 30);
         Console.WriteLine($"启动到主窗口出现：{clock.ElapsedMilliseconds} ms");
-        Thread.Sleep(2000);
+        var opening = Screen.Capture();
+        opening.Save(Path.Combine(shots, "shell-splash.png"));
+        var place = Seen(window);
+        var icon = opening.Crop(place.left + place.Width / 2 - 48, place.top + place.Height / 2 - 48, place.left + place.Width / 2 + 48, place.top + place.Height / 2 + 48);
+        var rail = opening.Crop(place.left + 8, place.top + 56, place.left + 64, place.top + 180);
+        Check("一出来就是启动屏", Colors(icon) > 20 && Colors(rail) == 1, $"正中 {Colors(icon)} 种颜色，侧边栏 {Colors(rail)} 种");
+        Thread.Sleep(3000);
         var shot = Screen.Capture();
         shot.Save(Path.Combine(shots, "shell-dark.png"));
         var rect = target.Windows().First(w => w.Handle == window).Rect;
@@ -66,6 +71,8 @@ internal static class ShellProbe
     }
 
     /// <summary>窗口看得见的那一块，不算外面那圈看不见的边。</summary>
+    private static int Colors(Shot shot) => System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(shot.Pixels).ToArray().Distinct().Count();
+
     private static unsafe RECT Seen(nint window)
     {
         RECT seen;
@@ -80,17 +87,10 @@ internal static class ShellProbe
         Thread.Sleep(500);
     }
 
-    /// <summary>像资源管理器那样告诉托盘图标“右键点了”，再用键盘选最后一项。</summary>
     public static void QuitFromTray(Target target)
     {
-        var tray = Target.Wait("托盘", () => (nint)Tray(), 15);
-        PInvoke.PostMessage(new HWND(tray), PInvoke.WM_APP + 1, new WPARAM((nuint)(200 << 16 | 200)), new LPARAM((nint)PInvoke.WM_CONTEXTMENU));
-        Thread.Sleep(700);
-        Input.Key(VIRTUAL_KEY.VK_UP);
-        Input.Key(VIRTUAL_KEY.VK_RETURN);
+        TrayProbe.Choose(TrayProbe.Open(target), "退出程序");
         Check("从托盘退出", target.Process.WaitForExit(10000) && target.Process.ExitCode == 0, target.Process.HasExited ? $"退出代码 {target.Process.ExitCode}" : "还在运行");
-
-        static unsafe nint Tray() => (nint)PInvoke.FindWindow("DJCatPro6Tray", null).Value;
     }
 
     /// <summary>不对的先记下来，接着往下查：一次跑完能看到所有问题。</summary>

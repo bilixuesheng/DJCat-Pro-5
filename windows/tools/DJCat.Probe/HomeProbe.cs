@@ -64,7 +64,7 @@ internal static class HomeProbe
         Thread.Sleep(400);
         ui.Save("dragging");
         Touch.Up();
-        Target.Wait("手指拖完的顺序存盘", () => Order() == "考试倒计时,全屏投送,custom:write,app:somewhere,custom:fail,全屏时钟,定时播报");
+        Target.Wait("手指拖完的顺序存盘", () => Order() == "考试倒计时,全屏投送,custom:write,app:somewhere,custom:fail,全屏时钟,定时播报,自动任务,定时关机");
         Thread.Sleep(400);
         Check("卡片落在第二格", Math.Abs(Box("全屏投送").Left - b.Left) <= 1, $"{Box("全屏投送").Left} / {b.Left}");
         var c = Box("考试倒计时");
@@ -79,7 +79,7 @@ internal static class HomeProbe
         Input.Nudge();
         Thread.Sleep(200);
         Input.Up();
-        Target.Wait("鼠标拖完的顺序存盘", () => Order() == "全屏投送,考试倒计时,custom:write,app:somewhere,custom:fail,全屏时钟,定时播报");
+        Target.Wait("鼠标拖完的顺序存盘", () => Order() == "全屏投送,考试倒计时,custom:write,app:somewhere,custom:fail,全屏时钟,定时播报,自动任务,定时关机");
 
         // 新建一张：Shell 动作，图标从系统的 DLL 里选。
         ui.Tap("新建主页卡片", ControlType.Button);
@@ -88,12 +88,25 @@ internal static class HomeProbe
         ui.Type("简介", "由探测新建");
         ui.Save("form");
         ui.Tap("保存", ControlType.Button);
-        ui.Find("请输入程序或命令");
-        ui.Tap("编辑动作", ControlType.Button);
-        ui.Pick("动作类型", "执行 Shell 命令");
+        ui.Find("至少添加一个动作");
+        ui.Tap("添加动作", ControlType.Button);
+        Thread.Sleep(1000);
+        if (!ui.Exists("执行 Shell 命令"))
+        {
+            Console.WriteLine("第一下没点开：提示条刚出来，把按钮顶下去了");
+            ui.Tap("添加动作", ControlType.Button);
+        }
+        ui.Save("action-kinds");
+        ui.Tap("执行 Shell 命令", ControlType.MenuItem);
+        ui.Tap("添加", ControlType.Button);
+        ui.Find("请输入 Shell 命令");
+        ui.Type("命令", "exit 1");
+        ui.Tap("添加", ControlType.Button);
+        ui.Tap("编辑动作：执行 Shell 命令", ControlType.Button);
         ui.Type("命令", "exit 0");
         ui.Save("action");
         ui.Tap("保存", ControlType.Button);
+        ui.Save("form-filled");
         ui.Tap("选择图标", ControlType.Button);
         ui.Save("icons");
         ui.Pick("图标来源", "ICO / EXE / DLL");
@@ -103,7 +116,7 @@ internal static class HomeProbe
         ui.Tap("图标 5");
         ui.Save("dll-icons");
         ui.Tap("选择", ControlType.Button);
-        ui.Find("动作列表");
+        ui.Find("点卡片时做什么");
         ui.Tap("保存", ControlType.Button);
         var saved = Target.Wait("新卡片存盘", () => (ui.Saved("HomePage", "CustomCards") as JsonArray)?.FirstOrDefault(x => (string?)x?["title"] == "探测卡片"));
         var icon = Path.Combine(target.Data, "HomeCardIcons", (string?)saved["icon"]?["file"] ?? "没有");

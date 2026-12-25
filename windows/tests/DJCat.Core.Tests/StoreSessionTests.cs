@@ -206,7 +206,8 @@ public sealed class StoreSessionTests : IDisposable, IMessages
     public async Task PinnedCardsAppearOnTheHomePageAndOpen()
     {
         SynchronizationContext.SetSynchronizationContext(new OneAtATime()); // 图片下好时改的是同一份设置，程序里它们都在界面线程上
-        var board = new HomeBoard(_settings.HomePage, new HashSet<string>());
+        _settings.HomePage.VisibleDefaultCards.Value = new([]);
+        var board = new HomeBoard(_settings.HomePage);
         var app = await Installed();
         _session.TogglePin(app);
         _session.TogglePin(app, app.Presets[0]);

@@ -167,6 +167,7 @@ internal static partial class TimersProbe
         ui.Tap("时间", ControlType.Button);
         Thread.Sleep(3000); // 等第一次校时有结果
         ui.Save("settings");
+        Check("说得出同步得怎么样", new[] { "上次同步", "同步失败", "正在同步", "未同步" }.Any(ui.Says));
         Check("只开着校时：两种时间", Times(ui.Window).Count == 2, string.Join(" ", Times(ui.Window)));
         var first = Times(ui.Window);
         Thread.Sleep(2100);
@@ -233,6 +234,8 @@ internal static partial class TimersProbe
     {
         var button = Target.Wait($"确认框里的“{yes}”", () => target.Windows().SelectMany(w => AutomationElement.FromHandle(w.Handle).FindAll(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, yes), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))).Cast<AutomationElement>())
             .MinBy(b => b.Current.BoundingRectangle.Bottom));
+        Thread.Sleep(300); // 弹出来的动画自动化接口看不见，位置从头到尾都一样
+        for (var last = default(System.Windows.Rect); last != button.Current.BoundingRectangle; Thread.Sleep(100)) last = button.Current.BoundingRectangle; // 还在弹出来
         var (x, y) = Ui.Center(button);
         Input.Click(x, y);
     }

@@ -21,6 +21,7 @@ internal static class DataProbe
             File.WriteAllBytes(path, new byte[300_000]);
             if (path.EndsWith(".log")) File.SetLastWriteTimeUtc(path, new(2020, 1, 1));
         }
+        TrayProbe.SaveRed(kept); // 真的图片：横幅显示着它，搬数据时也不能占着
         File.WriteAllText(target.SettingsFile, $$$"""{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝"}, "HomePage": {"SchemaVersion": 3}, "Software": {"Geometry": "300,60,1100,900"}, "Banner": {"BannerImagePath": {{{System.Text.Json.JsonSerializer.Serialize(kept)}}} }, "Broadcast": {"LastBroadcast": {"title": "旧", "content": "![](粘贴图片/a.png)", "isMarkdown": true, "active": false} } }""");
         var ui = new Ui(target, shots, "data");
         ui.Start();
@@ -100,13 +101,14 @@ internal static class DataProbe
         Section("应用");
         ui.Save("installed");
 
-        // 数据多到要抄一会儿：出系统的进度窗口，能取消，取消了还是原来那样。
+        // 数据多到要抄一会儿：进度就在主窗口里，能取消，取消了还是原来那样。
         var large = Path.Combine(user, "大文件");
         using (var file = File.Create(large)) file.SetLength(6L << 30);
         Ask("切换到便携版");
-        var progress = Target.Wait("进度窗口", () => target.Windows().FirstOrDefault(w => w.Title == "电教猫 Pro 6" && w.Handle != ui.Window).Handle, 30);
+        ui.Find("正在切换到便携版");
+        Thread.Sleep(300);
         ui.Save("switching");
-        ((InvokePattern)Target.Find(progress, "取消", ControlType.Button).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        ui.Tap("取消", ControlType.Button);
         ui.Follow();
         Check("取消了就还在用户目录", !Directory.Exists(target.Data) && !Directory.Exists(target.Data + ".migrating") && File.Exists(large));
         File.Delete(large);

@@ -47,7 +47,12 @@ public sealed class AppHost : IAppHost
 
     public void Open(string address) => ActionRunner.Open(address);
 
-    public bool IsRunningUnder(string folder) => Processes.Under(folder).Count > 0;
+    public void Link(string source, string target)
+    {
+        if (!PInvoke.CreateHardLink(target, source)) File.Copy(source, target);
+    }
+
+    public IReadOnlyList<string> ProgramsUnder(string folder) => [.. Processes.Under(folder).Select(p => p.Program)];
 
     public IReadOnlyList<Survivor> CloseUnder(string folder) => Processes.CloseUnder(folder);
 

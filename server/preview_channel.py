@@ -31,8 +31,8 @@ except ImportError:
 
 # 仓库写死、不做成可配置，理由与 Server Update 相同：后台密码泄露时换不了更新来源。
 _RELEASES = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=30"
-PACKAGE_NAME = "DJCat-Pro-6.zip"
-_TAG = re.compile(r"v?(\d+)\.(\d+)\.(\d+)-pre\.(\d+)")
+PACKAGE_NAME = "DJCat-Pro-{tag}-Windows-x86_64.zip"
+_TAG = re.compile(r"v?(\d+)\.(\d+)\.(\d+)-(pre|rc)\.(\d+)")
 FIRST_MAJOR = 6
 SYNC_INTERVAL = 60 * 60
 _WAKE_INTERVAL = 5 * 60
@@ -74,8 +74,8 @@ class Storage:
 
 
 def _versionKey(version):
-    match = _TAG.fullmatch(version)
-    return tuple(int(part) for part in match.groups())
+    major, minor, patch, stage, number = _TAG.fullmatch(version).groups()
+    return int(major), int(minor), int(patch), stage, int(number)  # "pre" 排在 "rc" 前面
 
 
 def newestPreview(releases):
@@ -90,7 +90,8 @@ def newestPreview(releases):
             or release.get("draft")
         ):
             continue
-        asset = next((a for a in release.get("assets") or () if a.get("name") == PACKAGE_NAME), None)
+        name = PACKAGE_NAME.format(tag=match.group(0))
+        asset = next((a for a in release.get("assets") or () if a.get("name") == name), None)
         # 上传到一半的附件 state 不是 uploaded；没有 digest 就没法核对下载的内容。
         if asset is None or asset.get("state") != "uploaded":
             continue
@@ -471,7 +472,7 @@ def registerPreviewChannel(
             configured=storage is not None,
             problem=problem,
             repository=REPOSITORY,
-            package_name=PACKAGE_NAME,
+            package_name=PACKAGE_NAME.format(tag="v<版本>"),
         )
 
     @blueprint.post("/storage")

@@ -10,7 +10,7 @@ namespace DJCat.Core.Network;
 public readonly record struct DownloadProgress(long Received, long Total, long BytesPerSecond, int Connections);
 
 /// <summary>
-/// 下载一个文件：服务器支持时分段，先开 8 条连接，速度稳住了再加；全程 HTTPS。整个失败了重来三次。
+/// 下载一个文件：服务器支持时分段，先开 8 条连接，速度稳住了再加；全程 HTTPS。整个失败了默认重来三次。
 /// 先写进 <c>.part</c>，核对过才换成 <paramref name="target"/>；失败或取消时两个都不留。
 /// 分段和加速的做法来自 Ghost Downloader 3（GPL-3.0）。
 /// </summary>
@@ -19,13 +19,15 @@ public readonly record struct DownloadProgress(long Received, long Total, long B
 /// <param name="sha256">小写的十六进制；null 是不核对。</param>
 public sealed class Download(HttpClient http, string address, string target, Action<string> check, long limit = long.MaxValue, string? sha256 = null)
 {
-    public const int Connections = 8, MostConnections = 256, Retries = 3;
+    public const int Connections = 8, MostConnections = 256;
     private const int ChunkSize = 64 * 1024, PieceAttempts = 3;
     private static readonly TimeSpan ReportEvery = TimeSpan.FromMilliseconds(50);
 
     /// <summary>所有下载加起来最多 64 条连接。</summary>
     private static readonly SemaphoreSlim Shared = new(64);
     internal SemaphoreSlim Slots { get; init; } = Shared;
+    /// <summary>整个失败了再来几次。</summary>
+    public int Retries { get; init; } = 3;
     internal TimeSpan RetryWait { get; init; } = TimeSpan.FromSeconds(1);
 
     private readonly string _partial = target + ".part";

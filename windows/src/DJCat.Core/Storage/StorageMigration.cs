@@ -4,7 +4,7 @@ using DJCat.Core.Settings;
 namespace DJCat.Core.Storage;
 
 /// <summary>
-/// Storage Migration：把整个 App Data Directory 搬到另一种存储模式的位置。在退出的最后、设置和日志都写完关掉以后做；
+/// Storage Migration：把整个 App Data Directory 搬到另一种存储模式的位置。设置和日志都写完关掉以后才做；
 /// 之后谁也不能再往旧位置写，不然程序旁边又有了 <c>DJCatPro</c>，下次启动还是便携版。
 /// </summary>
 /// <remarks>

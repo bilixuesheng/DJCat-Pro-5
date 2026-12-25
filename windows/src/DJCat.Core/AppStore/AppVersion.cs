@@ -9,6 +9,9 @@ public static partial class AppVersion
     /// <summary>有一边是空的就不算新。</summary>
     public static bool IsNewer(string candidate, string current) => candidate.Length > 0 && current.Length > 0 && Compare(candidate, current) > 0;
 
+    /// <summary>正式版之前的预览。</summary>
+    public static bool IsPreview(string version) => Key(version).Rank == 0;
+
     public static int Compare(string a, string b)
     {
         var ((coreA, rankA, suffixA), (coreB, rankB, suffixB)) = (Key(a), Key(b));

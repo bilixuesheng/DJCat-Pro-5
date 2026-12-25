@@ -10,9 +10,8 @@ public sealed record HomeCard(string Key, HomeCardSource Source, string Title, s
 
 /// <summary>
 /// 主页有哪些卡片、按什么顺序，以及对它们的改动；设置是唯一的来源，这里不另存一份。
-/// 顺序里认不出的卡片（这个版本还没有的功能）留在原来的位置，不因为别的改动而丢。
+/// 顺序里认不出的卡片（别的版本才有的功能）留在原来的位置，不因为别的改动而丢。
 /// </summary>
-/// <param name="ready">这个版本已经有的 Default Home Card；其余的不出现。</param>
 public sealed class HomeBoard
 {
     public static readonly HomeCard[] Defaults =
@@ -26,11 +25,10 @@ public sealed class HomeBoard
     ];
 
     private readonly HomePageSettings _settings;
-    private readonly HomeCard[] _ready;
 
-    public HomeBoard(HomePageSettings settings, IReadOnlySet<string> ready)
+    public HomeBoard(HomePageSettings settings)
     {
-        (_settings, _ready) = (settings, [.. Defaults.Where(c => ready.Contains(c.Key))]);
+        _settings = settings;
         // 补上的 ID 要存下来，不然每次启动都是另一张卡片。
         CustomCards = CustomCard.ReadAll(settings.CustomCards.Value.Node());
         SaveCustomCards();
@@ -53,7 +51,7 @@ public sealed class HomeBoard
     public IReadOnlyList<HomeCard> Cards { get; private set; }
     public EquatableList<CustomCard> CustomCards { get; private set; }
     /// <summary>移除了、可以加回来的 Default Home Card。</summary>
-    public IEnumerable<HomeCard> Removed => _ready.Where(c => !_settings.VisibleDefaultCards.Value.Contains(c.Key));
+    public IEnumerable<HomeCard> Removed => Defaults.Where(c => !_settings.VisibleDefaultCards.Value.Contains(c.Key));
     public event Action? Changed;
 
     public CustomCard? Custom(string key) => CustomCards.FirstOrDefault(c => c.Key == key);
@@ -106,7 +104,7 @@ public sealed class HomeBoard
 
     private HomeCard[] Read()
     {
-        var cards = _ready.Where(c => _settings.VisibleDefaultCards.Value.Contains(c.Key))
+        var cards = Defaults.Where(c => _settings.VisibleDefaultCards.Value.Contains(c.Key))
             .Concat(CustomCards.Select(c => new HomeCard(c.Key, HomeCardSource.Custom, c.Title, c.Description, c.Icon)))
             .Concat(PinnedCard.ReadAll(_settings.PinnedApplicationCards.Value).Select(c => new HomeCard(c.Key, HomeCardSource.Application, c.Title, c.Description, new(IconLibrary.Fallback, File.Exists(c.IconPath) ? c.IconPath : null)))).ToList();
         var order = _settings.CardOrder.Value.Distinct().ToList();

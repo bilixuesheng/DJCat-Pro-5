@@ -1,12 +1,13 @@
 using DJCat.Core.Settings;
 using DJCat.Core.Theming;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
 namespace DJCat.App.Shell;
 
-/// <summary>深浅主题和 Theme Color。窗口经 <see cref="Apply(FrameworkElement)"/> 跟着换，当场生效。</summary>
+/// <summary>深浅主题、Theme Color 和 App Font。窗口经 <see cref="Follow"/> 跟着换，当场生效。</summary>
 public sealed class Theme
 {
     // WinUI 控件的强调色都经这几支画笔，控件自己的资源只是它们的别名，改画笔的颜色就当场换了全部控件。
@@ -22,41 +23,71 @@ public sealed class Theme
         ("SystemFillColorAttentionBrush", (p, dark) => p.Primary(dark)),
     ];
 
-    private readonly PersonalizationSettings _settings;
-    private readonly List<WeakReference<FrameworkElement>> _roots = [];
+    // 控件的样式都从这里取字体。
+    /// <summary>界面只有中文。每扇窗口和对话框都要说明，不然非中文的 Windows 会给一部分汉字挑日文字体，同一个词里粗细不一。</summary>
+    public const string Language = "zh-CN";
+    private const string FontKey = "ContentControlThemeFontFamily";
 
-    public Theme(PersonalizationSettings settings)
+    private readonly PersonalizationSettings _settings;
+    private readonly AppFont _font;
+    private readonly List<WeakReference<Control>> _roots = [];
+
+    public Theme(PersonalizationSettings settings, AppFont font)
     {
-        _settings = settings;
+        (_settings, _font) = (settings, font);
         settings.ThemeMode.Changed += _ => EachRoot(Apply);
         settings.ThemeColorPreset.Changed += _ => ApplyColor();
         settings.CustomThemeColor.Changed += _ => ApplyColor();
+        font.Changed += ApplyFont;
         ApplyColor();
+        ApplyFont();
     }
 
     /// <summary>Theme Color 换了之后；自己画的东西据此重画。</summary>
     public event Action? ColorChanged;
 
+    /// <summary>App Font 换了之后；按字体量过尺寸的东西据此重算。</summary>
+    public event Action? FontChanged;
+
     public Argb Color => _settings.ThemeColor;
 
-    /// <summary>让这棵界面跟着深浅主题走。</summary>
-    public void Follow(FrameworkElement root)
+    public FontFamily Font { get; private set; } = null!;
+
+    /// <summary>让这棵界面跟着主题和字体走。最外面一层要是控件，没有样式的文字才从它那里继承字体。</summary>
+    public void Follow(Control root)
     {
         _roots.RemoveAll(r => !r.TryGetTarget(out _));
         _roots.Add(new(root));
+        (root.FontFamily, root.Language) = (Font, Language);
         Apply(root);
     }
 
-    private void Apply(FrameworkElement root) => root.RequestedTheme = _settings.ThemeMode.Value switch
+    private void Apply(Control root) => root.RequestedTheme = _settings.ThemeMode.Value switch
     {
         ThemeMode.Light => ElementTheme.Light,
         ThemeMode.Dark => ElementTheme.Dark,
         _ => ElementTheme.Default,
     };
 
-    private void EachRoot(Action<FrameworkElement> act)
+    private void EachRoot(Action<Control> act)
     {
         foreach (var root in _roots) if (root.TryGetTarget(out var element)) act(element);
+    }
+
+    private void ApplyFont()
+    {
+        Font = new(_font.Families);
+        var resources = Application.Current.Resources;
+        resources[FontKey] = Font;
+        foreach (var dictionary in resources.MergedDictionaries)
+            foreach (var theme in dictionary.ThemeDictionaries.Values.OfType<ResourceDictionary>()) theme[FontKey] = Font;
+        EachRoot(root =>
+        {
+            root.FontFamily = Font;
+            root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark; // 控件只在换深浅时重新取样式里的资源；同一步里换回来，中间那样不会显示出来
+            Apply(root);
+        });
+        FontChanged?.Invoke();
     }
 
     private void ApplyColor()

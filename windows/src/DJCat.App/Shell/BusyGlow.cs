@@ -59,6 +59,7 @@ internal sealed class BusyGlow
         private readonly Compositor _compositor;
         private readonly CompositionPropertySet _m;
         private readonly Side[] _sides;
+        private readonly List<LoadedImageSurface> _pictures = []; // 没人拿着的会被回收，读到一半就没了
 
         public ContainerVisual Root { get; }
 
@@ -121,7 +122,9 @@ internal sealed class BusyGlow
 
         private CompositionNineGridBrush Mask(string name, float pixels)
         {
-            var picture = _compositor.CreateSurfaceBrush(LoadedImageSurface.StartLoadFromUri(new Uri($"ms-appx:///Assets/{name}.png")));
+            var surface = LoadedImageSurface.StartLoadFromUri(new Uri($"ms-appx:///Assets/{name}.png"));
+            _pictures.Add(surface);
+            var picture = _compositor.CreateSurfaceBrush(surface);
             picture.Stretch = CompositionStretch.Fill;
             var nine = _compositor.CreateNineGridBrush();
             nine.Source = picture;

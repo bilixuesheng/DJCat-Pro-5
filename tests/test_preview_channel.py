@@ -13,7 +13,7 @@ import requests
 from cryptography.fernet import Fernet
 
 from server import ai_markdown, preview_channel
-from server.preview_channel import PACKAGE_NAME, PreviewChannel, PreviewSyncError, Storage
+from server.preview_channel import PreviewChannel, PreviewSyncError, Storage
 from tests import test_ai_admin
 
 BUCKET = "https://updata.cn-nb1.rains3.com"
@@ -29,7 +29,7 @@ def release(tag, package=b"package", *, prerelease=True, draft=False, note="更�
         "assets": [
             {"name": "Setup.exe", "state": "uploaded", "size": 3},
             {
-                "name": PACKAGE_NAME,
+                "name": f"DJCat-Pro-{tag}-Windows-x86_64.zip",
                 "state": state,
                 "size": len(package),
                 "digest": f"sha256:{hashlib.sha256(package).hexdigest()}",
@@ -123,6 +123,13 @@ class PreviewChannelTest(TestCase):
         self.assertEqual(published["sha256"], hashlib.sha256(b"ten").hexdigest())
         self.assertRegex(published["url"], rf"^{re.escape(BUCKET)}/preview/DJCat-Pro-6\.0\.0-pre\.10-[0-9a-f]{{8}}\.zip$")
         self.assertEqual(self.web.objects[published["url"]], b"ten")
+
+    def testAReleaseCandidateIsNewerThanEveryPre(self):
+        self.web.publish("v6.0.0-rc.1", b"rc")
+        self.web.publish("v6.0.0-pre.11", b"eleven")
+        self.assertEqual(self.channel.sync(), "已公布 6.0.0-rc.1")
+        self.web.publish("v6.0.0-rc.2", b"rc two")
+        self.assertEqual(self.channel.sync(), "已公布 6.0.0-rc.2")
 
     def testIgnoresEverythingThatIsNotAFinishedPreviewOfPro6(self):
         self.web.publish("v5.3.0-pre.1")

@@ -15,10 +15,10 @@ namespace DJCat.App.Timers;
 /// <param name="gap">冒号两边各空多少，以字号为单位。</param>
 internal sealed partial class TimeText : StackPanel
 {
-    // Segoe UI 的一行：数字顶上和底下各留多少，以字号为单位。数字本身高 0.7，加起来 1.33，与 Pro 5 的排法相同。
-    private const double Above = 0.379, Below = 0.251;
+    // Segoe UI 的一行：数字的底线离行顶和行底多远，以字号为单位，加起来 1.33，与 Pro 5 的排法相同。别的字体也摆在这条线上。
+    private const double Ascent = 1.079, Below = 0.251;
     private readonly FontWeight _weight;
-    private readonly double _gap, _digit, _colon; // 都以字号为单位
+    private readonly double _gap, _digit, _colon, _height; // 都以字号为单位
     private string _text = "";
     private double _size = 14;
 
@@ -26,14 +26,14 @@ internal sealed partial class TimeText : StackPanel
     {
         (_weight, _gap) = (bold ? FontWeights.Bold : FontWeights.Normal, gap);
         Orientation = Orientation.Horizontal;
-        _digit = "0123456789".Max(Width);
-        _colon = Width(':');
+        _digit = "0123456789".Max(c => Measure(c).Width);
+        (_colon, _height) = (Measure(':').Width, Measure('0').Height);
 
-        double Width(char c)
+        Size Measure(char c)
         {
-            var probe = new TextBlock { Text = c.ToString(), FontWeight = _weight, FontSize = 100 };
+            var probe = new TextBlock { Text = c.ToString(), FontWeight = _weight, FontSize = 100, FontFamily = App.Services.Theme.Font, TextLineBounds = TextLineBounds.Tight };
             probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            return probe.DesiredSize.Width / 100;
+            return new(probe.DesiredSize.Width / 100, probe.DesiredSize.Height / 100);
         }
     }
 
@@ -71,7 +71,7 @@ internal sealed partial class TimeText : StackPanel
                 var piece = (TextBlock)Children[i];
                 piece.FontSize = value;
                 var (width, side) = _text[i] == ':' ? (double.NaN, _gap * value) : (_digit * value, 0);
-                (piece.Width, piece.Margin) = (width, new(side, Above * value, side, Below * value));
+                (piece.Width, piece.Margin) = (width, new(side, (Ascent - _height) * value, side, Below * value));
             }
         }
     }

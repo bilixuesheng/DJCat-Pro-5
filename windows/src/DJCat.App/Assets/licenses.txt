@@ -1,4 +1,4 @@
-电教猫 Pro 6 按 GNU General Public License v3 发布，源代码和许可证全文：
+电教猫 Pro 按 GNU General Public License v3 发布，源代码和许可证全文：
 https://github.com/bilixuesheng/DJCat-Pro-5
 
 下面是随程序分发的第三方组件。
@@ -31,14 +31,6 @@ gemoji（表情的名字） —— MIT
 
 edge-tts（在线语音的接口照它写） —— LGPL-3.0
   https://github.com/rany2/edge-tts
-
-PyQt-Fluent-Widgets（界面图标） —— GNU General Public License v3
-  Copyright (c) zhiyiYo
-  https://github.com/zhiyiYo/PyQt-Fluent-Widgets
-
-Fluent UI System Icons（界面图标） —— MIT
-  Copyright (c) 2020 Microsoft Corporation
-  https://github.com/microsoft/fluentui-system-icons
 
 
 ==================== MIT License ====================

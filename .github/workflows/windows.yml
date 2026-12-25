@@ -1,18 +1,20 @@
-# 电教猫 Pro 6（windows/，C# 和 WinUI 3）。Pro 5 的测试和发版在 tests.yml 和 main.yml。
+# 用 C# 和 WinUI 3 重写的电教猫（windows/，简称 Pro 6）。Pro 5 的测试和发版在 tests.yml 和 main.yml。
 name: Pro 6
 
 on:
   push:
-    branches: ["**"]
-    paths: ["windows/**", ".github/workflows/windows.yml"]
+    branches: [main] # 别的分支开了 PR 才跑，免得同样的几十个任务排两遍队
+    # 只写更新说明、改版本号是发预览版，preview.yml 会从头跑一遍这里的任务。
+    paths: ["windows/**", "!windows/release-notes/**", "!windows/VERSION", "tools/updater/**", ".github/workflows/windows.yml"]
   pull_request:
-    paths: ["windows/**", ".github/workflows/windows.yml"]
+    paths: ["windows/**", "tools/updater/**", ".github/workflows/windows.yml"]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pro6-${{ github.event_name }}-${{ github.ref }}
+  group: pro6-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -30,13 +32,19 @@ jobs:
       - name: Test core
         run: dotnet test windows/tests/DJCat.Core.Tests
       - name: Publish app
-        run: dotnet publish windows/src/DJCat.App -c Release -r win-x64 --self-contained -p:Platform=x64 -o dist/app/DJCat-Pro-6
+        run: dotnet publish windows/src/DJCat.App -c Release -r win-x64 --self-contained -p:Platform=x64 -o dist/app/DJCat-Pro
+      - name: Configure updater
+        run: cmake -B build-updater -A x64 tools/updater
+      - name: Build updater
+        run: cmake --build build-updater --config Release
+      - name: Bundle updater
+        run: Copy-Item build-updater/Release/updater.exe dist/app/DJCat-Pro/
       - name: Publish probe
         run: dotnet publish windows/tools/DJCat.Probe -c Release -r win-x64 --no-self-contained -o dist/probe
       # 解压就能运行的测试包；产物本身就是 zip，不再套一层。
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: DJCat-Pro-6-win-x64
+          name: DJCat-Pro-win-x64
           path: dist/app
           if-no-files-found: error
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -46,6 +54,32 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+  # 发布用的压缩包、增量包和安装包。Inno Setup 只有 2022 的机器上有。
+  pack:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: DJCat-Pro-win-x64
+          path: app
+      # 增量包里装变了的文件，和上一个预览版比；第一次发布没有可比的。
+      - name: Download the previous update package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[].tag_name | select(startswith("v6."))][0] // empty'
+          if ($tag) { gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern '*.pack' --output previous.pack }
+      - name: Pack
+        run: ./windows/installer/pack.ps1 -Program app/DJCat-Pro -Output packages -Previous (Get-Item previous.pack -ErrorAction Ignore)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: packages
+          path: packages
+          compression-level: 0
+          if-no-files-found: error
+
   # Server 2022 的桌面合成和 Win10 一样（没有系统圆角和云母），Server 2025 和 Win11 一样。
   probe:
     needs: build
@@ -53,7 +87,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
-        what: [shell, settings, home, display, projection, paste, ai, timers, data, store, schedule, tour]
+        what: [shell, settings, home, display, projection, paste, ai, timers, data, store, schedule, auto, shutdown, tray, fonts, update, tour]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -61,7 +95,7 @@ jobs:
           dotnet-version: 10.0.x
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: DJCat-Pro-6-win-x64
+          name: DJCat-Pro-win-x64
           path: app
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -69,10 +103,62 @@ jobs:
           path: probe
       - name: Probe
         timeout-minutes: 8
-        run: ./probe/DJCat.Probe.exe ${{ matrix.what }} app/DJCat-Pro-6/djcat.exe shots
+        run: ./probe/DJCat.Probe.exe ${{ matrix.what }} app/DJCat-Pro/djcat.exe shots
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
           name: shots-${{ matrix.what }}-${{ matrix.os }}
+          path: shots
+          retention-days: 14
+
+  # 同样的几页，Pro 5 和 Pro 6 各拍一张放在一起看。逐项对照（#133）做完就去掉。
+  compare:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: DJCat-Pro-win-x64
+          path: app
+      - name: Compare
+        timeout-minutes: 12
+        run: ./windows/tools/ci/compare.ps1 -Package app/DJCat-Pro -Shots shots
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: shots-compare-${{ matrix.os }}
+          path: shots
+          retention-days: 14
+
+  # 从装着的 Pro 5 更新上来、用安装包装在它上面，再从 Windows 里卸载。
+  install:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: DJCat-Pro-win-x64
+          path: app
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: packages
+          path: packages
+      - name: Install, update, uninstall
+        timeout-minutes: 20
+        run: ./windows/tools/ci/try-install.ps1 -Package app/DJCat-Pro -Installer (Get-Item packages/*-Setup.exe) -Shots shots
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: shots-install-${{ matrix.os }}
           path: shots
           retention-days: 14

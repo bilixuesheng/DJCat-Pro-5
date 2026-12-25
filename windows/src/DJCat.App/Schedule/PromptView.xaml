@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Schedule.PromptView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="#B4000000">
+        <!-- 样子照系统的对话框：上面说事，下面一条放按钮。 -->
+        <Border
+            MaxWidth="720"
+            Margin="24"
+            VerticalAlignment="Center"
+            Background="{ThemeResource ContentDialogBackground}"
+            BorderBrush="{ThemeResource ContentDialogBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource OverlayCornerRadius}">
+            <Border.Transitions>
+                <EntranceThemeTransition FromHorizontalOffset="0" FromVerticalOffset="40" />
+            </Border.Transitions>
+            <StackPanel>
+                <Border Background="{ThemeResource ContentDialogTopOverlay}" Padding="24">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextStyle}" TextWrapping="WrapWholeWords" />
+                        <TextBlock x:Name="MessageText" Style="{StaticResource BodyTextStyle}" />
+                    </StackPanel>
+                </Border>
+                <Grid Padding="24,20" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="CountText" VerticalAlignment="Center" />
+                    <Button x:Name="NowButton" Grid.Column="1" Content="立即关机" MinWidth="120" MinHeight="40" Style="{StaticResource AccentButtonStyle}" />
+                    <Button x:Name="WaitButton" Grid.Column="2" Content="等我 1 分钟" MinWidth="120" MinHeight="40" />
+                    <Button x:Name="SkipButton" Grid.Column="3" Content="本次不关机" MinWidth="120" MinHeight="40" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

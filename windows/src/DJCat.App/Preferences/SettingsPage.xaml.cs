@@ -1,4 +1,5 @@
 using DJCat.App.Shell;
+using DJCat.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -8,22 +9,79 @@ namespace DJCat.App.Preferences;
 /// <summary>
 /// 设置页：一棵 Setting Section 树，一次看一级，进入和返回时推移。每一级打开时新建、离开时放掉，只记得各自滚到了哪里。
 /// </summary>
-public sealed partial class SettingsPage : Page, IReleasable
+public sealed partial class SettingsPage : Page, IReleasable, ILeveled
 {
     private readonly Dictionary<SettingSection, double> _offsets = [];
     private Bindings _bindings = new(); // 眼下这一级的
+    private readonly SettingIndex<Place> _index;
+    private readonly Dictionary<SettingItem, FrameworkElement> _cards = new(ReferenceEqualityComparer.Instance); // 眼下这一级的
+    private readonly Border _outline = new() { Style = (Style)Application.Current.Resources["OutlineStyle"], OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(200) } };
+    private readonly Ticker _fade;
+    private IReadOnlyList<(string Text, Place Place)> _found = [];
+    private Canvas _over = new();
     private SettingSection _current;
     private ScrollViewer _view;
+
+    private sealed record Place(SettingSection Section, SettingItem Item);
 
     public SettingsPage()
     {
         InitializeComponent();
         _current = SettingTree.Build(App.Services, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds));
+        _index = new(_current.WithDescendants.SelectMany(section => section.Blocks.OfType<SettingGroup>().SelectMany(group => group.Items).Where(item => item.Title.Length > 0)
+            .Select(item => new IndexedSetting<Place>(item.Title, string.Join(" › ", section.Route.Skip(1).Select(s => s.Title)), new(section, item), () => item.IsShown))).ToList());
+        _fade = new(() => _outline.Opacity = 0);
         _view = Show();
     }
 
     /// <summary>要弹一条提示。</summary>
     internal event Notice? Noticed;
+
+    /// <summary>给搜索框的建议。</summary>
+    internal IReadOnlyList<string>? Suggest(string keyword)
+    {
+        _found = _index.Find(keyword);
+        return keyword.Trim().Length == 0 ? null : _found.Count == 0 ? new[] { "无匹配项" } : _found.Select(f => f.Text).ToList();
+    }
+
+    /// <summary>去一条建议指的那张卡片，滚到看得见的地方，描一圈边。不替人改设置，也不动别的卡片。</summary>
+    /// <param name="suggestion">没有就是第一条。</param>
+    internal bool Reveal(string? suggestion)
+    {
+        var place = suggestion is null ? _found.FirstOrDefault().Place : _found.FirstOrDefault(f => f.Text == suggestion).Place;
+        if (place is null) return false;
+        _found = [];
+        var opened = place.Section != _current;
+        _offsets.Remove(place.Section); // 要去的是那张卡片，不是上次停的地方
+        Open(place.Section);
+        var (view, card) = (_view, _cards[place.Item]);
+        if (view.IsLoaded) Outline();
+        else view.Loaded += OnLoaded;
+        return true;
+
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            view.Loaded -= OnLoaded;
+            Outline();
+        }
+
+        void Outline()
+        {
+            view.UpdateLayout();
+            card.StartBringIntoView(new() { AnimationDesired = !opened, TargetRect = new(0, -24, card.ActualWidth, card.ActualHeight + 48) });
+            var at = card.TransformToVisual((UIElement)view.Content).TransformPoint(default);
+            (_outline.Width, _outline.Height) = (card.ActualWidth, card.ActualHeight);
+            Canvas.SetLeft(_outline, at.X);
+            Canvas.SetTop(_outline, at.Y);
+            _outline.Opacity = 1;
+            _fade.Start(TimeSpan.FromMilliseconds(1700));
+        }
+    }
+
+    /// <summary>更新卡片正开着：进展写在上面，不用另外提示。</summary>
+    internal bool ShowsUpdate => _current.Title == SettingTree.About;
+
+    internal void OpenUpdate() => Open(_current.Route.First().Children.Single(s => s.Title == SettingTree.About));
 
     internal void Open(SettingSection section)
     {
@@ -33,7 +91,12 @@ public sealed partial class SettingsPage : Page, IReleasable
         _bindings.Dispose();
         (_bindings, _current) = (new(), section);
         _view = Show(transition);
+        LevelChanged?.Invoke();
     }
+
+    bool ILeveled.IsInside => _current.Parent is not null;
+    public event Action? LevelChanged;
+    void ILeveled.GoUp() => Open(_current.Parent!);
 
     private ScrollViewer Show(NavigationTransitionInfo? transition = null)
     {
@@ -58,17 +121,21 @@ public sealed partial class SettingsPage : Page, IReleasable
 
     private ScrollViewer Build(SettingSection section)
     {
+        _cards.Clear();
         var column = new StackPanel { Margin = new(12, 4, 16, 36), Spacing = 4 };
-        foreach (var child in section.Children) column.Children.Add(SettingCard.Entry(child, () => Open(child)));
         foreach (var block in section.Blocks)
             column.Children.Add(block switch
             {
-                SettingHeading heading => new TextBlock { Text = heading.Text, Margin = new(4, 16, 0, 4), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
-                SettingGroup { Items: [{ Details: not null } single] } => SettingCard.For(single, _bindings), // 展开卡自己带底板
+                SettingEntry { Section: var child } => SettingCard.Entry(child, () => Open(child)),
+                SettingHeading heading => new TextBlock { Text = heading.Text, Margin = new(4, 16, 0, 4), Style = (Style)Application.Current.Resources["BodyStrongTextStyle"] },
+                SettingGroup { Items: [{ Details: not null } single] } => _cards[single] = SettingCard.For(single, _bindings), // 展开卡自己带底板
                 SettingGroup group => Plate(group),
+                SettingOwn own => own.Content(_bindings),
                 _ => throw new ArgumentOutOfRangeException(nameof(section)),
             });
-        return new ScrollViewer { Content = column };
+        _over.Children.Clear(); // 不能问 _outline.Parent：页面还没显示出来时它是空的
+        _over = new() { Children = { _outline } };
+        return new ScrollViewer { Content = new Grid { Children = { column, _over } } };
     }
 
     private Border Plate(SettingGroup group)
@@ -76,7 +143,13 @@ public sealed partial class SettingsPage : Page, IReleasable
         var stack = new StackPanel();
         foreach (var item in group.Items)
         {
-            List<Border> rows = [item.Whole is { } whole ? Below(whole(_bindings), 12) : new() { Child = SettingCard.For(item, _bindings) }];
+            List<Border> rows = [item switch
+            {
+                { Whole: { } drawn, Title.Length: > 0 } => new() { Child = drawn(_bindings) },
+                { Whole: { } row } => Below(row(_bindings), 12),
+                _ => new() { Child = SettingCard.For(item, _bindings) },
+            }];
+            _cards[item] = rows[0];
             foreach (var option in item.Options?.Invoke(_bindings) ?? []) rows.Add(Below(option, 4));
             foreach (var row in rows)
             {
@@ -91,11 +164,18 @@ public sealed partial class SettingsPage : Page, IReleasable
                 foreach (var row in rows) row.Visibility = item.IsShown ? Visibility.Visible : Visibility.Collapsed;
             }
         }
-        return new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = stack };
+        var plate = new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = stack };
+        if (group.Items is [var alone]) _cards[alone] = plate;
+        return plate;
 
         static Border Below(FrameworkElement content, double space) => new() { Child = content, Padding = new(48, space, 16, space) }; // 与上面的标题对齐
     }
 
     bool IReleasable.CanRelease => true; // 改了就已经存了
-    public void Dispose() => _bindings.Dispose();
+
+    public void Dispose()
+    {
+        _fade.Stop();
+        _bindings.Dispose();
+    }
 }

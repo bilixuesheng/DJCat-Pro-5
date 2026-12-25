@@ -32,7 +32,7 @@ internal static class DisplayProbe
         using var desk = new Desk();
         target.Start();
         var main = Target.Wait("主窗口", target.MainWindow, 30);
-        Thread.Sleep(1000);
+        Thread.Sleep(3000); // 启动屏收起以后
         var card = Target.Find(main, "全屏投送", ControlType.Button).Current.BoundingRectangle;
         Input.Click((int)(card.Left + card.Width / 2), (int)(card.Top + card.Height / 2));
         var text = string.Join("\n", Enumerable.Range(1, 40).Select(i => $"{i}. 今天的作业：语文练习册第 {i} 页，数学卷子订正，英语单词听写。"));

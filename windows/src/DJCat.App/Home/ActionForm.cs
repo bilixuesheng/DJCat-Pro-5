@@ -8,25 +8,18 @@ using Microsoft.Windows.Storage.Pickers;
 
 namespace DJCat.App.Home;
 
-/// <summary>配置一个 Home Action：先选类型，下面是这种动作要填的几项。换类型时各自填过的都还在。</summary>
+/// <summary>一个 Home Action 要填的几项。</summary>
 internal sealed partial class ActionForm : UserControl
 {
-    private static readonly ActionKind[] Kinds = Enum.GetValues<ActionKind>();
-    private readonly Dictionary<ActionKind, (StackPanel View, Func<HomeAction, HomeAction> Read)> _forms = [];
-    private readonly ComboBox _kind = new() { Header = "动作类型", HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = Kinds.Select(HomeAction.LabelOf).ToList() };
-    private readonly ContentPresenter _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly HomeAction? _action;
-
-    public ActionForm(HomeAction? action, Action<HomeAction> saved)
+    /// <param name="accept">“添加”或者“保存”。</param>
+    public ActionForm(HomeAction action, string accept, Action<HomeAction> saved)
     {
-        _action = action;
-        Content = new ScrollViewer { Content = new StackPanel { Spacing = 16, Padding = new(0, 0, 16, 8), Children = { _kind, _host } } };
-        _kind.SelectionChanged += (_, _) => _host.Content = Form(Kinds[_kind.SelectedIndex]).View;
-        _kind.SelectedIndex = (int)(action?.Kind ?? ActionKind.Program);
-        Page = new("配置动作", this, "保存", () =>
+        var (view, read) = Build(action);
+        view.Padding = new(0, 0, 16, 8);
+        Content = new ScrollViewer { Content = view };
+        Page = new(action.Label, this, accept, () =>
         {
-            var kind = Kinds[_kind.SelectedIndex];
-            var edited = Form(kind).Read(new(_action?.Id ?? HomeAction.NewId(), kind));
+            var edited = read(action);
             var problem = edited.Problem();
             if (problem is null) saved(edited);
             return Task.FromResult(problem);
@@ -34,13 +27,6 @@ internal sealed partial class ActionForm : UserControl
     }
 
     public DialogPage Page { get; }
-
-    private (StackPanel View, Func<HomeAction, HomeAction> Read) Form(ActionKind kind)
-    {
-        if (_forms.TryGetValue(kind, out var form)) return form;
-        var a = _action?.Kind == kind ? _action : new("", kind);
-        return _forms[kind] = Build(a);
-    }
 
     private (StackPanel, Func<HomeAction, HomeAction>) Build(HomeAction a)
     {

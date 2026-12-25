@@ -15,10 +15,6 @@ Shell_NotifyIconGetRect
 NOTIFYICONDATAW
 LoadImage
 DestroyIcon
-CreatePopupMenu
-AppendMenu
-TrackPopupMenuEx
-DestroyMenu
 SetForegroundWindow
 PostMessage
 GetCursorPos
@@ -31,7 +27,6 @@ EmptyWorkingSet
 HeapSetInformation
 GetSystemMetrics
 NOTIFYICON_VERSION_4
-TRACK_POPUP_MENU_FLAGS
 GetDpiForMonitor
 GetSystemMetricsForDpi
 
@@ -89,6 +84,7 @@ WaitForSingleObject
 QueryFullProcessImageName
 CreateFile
 GetFinalPathNameByHandle
+CreateHardLink
 EnumWindows
 IsWindowVisible
 GetWindow
@@ -97,13 +93,27 @@ GetWindowThreadProcessId
 BringWindowToTop
 WM_USER
 WIN32_ERROR
+ProcessIdToSessionId
 
-// 退出以后的进度窗口
-TaskDialogIndirect
-TASKDIALOG_MESSAGES
-TASKDIALOG_ELEMENTS
-TASKDIALOG_NOTIFICATIONS
+// 把 SVG 画成图标
+D2D1CreateFactory
+ID2D1Factory
+ID2D1DeviceContext5
+ID2D1SvgDocument
+IWICImagingFactory
+CLSID_WICImagingFactory
+GUID_WICPixelFormat32bppPBGRA
+SHCreateMemStream
+CoCreateInstance
+CreateIconFromResourceEx
 SendMessage
-MESSAGEBOX_RESULT
-S_OK
-S_FALSE
+WM_SETICON
+ICON_BIG
+ICON_SMALL
+
+// 装着哪些字体
+DWriteCreateFactory
+IDWriteFactory
+IDWriteLocalizedStrings
+SystemParametersInfo
+NONCLIENTMETRICSW

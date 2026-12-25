@@ -238,7 +238,7 @@ Portable Mode 的 `APP_DIR\DJCatPro` 在换名前**改名**进新目录，不是
 
 ### CI
 
-`updater.exe` 由发版流水线在 windows-2022 上用 MSVC 构建，本地不需要环境。`.github/workflows/tests.yml` 在每次推送和 PR 时跑全量测试并用同样的命令构建一次 updater；`main.yml` 发版前通过 `workflow_call` 再调用它。编译和打包在 `build.yml`，`main.yml` 用它编译要发布的版本，也用同样的代码编译一个 0.0.1，发布以后由 `try-update.yml` 让 0.0.1 自己更新上来，正常一次、`hosts` 里挡住 GitHub 一次。正式 Release 的附件必须一次带齐，其中 `SHA256SUMS.txt` 是增量更新认版本和核对文件用的。`main.yml` 本身在发版触发路径里，改它合并到 main 时若没改版本号，`prepare` 会因 tag 已存在失败退出，不会发版。工作流里每条原生命令单独占一步；Windows 上的 offscreen 测试需要 `QT_QPA_FONTDIR` 指向系统字体目录。
+`updater.exe` 由发版流水线在 windows-2022 上用 MSVC 构建，本地不需要环境。`.github/workflows/tests.yml` 在每次推送和 PR 时跑全量测试并用同样的命令构建一次 updater（`windows.yml` 的 `install` 任务拿它真的更新和卸载一遍）；`main.yml` 发版前通过 `workflow_call` 再调用它。编译和打包在 `build.yml`，`main.yml` 用它编译要发布的版本，也用同样的代码编译一个 0.0.1，发布以后由 `try-update.yml` 让 0.0.1 自己更新上来，正常一次、`hosts` 里挡住 GitHub 一次。正式 Release 的附件必须一次带齐，其中 `SHA256SUMS.txt` 是增量更新认版本和核对文件用的。`main.yml` 本身在发版触发路径里，改它合并到 main 时若没改版本号，`prepare` 会因 tag 已存在失败退出，不会发版。工作流里每条原生命令单独占一步；Windows 上的 offscreen 测试需要 `QT_QPA_FONTDIR` 指向系统字体目录。
 
 ### AI Markdown
 
@@ -292,7 +292,7 @@ Catalog Order 由 `server/app_store.py` 按稳定 ID 写入数据库。拖拽和
 
 ### WinUI Preview 的发布
 
-**`server/preview_channel.py` 独占 WinUI Preview 的同步和公布。** 只认 GitHub 上标记为预发布、标签是 `vX.Y.Z-pre.N`（X 从 6 起）、附件 `DJCat-Pro-6.zip` 传完且带 digest 的 Release。顺序固定：下载并核对 digest → 签名上传到雨云对象存储（名字带内容哈希，不覆盖旧包）→ 不带密钥重新取一次再核对 → 改写公布的版本；任何一步失败，正在提供的版本不变。每个 gunicorn worker 收到第一个请求后起一个后台线程，满一小时才做，靠数据库旁的 `preview-sync.lock` 保证同一时间只有一个；Server Update 的试导入不会触发联网。对象存储的地址和密钥整份用 `DJCATAI_SETTINGS_KEY` 加密存放，后台不再显示；换了地域节点必须重填密钥。客户端接口放在 `/app-store/client-preview`，因为 Nginx 只转发固定的几个路径。
+**`server/preview_channel.py` 独占 WinUI Preview 的同步和公布。** 只认 GitHub 上标记为预发布、标签是 `vX.Y.Z-pre.N`（X 从 6 起）、附件 `DJCat-Pro-<标签>-Windows-x86_64.zip` 传完且带 digest 的 Release。顺序固定：下载并核对 digest → 签名上传到雨云对象存储（名字带内容哈希，不覆盖旧包）→ 不带密钥重新取一次再核对 → 改写公布的版本；任何一步失败，正在提供的版本不变。每个 gunicorn worker 收到第一个请求后起一个后台线程，满一小时才做，靠数据库旁的 `preview-sync.lock` 保证同一时间只有一个；Server Update 的试导入不会触发联网。对象存储的地址和密钥整份用 `DJCATAI_SETTINGS_KEY` 加密存放，后台不再显示；换了地域节点必须重填密钥。客户端接口放在 `/app-store/client-preview`，因为 Nginx 只转发固定的几个路径。
 
 ### 配置和文件
 

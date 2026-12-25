@@ -36,13 +36,13 @@ internal static class ScheduleProbe
         // 新建：各种来源各有各的项。
         ui.Tap("添加播报任务", ControlType.Button);
         Thread.Sleep(500);
-        Check("预设铃声不问朗读内容", !ui.Exists("TTS内容") && !ui.Exists("音频文件"));
+        Check("预设铃声不问朗读内容", !ui.Exists("朗读内容") && !ui.Exists("音频文件"));
         ui.Save("new");
         ui.Type("任务名称", "放学");
         ui.Pick("播报类型", "本地音频");
-        Check("本地音频才要选文件", ui.Exists("选择文件") && !ui.Exists("TTS内容"));
+        Check("本地音频才要选文件", ui.Exists("选择文件") && !ui.Exists("朗读内容"));
         ui.Pick("播报类型", "系统TTS");
-        ui.Type("TTS内容", "放学了，请同学们收拾好书包。");
+        ui.Type("朗读内容", "放学了，请同学们收拾好书包。");
         ui.Save("new-speech");
         ui.Tap("添加", ControlType.Button);
         Target.Wait("新任务存进设置，排在最前", () => Tasks() is [{ } first, ..] all && all.Count == 4 && (string?)first!["name"] == "放学" && (string?)first["type"] == "系统TTS");
@@ -62,7 +62,7 @@ internal static class ScheduleProbe
         // Edge TTS：真的去问音色、合成一次。
         ui.Expand("早安");
         ui.Scroll(100);
-        var voices = ui.Find("Edge TTS 音色", ControlType.ComboBox);
+        var voices = ui.Find("音色", ControlType.ComboBox);
         Target.Wait("音色列表", () => Items(voices) > 5, 30);
         ui.Save("voices");
         Check("存着的音色还选着", Selected(voices) == "云希（普通话 · 男声）", Selected(voices));

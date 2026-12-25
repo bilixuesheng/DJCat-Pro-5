@@ -5,8 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     NavigationCacheMode="Required">
     <ScrollViewer>
-        <StackPanel x:Name="Groups" Margin="30,20,30,36" Spacing="16">
-            <TextBlock Text="特别鸣谢" Style="{StaticResource TitleTextBlockStyle}" />
+        <StackPanel x:Name="Groups" Margin="8,20,8,36" Spacing="16">
+            <TextBlock Text="特别鸣谢" Style="{StaticResource TitleTextStyle}" Margin="22,0,0,0" />
         </StackPanel>
     </ScrollViewer>
 </Page>

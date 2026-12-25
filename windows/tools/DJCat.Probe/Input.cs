@@ -47,8 +47,8 @@ internal static class Input
         Up();
     }
 
-    private static void Mouse(MOUSE_EVENT_FLAGS flags, int dx = 0, int dy = 0) =>
-        Send(new INPUT { type = INPUT_TYPE.INPUT_MOUSE, Anonymous = { mi = new() { dwFlags = flags, dx = dx, dy = dy } } });
+    private static void Mouse(MOUSE_EVENT_FLAGS flags, int dx = 0, int dy = 0, int data = 0) =>
+        Send(new INPUT { type = INPUT_TYPE.INPUT_MOUSE, Anonymous = { mi = new() { dwFlags = flags, dx = dx, dy = dy, mouseData = (uint)data } } });
 
     private static void Send(INPUT input)
     {

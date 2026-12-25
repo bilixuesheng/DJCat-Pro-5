@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Windows.Win32;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace DJCat.Probe;
 
@@ -38,6 +39,22 @@ internal sealed class Desk : IDisposable
 
     /// <summary>标题恰好是这个的窗口，没有是 0。</summary>
     public static unsafe nint Find(string title) => (nint)PInvoke.FindWindow(null, title).Value;
+
+    /// <summary>这一类的窗口，没有是 0。</summary>
+    public static unsafe nint FindClass(string name) => (nint)PInvoke.FindWindow(name, null).Value;
+
+    /// <summary>这一点上最靠前的顶层窗口是哪一类。</summary>
+    public static unsafe string ClassAt(int x, int y)
+    {
+        var name = stackalloc char[256];
+        return new(name, 0, PInvoke.GetClassName(new(At(x, y)), name, 256));
+    }
+
+    /// <summary>这一点上最靠前的顶层窗口。</summary>
+    public static unsafe nint At(int x, int y) => (nint)PInvoke.GetAncestor(PInvoke.WindowFromPoint(new(x, y)), GET_ANCESTOR_FLAGS.GA_ROOT).Value;
+
+    /// <summary>这一点上最靠前的是不是这扇窗口，或者从它里面弹出来的菜单、浮层。</summary>
+    public static unsafe bool IsOf(nint window, int x, int y) => At(x, y) == window || (nint)PInvoke.GetAncestor(PInvoke.WindowFromPoint(new(x, y)), GET_ANCESTOR_FLAGS.GA_ROOTOWNER).Value == window;
 
     public static unsafe nint Foreground() => (nint)PInvoke.GetForegroundWindow().Value;
 

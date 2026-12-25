@@ -38,7 +38,7 @@ def packed(files):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, content in files.items():
-            archive.writestr(name, content)
+            archive.writestr(zipfile.ZipInfo(name), content, zipfile.ZIP_DEFLATED)  # 不记当时的时间：各个来源上是同一个包
     return data.getvalue()
 
 

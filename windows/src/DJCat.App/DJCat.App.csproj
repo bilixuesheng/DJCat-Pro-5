@@ -7,8 +7,8 @@
     <RootNamespace>DJCat.App</RootNamespace>
     <!-- 与 Pro 5 同名：更新器、快捷方式和开机启动项都按 djcat.exe 找程序。 -->
     <AssemblyName>djcat</AssemblyName>
-    <AssemblyTitle>电教猫 Pro 6</AssemblyTitle>
-    <Product>电教猫 Pro 6</Product>
+    <AssemblyTitle>电教猫 Pro</AssemblyTitle>
+    <Product>电教猫 Pro</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
@@ -40,8 +40,9 @@
     <!-- 横幅的预设图、提示音、铃声和鸣谢里的头像与 Pro 5 共用一份。 -->
     <Content Include="..\..\..\app\assets\home.png;..\..\..\app\assets\luoxiaoheimiao*.jpg" Link="Assets\Banner\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\*.wav;..\..\..\app\assets\*.mp3" Link="Assets\Sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\app\assets\logo_cat.png" Link="Assets\logo_cat.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\app\assets\deepseek.png" Link="Assets\deepseek.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\..\app\assets\support\*" Link="Assets\Support\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\app\assets\support\*" Exclude="..\..\..\app\assets\support\py.png" Link="Assets\Support\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

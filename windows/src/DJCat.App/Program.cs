@@ -12,23 +12,25 @@ namespace DJCat.App;
 /// <summary>进程入口：数据目录、日志、单实例和设置都在 WinUI 起来之前备好。</summary>
 public static class Program
 {
-    public const string Name = "电教猫 Pro 6";
+    public const string Name = "电教猫 Pro";
     public static string Version { get; } = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    /// <summary>主窗口默认的标题；正式版以前多一个 Beta。</summary>
+    internal static string Title { get; } = Version.Contains('-') ? Name + " Beta" : Name;
     internal static string LocalAppData { get; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
     internal static ErrorReports? Errors { get; private set; }
 
-    /// <summary>退出时照它把数据搬到另一种存储模式的位置。</summary>
-    internal static StorageSwitch? Switching { get; set; }
+    /// <summary>退出以后带着这些参数重新打开。</summary>
+    internal static string[]? Reopen { get; set; }
 
-    private const string MovedFrom = "--moved-from";
+    internal const string MovedFrom = "--moved-from";
 
     [STAThread]
     private static void Main(string[] args)
     {
         Run(args);
         // 单实例的锁已经放开，才能再开一个。
-        if (Switching is not null) Process.Start(Environment.ProcessPath!, MoveData(Switching) is { } old ? new[] { MovedFrom, old } : []);
+        if (Reopen is not null) Process.Start(Environment.ProcessPath!, Reopen);
     }
 
     private static void Run(string[] args)
@@ -54,42 +56,20 @@ public static class Program
         if (instance is null) return;
         if (SingleInstance.IsPro5Running)
         {
-            NativeDialog.Inform(Name, "电教猫 Pro 5 正在运行。\n\n两个版本共用同一份设置，请先在托盘图标上右键退出 Pro 5，再打开 Pro 6。");
+            NativeDialog.Inform(Name, "旧版电教猫（Pro 5）正在运行。\n\n新旧两版共用同一份设置，请先在旧版的托盘图标上右键退出，再打开这一版。");
             return;
         }
 
         Log.Info($"{Name} {Version} 启动，{Environment.OSVersion.VersionString}，数据在 {folder.Root}");
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        // 界面只有中文。不说明的话，非中文的 Windows 会给一部分汉字挑日文字体，同一个词里粗细不一。
-        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "zh-CN";
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = Shell.Theme.Language; // WinUI 自己的文字（菜单、提示）也用中文
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App(folder, instance, silent: args.Contains("--silence"), movedFrom: args is [MovedFrom, var old] ? old : null);
         });
-        Log.Info(Switching is null ? "退出" : $"退出，数据搬到 {Switching.Target}");
-        Log.Close(); // 日志也在要搬的文件夹里，开着就搬不动
-    }
-
-    /// <summary>搬数据，久了出进度窗口。返回原来的数据现在放在哪里；没搬成是 null。</summary>
-    private static string? MoveData(StorageSwitch storage)
-    {
-        var copied = 0L;
-        using var cancel = new CancellationTokenSource();
-        var work = Task.Run(() => StorageMigration.Run(storage.Folder, storage.Target, done => Volatile.Write(ref copied, done), cancel.Token));
-        ProgressDialog.Wait(work, Name, "正在切换配置存储模式", () =>
-        {
-            var done = Math.Min(Volatile.Read(ref copied), storage.Size);
-            return ((double)done / Math.Max(1, storage.Size), $"正在复制数据：{AppCache.Describe(done)} / {AppCache.Describe(storage.Size)}");
-        }, cancel.Cancel);
-        try { return work.GetAwaiter().GetResult(); }
-        catch (OperationCanceledException) { return null; }
-        catch (Exception e)
-        {
-            Errors!.Report(e);
-            NativeDialog.Error(Name, $"没能切换配置存储模式，数据仍在原来的位置：\n\n{e.Reason()}");
-            return null;
-        }
+        Log.Info("退出");
+        Log.Close();
     }
 
     /// <summary>

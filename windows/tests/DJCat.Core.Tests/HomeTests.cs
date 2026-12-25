@@ -22,7 +22,7 @@ public sealed class HomeTests : IDisposable
         _folder.Dispose();
     }
 
-    private HomeBoard Board(params string[] ready) => new(_settings, ready.Length == 0 ? HomePageSettings.DefaultCards.ToHashSet() : ready.ToHashSet());
+    private HomeBoard Board() => new(_settings);
     private static string[] Keys(HomeBoard board) => [.. board.Cards.Select(c => c.Key)];
     private static CustomCard Card(string id, string title = "卡片") => new(id, title, "", new("APPLICATION"), new([new("1", ActionKind.Delay)]));
 
@@ -66,12 +66,13 @@ public sealed class HomeTests : IDisposable
     [Fact]
     public void CardsThisVersionDoesNotKnowKeepTheirPlaces()
     {
-        _settings.CardOrder.Value = new(["app:1:0", "全屏投送", "定时播报", "app:2:0", "考试倒计时"]);
-        var board = Board("全屏投送", "考试倒计时", "全屏时钟");
+        _settings.CardOrder.Value = new(["app:1:0", "全屏投送", "以后的功能", "app:2:0", "考试倒计时"]);
+        _settings.VisibleDefaultCards.Value = new(["全屏投送", "考试倒计时", "全屏时钟"]);
+        var board = Board();
         Assert.Equal(["全屏投送", "考试倒计时", "全屏时钟"], Keys(board));
         board.Arrange(["全屏时钟", "考试倒计时", "全屏投送"]);
         Assert.Equal(["全屏时钟", "考试倒计时", "全屏投送"], Keys(board));
-        Assert.Equal(["app:1:0", "全屏时钟", "定时播报", "app:2:0", "考试倒计时", "全屏投送"], _settings.CardOrder.Value);
+        Assert.Equal(["app:1:0", "全屏时钟", "以后的功能", "app:2:0", "考试倒计时", "全屏投送"], _settings.CardOrder.Value);
     }
 
     [Fact]

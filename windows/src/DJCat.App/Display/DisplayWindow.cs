@@ -30,7 +30,8 @@ public abstract partial class DisplayWindow : Window
     private readonly StageWindow _stage;
     private readonly Bindings _bindings = new();
     private readonly Backdrop _backdrop = new();
-    private readonly Grid _root = new(), _mover = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, _clipper = new();
+    private readonly UserControl _root = new();
+    private readonly Grid _mover = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, _clipper = new();
     private readonly Morph _morph;
 
     private Look _look, _beforeButton;
@@ -54,7 +55,7 @@ public abstract partial class DisplayWindow : Window
         var shadow = new Canvas();
         _mover.Children.Add(shadow);
         _mover.Children.Add(_clipper);
-        _root.Children.Add(_mover);
+        _root.Content = _mover;
         Content = _root;
         theme.Follow(_root);
         _morph = new Morph(_mover, shadow, _clipper);
@@ -79,6 +80,8 @@ public abstract partial class DisplayWindow : Window
         _bindings.Watch(display.ActionButtonPosition, _ => Restyle());
         _bindings.Watch(personalization.ThemeColorPreset, _ => Restyle());
         _bindings.Watch(personalization.CustomThemeColor, _ => Restyle());
+        theme.FontChanged += Restyle;
+        _bindings.OnDispose(() => theme.FontChanged -= Restyle);
     }
 
     /// <summary>用户点了关闭并确认过。窗口随后关掉。</summary>
@@ -187,7 +190,7 @@ public abstract partial class DisplayWindow : Window
             _stage.Clip(null);
             _stage.CoversTaskbar = false; // 窗口差一个像素也是改大小，要在动画之前改完
             _stage.Topmost = true; // 动画途中不让别的窗口插到上面
-            for (var i = 0; i < 3; i++) await NextFrame(); // 新的一面先画好、显示过，动画第一帧才不卡
+            for (var i = 0; i < 3; i++) await Ticker.NextFrame(); // 新的一面先画好、显示过，动画第一帧才不卡
             var prepared = clock.ElapsedMilliseconds;
             var ended = new TaskCompletionSource();
             _morph.Start(from, new(old, old.ActualWidth, old.ActualHeight, old is DisplayFace), to, new(face, box.Width, box.Height, face is DisplayFace),
@@ -231,18 +234,6 @@ public abstract partial class DisplayWindow : Window
     {
         if (_look == Look.Button) _stage.Clip(_box, StageShape.Ellipse);
         else _stage.Clip(_look == Look.Windowed ? _box.Inflated(24) : _box);
-    }
-
-    private static Task NextFrame()
-    {
-        var done = new TaskCompletionSource();
-        void Tick(object? sender, object e)
-        {
-            CompositionTarget.Rendering -= Tick;
-            done.SetResult();
-        }
-        CompositionTarget.Rendering += Tick;
-        return done.Task;
     }
 
     private void OnScreenChanged()
@@ -367,13 +358,13 @@ public abstract partial class DisplayWindow : Window
                 Orientation = Orientation.Horizontal, Spacing = 12,
                 Children =
                 {
-                    new FontIcon { Glyph = IconLibrary.Glyph("QUESTION"), FontSize = 18, Style = (Style)Application.Current.Resources["LibraryIconStyle"], VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 1, 0, 0) },
+                    new FontIcon { Glyph = IconLibrary.Glyph("QUESTION"), FontSize = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 1, 0, 0) },
                     new StackPanel
                     {
                         Spacing = 12, MaxWidth = 320,
                         Children =
                         {
-                            new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] },
+                            new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextStyle"] },
                             new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
                             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, ok } },
                         },
@@ -384,7 +375,7 @@ public abstract partial class DisplayWindow : Window
         _confirm.ShowAt(button);
     }
 
-    private void Dismiss()
+    internal void Dismiss()
     {
         Dismissed?.Invoke();
         Close();

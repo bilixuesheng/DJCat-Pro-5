@@ -1,0 +1,599 @@
+{
+ "raw": [
+  {
+   "id": "a",
+   "name": " 打开课程表 ",
+   "time": "8:5:3",
+   "weeks": [
+    0,
+    2,
+    "4",
+    9,
+    2
+   ],
+   "mode": "existing",
+   "operation": "close",
+   "targetKey": "全屏投送",
+   "targetTitle": "全屏投送",
+   "enabled": false
+  },
+  {
+   "id": "a",
+   "name": "同一个 ID",
+   "trigger": "APPLICATION",
+   "event": "silent-startup",
+   "mode": "custom",
+   "actions": [
+    {
+     "id": "x",
+     "type": "url",
+     "target": "a.cn"
+    },
+    {
+     "type": "坏的"
+    }
+   ]
+  },
+  {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "targetTitle": "很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很",
+   "trigger": "以后才有的",
+   "event": "以后才有的",
+   "mode": "以后才有的",
+   "operation": "以后才有的",
+   "time": "12:00:00"
+  },
+  {
+   "id": "g",
+   "trigger": "guard",
+   "program": {
+    "target": " C:\\Class\\App.exe ",
+    "arguments": "--tray",
+    "extra": 1
+   },
+   "enabled": true
+  },
+  {
+   "id": "i",
+   "trigger": "interval",
+   "mode": "wallpaper",
+   "interval": {
+    "value": "3",
+    "unit": "HOUR"
+   },
+   "start": "2026-10-26 8:00:00",
+   "wallpaper": {
+    "mode": "rotation",
+    "fixed": "C:\\f.jpg",
+    "rotation": [
+     "C:\\Pictures\\a.jpg",
+     "c:/pictures/A.JPG",
+     "",
+     null,
+     "C:\\Pictures\\b.png",
+     "C:\\Pictures\\x\\..\\B.png"
+    ]
+   }
+  },
+  {
+   "id": "m",
+   "trigger": "interval",
+   "mode": "wallpaper",
+   "interval": {
+    "value": 0,
+    "unit": "week"
+   },
+   "start": "昨天",
+   "wallpaper": {
+    "mode": "shuffle",
+    "fixed": 3,
+    "rotation": "坏的"
+   }
+  },
+  {
+   "id": "n",
+   "trigger": "interval",
+   "interval": "坏的",
+   "program": "坏的",
+   "wallpaper": null,
+   "actions": "坏的",
+   "weeks": "坏的"
+  },
+  "坏的"
+ ],
+ "tasks": [
+  {
+   "id": "a",
+   "name": "打开课程表",
+   "time": "08:05:03",
+   "weeks": [
+    0,
+    2,
+    4
+   ],
+   "trigger": "time",
+   "event": "startup",
+   "mode": "existing",
+   "operation": "close",
+   "targetKey": "全屏投送",
+   "targetTitle": "全屏投送",
+   "actions": [],
+   "program": {
+    "target": "",
+    "arguments": "",
+    "working_dir": ""
+   },
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2000-01-01 00:00:00",
+   "wallpaper": {
+    "mode": "fixed",
+    "fixed": "",
+    "rotation": []
+   },
+   "enabled": false
+  },
+  {
+   "id": "?",
+   "name": "同一个 ID",
+   "time": "00:00:00",
+   "weeks": [],
+   "trigger": "application",
+   "event": "silent-startup",
+   "mode": "custom",
+   "operation": "open",
+   "targetKey": "",
+   "targetTitle": "",
+   "actions": [
+    {
+     "id": "x",
+     "type": "url",
+     "target": "a.cn"
+    }
+   ],
+   "program": {
+    "target": "",
+    "arguments": "",
+    "working_dir": ""
+   },
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2000-01-01 00:00:00",
+   "wallpaper": {
+    "mode": "fixed",
+    "fixed": "",
+    "rotation": []
+   },
+   "enabled": true
+  },
+  {
+   "id": "?",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "time": "12:00:00",
+   "weeks": [],
+   "trigger": "time",
+   "event": "startup",
+   "mode": "existing",
+   "operation": "open",
+   "targetKey": "",
+   "targetTitle": "很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很很",
+   "actions": [],
+   "program": {
+    "target": "",
+    "arguments": "",
+    "working_dir": ""
+   },
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2000-01-01 00:00:00",
+   "wallpaper": {
+    "mode": "fixed",
+    "fixed": "",
+    "rotation": []
+   },
+   "enabled": true
+  },
+  {
+   "id": "g",
+   "name": "未命名任务",
+   "time": "00:00:00",
+   "weeks": [],
+   "trigger": "guard",
+   "event": "startup",
+   "mode": "existing",
+   "operation": "open",
+   "targetKey": "",
+   "targetTitle": "",
+   "actions": [],
+   "program": {
+    "target": "C:\\Class\\App.exe",
+    "arguments": "--tray",
+    "working_dir": ""
+   },
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2000-01-01 00:00:00",
+   "wallpaper": {
+    "mode": "fixed",
+    "fixed": "",
+    "rotation": []
+   },
+   "enabled": true
+  },
+  {
+   "id": "i",
+   "name": "未命名任务",
+   "time": "00:00:00",
+   "weeks": [],
+   "trigger": "interval",
+   "event": "startup",
+   "mode": "wallpaper",
+   "operation": "open",
+   "targetKey": "",
+   "targetTitle": "",
+   "actions": [],
+   "program": {
+    "target": "",
+    "arguments": "",
+    "working_dir": ""
+   },
+   "interval": {
+    "value": 3,
+    "unit": "hour"
+   },
+   "start": "2026-10-26 08:00:00",
+   "wallpaper": {
+    "mode": "rotation",
+    "fixed": "C:\\f.jpg",
+    "rotation": [
+     "C:\\Pictures\\a.jpg",
+     "C:\\Pictures\\b.png"
+    ]
+   },
+   "enabled": true
+  },
+  {
+   "id": "m",
+   "name": "未命名任务",
+   "time": "00:00:00",
+   "weeks": [],
+   "trigger": "interval",
+   "event": "startup",
+   "mode": "wallpaper",
+   "operation": "open",
+   "targetKey": "",
+   "targetTitle": "",
+   "actions": [],
+   "program": {
+    "target": "",
+    "arguments": "",
+    "working_dir": ""
+   },
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2000-01-01 00:00:00",
+   "wallpaper": {
+    "mode": "fixed",
+    "fixed": "",
+    "rotation": []
+   },
+   "enabled": true
+  },
+  {
+   "id": "n",
+   "name": "未命名任务",
+   "time": "00:00:00",
+   "weeks": [],
+   "trigger": "interval",
+   "event": "startup",
+   "mode": "existing",
+   "operation": "open",
+   "targetKey": "",
+   "targetTitle": "",
+   "actions": [],
+   "program": {
+    "target": "",
+    "arguments": "",
+    "working_dir": ""
+   },
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2000-01-01 00:00:00",
+   "wallpaper": {
+    "mode": "fixed",
+    "fixed": "",
+    "rotation": []
+   },
+   "enabled": true
+  }
+ ],
+ "intervals": [
+  {
+   "interval": {
+    "value": 2,
+    "unit": "hour"
+   },
+   "start": "2026-10-26 08:00:00",
+   "after": "2026-10-26 09:00:00",
+   "now": "2026-10-27 09:30:00",
+   "latest": "2026-10-27 08:00:00",
+   "next": "2026-10-27 10:00:00"
+  },
+  {
+   "interval": {
+    "value": 2,
+    "unit": "hour"
+   },
+   "start": "2026-10-26 08:00:00",
+   "after": "2026-10-26 09:00:00",
+   "now": "2026-10-27 10:00:00",
+   "latest": "2026-10-27 10:00:00",
+   "next": "2026-10-27 12:00:00"
+  },
+  {
+   "interval": {
+    "value": 2,
+    "unit": "hour"
+   },
+   "start": "2026-10-26 08:00:00",
+   "after": "2026-10-26 09:00:00",
+   "now": "2026-10-26 07:59:59",
+   "latest": null,
+   "next": "2026-10-26 08:00:00"
+  },
+  {
+   "interval": {
+    "value": 2,
+    "unit": "hour"
+   },
+   "start": "2026-10-26 08:00:00",
+   "after": "2026-10-27 08:00:00",
+   "now": "2026-10-27 09:30:00",
+   "latest": null,
+   "next": "2026-10-27 10:00:00"
+  },
+  {
+   "interval": {
+    "value": 2,
+    "unit": "hour"
+   },
+   "start": "2026-10-26 08:00:00",
+   "after": "2026-10-27 08:00:00",
+   "now": "2026-10-27 10:00:00",
+   "latest": "2026-10-27 10:00:00",
+   "next": "2026-10-27 12:00:00"
+  },
+  {
+   "interval": {
+    "value": 2,
+    "unit": "hour"
+   },
+   "start": "2026-10-26 08:00:00",
+   "after": "2026-10-27 08:00:00",
+   "now": "2026-10-26 07:59:59",
+   "latest": null,
+   "next": "2026-10-26 08:00:00"
+  },
+  {
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2026-11-01 07:30:00",
+   "after": "2026-10-01 00:00:00",
+   "now": "2026-10-31 23:00:00",
+   "latest": null,
+   "next": "2026-11-01 07:30:00"
+  },
+  {
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2026-11-01 07:30:00",
+   "after": "2026-10-01 00:00:00",
+   "now": "2026-11-01 07:30:00",
+   "latest": "2026-11-01 07:30:00",
+   "next": "2026-11-02 07:30:00"
+  },
+  {
+   "interval": {
+    "value": 1,
+    "unit": "day"
+   },
+   "start": "2026-11-01 07:30:00",
+   "after": "2026-10-01 00:00:00",
+   "now": "2026-11-04 07:29:59",
+   "latest": "2026-11-03 07:30:00",
+   "next": "2026-11-04 07:30:00"
+  },
+  {
+   "interval": {
+    "value": 45,
+    "unit": "minute"
+   },
+   "start": "2026-10-26 00:00:07",
+   "after": "2026-10-26 00:00:07",
+   "now": "2026-10-26 00:00:07",
+   "latest": null,
+   "next": "2026-10-26 00:45:07"
+  },
+  {
+   "interval": {
+    "value": 45,
+    "unit": "minute"
+   },
+   "start": "2026-10-26 00:00:07",
+   "after": "2026-10-26 00:00:07",
+   "now": "2026-10-26 00:45:07",
+   "latest": "2026-10-26 00:45:07",
+   "next": "2026-10-26 01:30:07"
+  },
+  {
+   "interval": {
+    "value": 45,
+    "unit": "minute"
+   },
+   "start": "2026-10-26 00:00:07",
+   "after": "2026-10-26 00:00:07",
+   "now": "2026-12-24 12:00:00",
+   "latest": "2026-12-24 11:15:07",
+   "next": "2026-12-24 12:00:07"
+  }
+ ],
+ "rotations": [
+  {
+   "rotation": [
+    "a",
+    "b",
+    "c"
+   ],
+   "current": "",
+   "successor": "",
+   "gone": [],
+   "next": "a"
+  },
+  {
+   "rotation": [
+    "a",
+    "b",
+    "c"
+   ],
+   "current": "a",
+   "successor": "",
+   "gone": [],
+   "next": "b"
+  },
+  {
+   "rotation": [
+    "a",
+    "b",
+    "c"
+   ],
+   "current": "c",
+   "successor": "",
+   "gone": [],
+   "next": "a"
+  },
+  {
+   "rotation": [
+    "c",
+    "a",
+    "b"
+   ],
+   "current": "A",
+   "successor": "",
+   "gone": [],
+   "next": "b"
+  },
+  {
+   "rotation": [
+    "a",
+    "c"
+   ],
+   "current": "b",
+   "successor": "c",
+   "gone": [],
+   "next": "c"
+  },
+  {
+   "rotation": [
+    "a",
+    "c"
+   ],
+   "current": "b",
+   "successor": "",
+   "gone": [],
+   "next": "a"
+  },
+  {
+   "rotation": [
+    "a",
+    "b",
+    "c"
+   ],
+   "current": "a",
+   "successor": "",
+   "gone": [
+    "b"
+   ],
+   "next": "c"
+  },
+  {
+   "rotation": [
+    "a",
+    "b"
+   ],
+   "current": "",
+   "successor": "",
+   "gone": [
+    "a",
+    "b"
+   ],
+   "next": null
+  },
+  {
+   "rotation": [
+    "a"
+   ],
+   "current": "a",
+   "successor": "",
+   "gone": [],
+   "next": "a"
+  }
+ ],
+ "paths": [
+  {
+   "path": "",
+   "key": ""
+  },
+  {
+   "path": "C:\\A\\b.JPG",
+   "key": "c:\\a\\b.jpg"
+  },
+  {
+   "path": "c:/a//./B.jpg",
+   "key": "c:\\a\\b.jpg"
+  },
+  {
+   "path": "C:\\x\\..\\a",
+   "key": "c:\\a"
+  },
+  {
+   "path": "C:\\..\\a",
+   "key": "c:\\a"
+  },
+  {
+   "path": "\\\\Server\\Share\\a",
+   "key": "\\\\server\\share\\a"
+  },
+  {
+   "path": "a\\..\\..\\b",
+   "key": "..\\b"
+  },
+  {
+   "path": "\\a\\..\\b",
+   "key": "\\b"
+  },
+  {
+   "path": ".\\a",
+   "key": "a"
+  },
+  {
+   "path": "C:a",
+   "key": "c:a"
+  }
+ ]
+}

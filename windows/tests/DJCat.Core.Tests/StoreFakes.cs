@@ -16,6 +16,7 @@ internal sealed class FakeHost : IAppHost
 {
     public List<string> Calls { get; } = [];
     public List<string> Running { get; } = [];
+    public List<string> Linked { get; } = [];
     public Survivor[] Survivors { get; set; } = [];
     public bool NeedsAdministrator { get; set; }
     public bool DeclinesUac { get; set; }
@@ -36,9 +37,15 @@ internal sealed class FakeHost : IAppHost
         return DeclinesUac ? null : new FakeApp();
     }
 
+    public void Link(string source, string target)
+    {
+        File.Copy(source, target);
+        Linked.Add(Path.GetFileName(source));
+    }
+
     public void Focus(IRunningApp app) => Calls.Add("focus");
     public void Open(string address) => Calls.Add($"open {address}");
-    public bool IsRunningUnder(string folder) => Running.Contains(folder);
+    public IReadOnlyList<string> ProgramsUnder(string folder) => Running.Contains(folder) ? [Path.Combine(folder, "app.exe")] : [];
 
     public IReadOnlyList<Survivor> CloseUnder(string folder)
     {
@@ -97,4 +104,19 @@ internal static class Packages
     };
 
     public static JsonObject Program(string target, params string[] arguments) => new() { ["type"] = "program", ["target"] = target, ["arguments"] = new JsonObject { ["args"] = new JsonArray([.. arguments.Select(a => (JsonNode)a)]) } };
+}
+
+/// <summary>记下问过什么，按 <see cref="Answer"/> 回答。</summary>
+internal sealed class FakeMessages : IMessages
+{
+    public List<string> Asked { get; } = [];
+    public bool Answer { get; set; } = true;
+
+    public void Show(NoticeLevel level, string title, string text, int seconds) { }
+
+    public Task<bool> Ask(string title, string text, string yes)
+    {
+        Asked.Add($"{title}：{text}");
+        return Task.FromResult(Answer);
+    }
 }

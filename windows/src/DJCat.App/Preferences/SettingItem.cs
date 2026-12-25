@@ -26,6 +26,7 @@ internal sealed class SettingSection(string title, string icon = "", string desc
     {
         child.Parent = this;
         _children.Add(child);
+        _blocks.Add(new SettingEntry(child));
         return child;
     }
 
@@ -48,11 +49,21 @@ internal sealed class SettingSection(string title, string icon = "", string desc
         _blocks.Add(new SettingGroup(items));
         return this;
     }
+
+    /// <summary>自己画的一块。</summary>
+    public SettingSection Own(Func<Bindings, FrameworkElement> content)
+    {
+        _blocks.Add(new SettingOwn(content));
+        return this;
+    }
 }
 
 internal abstract record SettingBlock;
+/// <summary>通往下一级的一行，和卡片一起按写的先后排。</summary>
+internal sealed record SettingEntry(SettingSection Section) : SettingBlock;
 internal sealed record SettingHeading(string Text) : SettingBlock;
 internal sealed record SettingGroup(SettingItem[] Items) : SettingBlock;
+internal sealed record SettingOwn(Func<Bindings, FrameworkElement> Content) : SettingBlock;
 
 /// <summary>一张 Setting Card。<paramref name="Control"/> 建右边的控件，用到时才调，没有就是 null；<paramref name="Details"/> 建展开后的内容。</summary>
 internal sealed record SettingItem(string Icon, string Title, string Description, Func<Bindings, FrameworkElement>? Control, Func<Bindings, FrameworkElement>? Details = null)
@@ -65,8 +76,11 @@ internal sealed record SettingItem(string Icon, string Title, string Description
     /// <summary>卡片下面的几个选项，各占一行，和卡片一样用分割线隔开；只在 Linked Setting Cards 里用。</summary>
     public Func<Bindings, IEnumerable<FrameworkElement>>? Options { get; init; }
 
-    /// <summary>没有图标和标题，整行自己画：上一张卡片打开以后露出来的输入框。只在 Linked Setting Cards 里用。</summary>
+    /// <summary>没有图标和标题，内容自己画：上一张卡片打开以后露出来的输入框。只在 Linked Setting Cards 里用。</summary>
     public static SettingItem Row(Func<Bindings, FrameworkElement> content) => new("", "", "", null) { Whole = content };
+
+    /// <summary>整张卡片自己画；<paramref name="title"/> 只给搜索用。</summary>
+    public static SettingItem Drawn(string title, Func<Bindings, FrameworkElement> content) => new("", title, "", null) { Whole = content };
 
     public Func<Bindings, FrameworkElement>? Whole { get; private init; }
 

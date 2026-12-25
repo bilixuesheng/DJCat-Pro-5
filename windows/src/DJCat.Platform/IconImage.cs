@@ -21,7 +21,12 @@ public sealed record IconImage(int Width, int Height, byte[] Pixels)
         List<IconImage> images;
         try
         {
-            images = Path.GetExtension(path).ToLowerInvariant() is ".ico" or ".exe" or ".dll" ? ReadIcons(path) : [await ReadPicture(path).ConfigureAwait(false)];
+            images = Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".ico" or ".exe" or ".dll" => ReadIcons(path),
+                ".svg" => [SvgPicture.Draw(await File.ReadAllBytesAsync(path).ConfigureAwait(false), LongestSide)],
+                _ => [await ReadPicture(path).ConfigureAwait(false)],
+            };
         }
         catch (Exception e) when (e is COMException or ArgumentException or UnauthorizedAccessException)
         {
@@ -32,13 +37,30 @@ public sealed record IconImage(int Width, int Height, byte[] Pixels)
 
     public async Task SavePng(string path)
     {
+        var png = await ToPng().ConfigureAwait(false);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, png).ConfigureAwait(false);
+    }
+
+    public async Task<byte[]> ToPng()
+    {
         using var stream = new InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)Width, (uint)Height, 96, 96, Pixels);
         await encoder.FlushAsync();
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await using var file = File.Create(path);
-        await stream.AsStreamForRead().CopyToAsync(file).ConfigureAwait(false);
+        var png = new MemoryStream((int)stream.Size);
+        await stream.AsStreamForRead().CopyToAsync(png).ConfigureAwait(false);
+        return png.ToArray();
+    }
+
+    /// <summary>四周补上透明的，变成正方形，图在正中。</summary>
+    public IconImage Square()
+    {
+        if (Width == Height) return this;
+        var side = Math.Max(Width, Height);
+        var (pixels, left, top) = (new byte[side * side * 4], (side - Width) / 2, (side - Height) / 2);
+        for (var y = 0; y < Height; y++) Pixels.AsSpan(y * Width * 4, Width * 4).CopyTo(pixels.AsSpan(((top + y) * side + left) * 4));
+        return new(side, side, pixels);
     }
 
     private static async Task<IconImage> ReadPicture(string path)
@@ -49,7 +71,8 @@ public sealed record IconImage(int Width, int Height, byte[] Pixels)
         var scale = Math.Min(1, (double)LongestSide / Math.Max(decoder.PixelWidth, decoder.PixelHeight));
         uint width = Math.Max(1, (uint)(decoder.PixelWidth * scale)), height = Math.Max(1, (uint)(decoder.PixelHeight * scale));
         var pixels = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-            new BitmapTransform { ScaledWidth = width, ScaledHeight = height, InterpolationMode = BitmapInterpolationMode.Fant }, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+            new BitmapTransform { ScaledWidth = width, ScaledHeight = height, InterpolationMode = BitmapInterpolationMode.Fant }, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+        if (decoder.OrientedPixelWidth != decoder.PixelWidth) (width, height) = (height, width); // 横着存的竖拍照片，摆正以后宽高对调
         return new((int)width, (int)height, pixels.DetachPixelData());
     }
 

@@ -24,8 +24,8 @@ public sealed record BroadcastTask(string Name, TimeSpan Time, EquatableList<int
 
     public static BroadcastTask Read(JsonObject o)
     {
-        var (name, time, weeks, enabled) = ReadCommon(o);
-        return new(name, time, weeks, enabled, Array.IndexOf(SourceNames, o.Text("type")) is >= 0 and var source ? (BroadcastSource)source : BroadcastSource.File,
+        var (name, time, weeks, hasTime) = ReadCommon(o);
+        return new(name, time, weeks, hasTime && o.Flag("enabled"), Array.IndexOf(SourceNames, o.Text("type")) is >= 0 and var source ? (BroadcastSource)source : BroadcastSource.File,
             o.Text("content"), o.Text("file"), Math.Clamp(o.Whole("repeat", 1), 1, MostRepeats), Math.Clamp(o.Whole("volume", 100), 0, 100), o.Text("voice") is { Length: > 0 } voice ? voice : DefaultVoice);
     }
 

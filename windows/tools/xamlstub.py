@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 X = "{http://schemas.microsoft.com/winfx/2006/xaml}"
 P = "{http://schemas.microsoft.com/winfx/2006/xaml/presentation}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"; BLEND = "{http://schemas.microsoft.com/expression/blend/2008}"
-USINGS = "Microsoft.UI Microsoft.UI.Xaml Microsoft.UI.Xaml.Controls Microsoft.UI.Xaml.Controls.Primitives Microsoft.UI.Xaml.Documents Microsoft.UI.Xaml.Media Microsoft.UI.Xaml.Media.Animation Microsoft.UI.Xaml.Media.Imaging Microsoft.UI.Xaml.Navigation Microsoft.UI.Xaml.Shapes Microsoft.UI.Xaml.Automation Microsoft.UI.Xaml.Input Microsoft.UI.Xaml.Data".split()
+USINGS = "Microsoft.UI Microsoft.UI.Xaml Microsoft.UI.Xaml.Controls Microsoft.UI.Xaml.Controls.Primitives Microsoft.UI.Xaml.Documents Microsoft.UI.Xaml.Media Microsoft.UI.Xaml.Media.Animation Microsoft.UI.Xaml.Media.Imaging Microsoft.UI.Xaml.Navigation Microsoft.UI.Xaml.Shapes Microsoft.UI.Xaml.Automation Microsoft.UI.Xaml.Input Microsoft.UI.Xaml.Data Windows.UI.Text".split()
 def cs(tag):
     if tag.startswith(P): return tag[len(P):]
     m = re.match(r"\{using:([^}]+)\}(.+)", tag)
@@ -22,8 +22,8 @@ def gen(path):
         t = e.tag.split("}")[-1]; full = cs(e.tag)
         if "." in t:
             owner, prop = full.rsplit(".", 1); checks.append(f"_ = nameof({owner}.{prop});" if owner == parent else f"_ = nameof({owner}.Get{prop});")
-        elif full and not e.tag.startswith(X):
-            n += 1; v = f"e{n}"; checks.append(f"{full} {v} = null!;" if e is not root else f"var {v} = this;")
+        elif full and not e.tag.startswith(X) and t not in ("StaticResource", "ThemeResource"):  # 给资源另起名字，不是控件
+            n += 1; v = f"e{n}"; checks.append(f"{full} {v} = default!;" if e is not root else f"var {v} = this;")
             for k, val in e.attrib.items():
                 if k.startswith((X, MC, BLEND, "{http://www.w3.org")): continue
                 a = k.split("}")[-1]

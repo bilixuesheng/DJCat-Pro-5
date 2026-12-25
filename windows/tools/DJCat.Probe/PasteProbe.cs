@@ -164,10 +164,17 @@ internal static partial class PasteProbe
         using var source = Ordinary.Start(Environment.ProcessPath!, ["drag-source", file]);
         Target.Wait("拖动的小窗口", () => Desk.Find(DragTitle) != 0);
         Thread.Sleep(800);
-        Input.Move(100, 100);
-        Input.Nudge();
-        Thread.Sleep(100);
-        Input.Down();
+        Target.Wait("小窗口接到按下", () =>
+        {
+            Input.Move(100, 100);
+            Input.Nudge();
+            Thread.Sleep(100);
+            Input.Down();
+            Thread.Sleep(300);
+            if (Desk.Find(Dragging) != 0) return true;
+            Input.Up();
+            return false;
+        });
         for (var i = 1; i <= 20; i++)
         {
             Thread.Sleep(20);
@@ -182,7 +189,7 @@ internal static partial class PasteProbe
         Console.WriteLine($"拖动的结果：{(source.HasExited ? (DragDropEffects)source.ExitCode : "没有结束")}");
     }
 
-    private const string DragTitle = "探测：拖动";
+    private const string DragTitle = "探测：拖动", Dragging = "探测：正在拖动";
 
     /// <summary>开一个小窗口，按住它就开始拖这些文件；松手后退出，退出码是对方收下的方式。</summary>
     public static int OfferDrag(string[] files)
@@ -193,6 +200,7 @@ internal static partial class PasteProbe
             var window = new Window { Title = DragTitle, Left = 0, Top = 0, Width = 200, Height = 200, Topmost = true, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Content = new Border { Background = Brushes.Gold } };
             window.MouseLeftButtonDown += (_, _) =>
             {
+                window.Title = Dragging;
                 effects = DragDrop.DoDragDrop(window, new DataObject(DataFormats.FileDrop, files), DragDropEffects.Copy);
                 window.Close();
             };

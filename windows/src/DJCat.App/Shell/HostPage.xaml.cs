@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -22,13 +24,32 @@ internal static class Navigation
     /// <param name="transition">没有就直接换上。</param>
     public static T Show<T>(this Frame frame, NavigationTransitionInfo? transition = null) where T : Page
     {
-        frame.Navigate(typeof(T), null, transition ?? new SuppressNavigationTransitionInfo());
+        frame.Go(typeof(T), null, transition);
         return (T)frame.Content;
     }
 
     /// <param name="content">刚建好的，没在别处显示过。</param>
     public static void Show(this Frame frame, UIElement content, NavigationTransitionInfo? transition = null) =>
-        frame.Navigate(typeof(HostPage), content, transition ?? new SuppressNavigationTransitionInfo());
+        frame.Go(typeof(HostPage), content, transition);
+
+    /// <summary>
+    /// 换页。点的东西跟着旧的一页走了，WinUI 会把键盘焦点交给后面随便哪个控件，多半是标题栏里的搜索框，像是要人打字；所以先收到框架自己身上，Tab 从新的一页开头走。
+    /// </summary>
+    public static void Go(this Frame frame, Type page, object? parameter, NavigationTransitionInfo? transition)
+    {
+        if (frame.XamlRoot is { } root && Within(FocusManager.GetFocusedElement(root) as DependencyObject))
+        {
+            (frame.IsTabStop, frame.UseSystemFocusVisuals) = (true, false);
+            frame.Focus(FocusState.Programmatic);
+        }
+        frame.Navigate(page, parameter, transition ?? new SuppressNavigationTransitionInfo());
+
+        bool Within(DependencyObject? at)
+        {
+            while (at is not null && at != frame) at = VisualTreeHelper.GetParent(at);
+            return at is not null;
+        }
+    }
 
     /// <summary>同级之间、上下级之间的推移：往后走新的从右边来，往回走从左边来。</summary>
     public static NavigationTransitionInfo Slide(bool isForward) =>

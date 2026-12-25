@@ -216,11 +216,15 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         if (error is not null) messages.Show(NoticeLevel.Error, preset is null ? "无法打开应用" : "无法打开预设", error.Reason(), 4);
     }
 
+    /// <summary>这个文件夹里有没有正被进程守护看着的程序。</summary>
+    public Func<string, bool>? IsGuarded { get; set; }
+
     public async Task Uninstall(StoreApp app)
     {
         if (IsBusy(app.Id) || app.Installed is not { } installed) return;
         var text = $"将删除 {app.Name} 的安装目录，是否继续？";
         if (await Task.Run(() => store.IsRunning(installed))) text += $"\n\n{app.Name} 正在运行，卸载时会被强制关闭，未保存的内容会丢失。";
+        if (IsGuarded?.Invoke(installed.Folder) == true) text += $"\n\n{app.Name} 正被进程守护，卸载后守护会停止。";
         if (!await messages.Ask("确认卸载", text, "确定") || IsBusy(app.Id)) return;
         var error = await Do(app.Id, AppWork.Uninstalling, () => store.Uninstall(app.Id));
         if (error is not null)

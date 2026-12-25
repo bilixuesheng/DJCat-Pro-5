@@ -16,7 +16,7 @@ public sealed partial class BroadcastPage : Page, ITaskPage
         InitializeComponent();
         var (clock, schedule) = (App.Services.Clock, App.Services.Schedule);
         Board.Show(new TaskKind<BroadcastTask>("定时播报", "MEGAPHONE", "添加播报任务", "还没有设置播报任务哦 ~", schedule.Broadcasts, () => BroadcastTask.New(clock.ScheduledTaskNow(ScheduledTaskKind.Broadcast).TimeOfDay),
-            task => new BroadcastForm(task, schedule.Edge, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds)), task => new[] { TryOut(task) }), _bindings);
+            (task, _) => new BroadcastForm(task, schedule.Edge, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds)), task => new[] { TryOut(task) }), _bindings);
     }
 
     TaskBoard ITaskPage.Board => Board;
@@ -26,6 +26,7 @@ public sealed partial class BroadcastPage : Page, ITaskPage
 
     bool IReleasable.CanRelease => true; // 改了就已经存了
     public void Dispose() => _bindings.Dispose();
+    void ITaskPage.NotifyShown() => _bindings.NotifyShown();
 
     /// <summary>照现在的配置放一遍；放完之前按不动，多点几下也只放一遍。</summary>
     private static Button TryOut(Func<BroadcastTask> task)
@@ -46,4 +47,5 @@ internal interface ITaskPage : IReleasable
 {
     TaskBoard Board { get; }
     event Notice? Noticed;
+    void NotifyShown();
 }

@@ -70,7 +70,10 @@ public sealed class Clock
 
     private DateTimeOffset Utc => _anchor is var (time, timestamp) ? time + _system.GetElapsedTime(timestamp) : _system.GetUtcNow();
 
-    private DateTime Local(DateTimeOffset utc) => TimeZoneInfo.ConvertTime(utc, _system.LocalTimeZone).DateTime;
+    internal DateTime Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, _system.LocalTimeZone).DateTime;
+
+    /// <summary>给本地时间带上时区，存进设置用。</summary>
+    internal DateTimeOffset Zoned(DateTime local) => new(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), _system.LocalTimeZone.GetUtcOffset(local));
 
     /// <summary>规则一改就按改之前的规则算出今天的值、从今天重新起算：关着的日子不累计，改每日量也不回头重算。</summary>
     private void Rebase()

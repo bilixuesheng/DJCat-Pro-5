@@ -16,7 +16,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <ContentPresenter x:Name="IconHost" VerticalAlignment="Center" />
-                <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock x:Name="TitleText" Grid.Column="1" Style="{StaticResource TitleTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 <!-- 编辑时给上面的按钮让出地方。 -->
                 <Border x:Name="ToolSpace" Grid.Column="2" />
                 <TextBlock x:Name="DescriptionText" Grid.Row="1" Grid.ColumnSpan="3" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
@@ -26,10 +26,10 @@
         <Grid x:Name="Handle" Visibility="Collapsed" Background="Transparent" CornerRadius="10" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}">
             <StackPanel x:Name="Tools" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,8,0">
                 <Button x:Name="EditButton" Width="32" Height="32" Padding="0" AutomationProperties.Name="编辑主页卡片" ToolTipService.ToolTip="编辑主页卡片">
-                    <FontIcon x:Name="EditIcon" Style="{StaticResource LibraryIconStyle}" FontSize="14" />
+                    <FontIcon x:Name="EditIcon" FontSize="14" />
                 </Button>
                 <Button x:Name="RemoveButton" Width="32" Height="32" Padding="0" CornerRadius="16" Style="{StaticResource DangerButtonStyle}" ToolTipService.ToolTip="删除主页卡片">
-                    <FontIcon x:Name="RemoveIcon" Style="{StaticResource LibraryIconStyle}" FontSize="14" />
+                    <FontIcon x:Name="RemoveIcon" FontSize="14" />
                 </Button>
             </StackPanel>
         </Grid>

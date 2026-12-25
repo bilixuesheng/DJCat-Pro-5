@@ -1,4 +1,5 @@
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Media;
 
 namespace DJCat.App.Shell;
 
@@ -15,6 +16,19 @@ internal sealed class Ticker(Action ring, bool repeats = false)
 
     /// <summary>过一会儿做一件事。</summary>
     public static void After(TimeSpan delay, Action action) => new Ticker(action).Start(delay);
+
+    /// <summary>等到下一次要画的时候。</summary>
+    public static Task NextFrame()
+    {
+        var done = new TaskCompletionSource();
+        void Tick(object? sender, object e)
+        {
+            CompositionTarget.Rendering -= Tick;
+            done.SetResult();
+        }
+        CompositionTarget.Rendering += Tick;
+        return done.Task;
+    }
 
     /// <summary>过 <paramref name="delay"/> 响；正走着就从头算。</summary>
     public void Start(TimeSpan delay)

@@ -14,8 +14,9 @@ internal static class SoftwareCards
 {
     public static void AddTo(SettingSection root, AppSettings settings, Housekeeping keeper, RelocationSession relocation, Notice notify)
     {
-        var section = root.Add(new("应用", "SETTING", "启动、存储、缓存和日志")).Cards(
-            Items.Toggle("VPN", "开机启动", "在系统启动时静默运行电教猫 Pro", settings.Software.AutoRun),
+        var section = root.Add(new("应用", "SETTING", "启动、更新、存储、缓存、日志和应用市场")).Cards(
+            Items.Toggle("UPDATE", "在应用程序启动时检查更新", "新版本将更稳定，并具有更多功能", settings.Software.CheckUpdateAtStartUp),
+            Items.Toggle("POWER_BUTTON", "开机启动", "在系统启动时静默运行电教猫 Pro", settings.Software.AutoRun),
             StorageMode(keeper),
             Cache(keeper.Cache, notify),
             Items.Button("FOLDER", "日志", "打开保存运行日志的文件夹", "打开文件夹", _ => keeper.OpenLogs()));
@@ -69,7 +70,7 @@ internal static class SoftwareCards
     private static SettingItem Cache(AppCache cache, Notice notify) => new("FOLDER", "缓存", "应用图片、临时安装包和运行日志；清理不影响设置和已安装的应用", bindings =>
     {
         var size = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-        var clear = new Button { IsEnabled = false, Content = new FontIcon { Style = (Style)Application.Current.Resources["LibraryIconStyle"], Glyph = IconLibrary.Glyph("DELETE"), FontSize = 16 } };
+        var clear = new Button { IsEnabled = false, Content = new FontIcon { Glyph = IconLibrary.Glyph("DELETE"), FontSize = 16 } };
         AutomationProperties.SetName(clear, "清除缓存");
         ToolTipService.SetToolTip(clear, "清除缓存");
         async void Measure()

@@ -4,26 +4,28 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer>
-        <StackPanel Spacing="12" Padding="0,0,16,8">
-            <TextBlock Text="设置卡片的显示信息，以及点击后依次执行的动作。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-            <TextBox x:Name="TitleBox" Header="标题" PlaceholderText="例如：打开课程表" MaxLength="40" />
-            <TextBox x:Name="DescriptionBox" Header="简介" PlaceholderText="简短说明卡片用途" MaxLength="120" />
-            <Border Style="{StaticResource CardPlateStyle}" Padding="16,12">
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="40" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <ContentPresenter x:Name="IconHost" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="卡片图标" />
-                        <TextBlock Text="选择一个容易识别的图标" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        <StackPanel Spacing="8" Padding="0,0,16,8">
+            <!-- 左边是图标，点它就换；右边两行字，和主页上卡片的样子对得上。 -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="IconButton" Width="88" Padding="0" VerticalAlignment="Stretch" AutomationProperties.Name="选择图标" Click="OnPickIcon">
+                    <StackPanel Spacing="4">
+                        <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" />
+                        <TextBlock Text="换图标" Style="{StaticResource CardCaptionStyle}" HorizontalAlignment="Center" />
                     </StackPanel>
-                    <Button x:Name="IconButton" Grid.Column="2" AutomationProperties.Name="选择图标" VerticalAlignment="Center" Click="OnPickIcon" />
-                </Grid>
-            </Border>
-            <TextBlock Text="动作列表" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
+                </Button>
+                <StackPanel Grid.Column="1" Spacing="8">
+                    <TextBox x:Name="TitleBox" AutomationProperties.Name="标题" PlaceholderText="标题，例如：打开课程表" MaxLength="40" />
+                    <TextBox x:Name="DescriptionBox" AutomationProperties.Name="简介" PlaceholderText="简介（可选）" MaxLength="120" />
+                </StackPanel>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                <TextBlock Text="点卡片时做什么" Style="{StaticResource BodyStrongTextStyle}" />
+                <TextBlock Text="从上到下依次执行" Style="{StaticResource CardCaptionStyle}" VerticalAlignment="Center" />
+            </StackPanel>
             <ContentPresenter x:Name="ActionsHost" HorizontalContentAlignment="Stretch" />
         </StackPanel>
     </ScrollViewer>

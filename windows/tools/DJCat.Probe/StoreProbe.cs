@@ -100,7 +100,7 @@ internal static class StoreProbe
         Check("没有再开一份", System.Diagnostics.Process.GetProcessesByName("board").Length == 1);
         ui.Bring();
         ui.Save("opened");
-        ui.Tap("返回应用列表", ControlType.Button);
+        ui.Tap("返回", ControlType.Button);
         Thread.Sleep(900);
 
         // 开着卸载：说明会关掉它，然后真的关掉。
@@ -133,6 +133,7 @@ internal static class StoreProbe
         ui.Tap("应用市场", ControlType.Button);
         Thread.Sleep(400);
         ui.Save("location");
+        Check("说得出应用装在哪里", ui.Says("应用市场安装的应用都放在这里："));
         ui.Tap("重置", ControlType.Button);
         ui.Find("迁移已安装的应用");
         ui.Save("relocate");

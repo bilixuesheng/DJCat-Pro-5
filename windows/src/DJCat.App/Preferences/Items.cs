@@ -16,14 +16,25 @@ internal static class Items
 {
     public static SettingItem Toggle(string icon, string title, string description, Setting<bool> setting) => new(icon, title, description, bindings =>
     {
-        // 控件自带的“开/关”在开关右边，这里放到左边，右沿才和别的卡片对齐；12 是它给文字留的空。
-        var state = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-        var toggle = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, Margin = new(0, 0, -12, 0) };
-        AutomationProperties.SetName(toggle, title);
-        bindings.Follow(setting, on => (toggle.IsOn, state.Text) = (on, on ? "开" : "关"));
-        toggle.Toggled += (_, _) => setting.Value = toggle.IsOn;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { state, toggle } };
+        var (view, set) = Switch(title, on => setting.Value = on);
+        bindings.Follow(setting, set);
+        return view;
     });
+
+    /// <summary>开关，左边写着“开”或“关”。</summary>
+    public static (FrameworkElement View, Action<bool> Set) Switch(string name, Action<bool> switched)
+    {
+        // 控件自带的“开/关”在开关右边，这里放到左边，右沿才和别的卡片对齐；12 是它给文字留的空。
+        var state = new TextBlock { Text = "关", VerticalAlignment = VerticalAlignment.Center };
+        var toggle = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, Margin = new(0, 0, -12, 0) };
+        AutomationProperties.SetName(toggle, name);
+        toggle.Toggled += (_, _) =>
+        {
+            state.Text = toggle.IsOn ? "开" : "关";
+            switched(toggle.IsOn);
+        };
+        return (new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { state, toggle } }, on => toggle.IsOn = on);
+    }
 
     public static SettingItem Choice<T>(string icon, string title, string description, Setting<T> setting, params (T Value, string Text)[] options) => Choice(icon, title, description, setting, _ => { }, options);
 
@@ -45,7 +56,7 @@ internal static class Items
     public static SettingItem Percent(string icon, string title, string description, Setting<int> setting) => new(icon, title, description, bindings =>
     {
         var number = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 32, TextAlignment = TextAlignment.Right };
-        var slider = new Slider { Width = 200, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
+        var slider = new Slider { Width = 240, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(slider, title);
         bindings.Follow(setting, value => (slider.Value, number.Text) = (value, value.ToString()));
         slider.ValueChanged += (_, e) => setting.Value = (int)Math.Round(e.NewValue);
@@ -80,22 +91,22 @@ internal static class Items
     });
 
     /// <summary>选一张本地图片；选好以后 <paramref name="picked"/> 把来源切到“自定义”之类。</summary>
-    public static SettingItem Image(string title, string description, Setting<string> path, Action picked, params string[] types) => new("FOLDER", title, description, _ =>
+    public static SettingItem Image(string title, string description, Setting<string> path, Action picked) => Image(title, description, [".png", ".jpg", ".jpeg", ".bmp", ".webp"], file =>
     {
-        var button = new Button { Content = "选择图片" };
-        button.Click += async (_, _) =>
+        path.Value = file;
+        picked();
+        return Task.CompletedTask;
+    });
+
+    public static SettingItem Image(string title, string description, string[] types, Func<string, Task> picked) => Button("FOLDER", title, description, "选择图片", async button =>
+    {
+        var file = await Pick(button, async window =>
         {
-            var file = await Pick(button, async window =>
-            {
-                var picker = new FileOpenPicker(window);
-                foreach (var type in types.Length > 0 ? types : [".png", ".jpg", ".jpeg", ".bmp", ".webp"]) picker.FileTypeFilter.Add(type);
-                return (await picker.PickSingleFileAsync())?.Path;
-            });
-            if (file is null) return;
-            path.Value = file;
-            picked();
-        };
-        return button;
+            var picker = new FileOpenPicker(window);
+            foreach (var type in types) picker.FileTypeFilter.Add(type);
+            return (await picker.PickSingleFileAsync())?.Path;
+        });
+        if (file is not null) await picked(file);
     });
 
     public static Task<string?> PickFolder(Button button) => Pick(button, async window => (await new FolderPicker(window).PickSingleFolderAsync())?.Path);

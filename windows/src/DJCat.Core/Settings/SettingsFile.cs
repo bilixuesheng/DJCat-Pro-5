@@ -149,6 +149,7 @@ public sealed class SettingsFile : IDisposable
             while (!_closed)
             {
                 Thread.Sleep(150);
+                if (_closed) return; // 关掉以后谁也不能再写：数据可能正搬到别处去
                 try
                 {
                     Flush();

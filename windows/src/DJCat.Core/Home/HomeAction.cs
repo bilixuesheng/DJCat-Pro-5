@@ -13,6 +13,7 @@ public sealed record HomeAction(string Id, ActionKind Kind)
     public const int LongestDelay = 86400;
     private static readonly string[] Names = ["program", "shell", "url", "path", "wallpaper", "delay"];
     private static readonly string[] Labels = ["直接启动程序", "执行 Shell 命令", "打开网页", "打开文件或文件夹", "设置壁纸", "等待"];
+    private static readonly string[] Icons = ["APPLICATION", "COMMAND_PROMPT", "GLOBE", "FOLDER", "PHOTO", "STOP_WATCH"];
     /// <summary>Windows 能直接设为壁纸的格式。</summary>
     public static readonly string[] WallpaperTypes = [".jpg", ".jpeg", ".png", ".bmp"];
 
@@ -28,6 +29,7 @@ public sealed record HomeAction(string Id, ActionKind Kind)
 
     public string Label => LabelOf(Kind);
     public static string LabelOf(ActionKind kind) => Labels[(int)kind];
+    public static string IconOf(ActionKind kind) => Icons[(int)kind];
 
     /// <summary>列表里动作名字下面的一行。</summary>
     public string Detail => Kind switch

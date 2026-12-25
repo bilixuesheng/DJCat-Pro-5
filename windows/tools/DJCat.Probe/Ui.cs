@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Automation;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace DJCat.Probe;
 
@@ -14,23 +15,28 @@ internal sealed class Ui(Target target, string shots, string prefix)
     public void Start()
     {
         target.Start();
-        Window = Target.Wait("主窗口", target.MainWindow, 30);
-        Thread.Sleep(1200);
+        Opened();
     }
 
     /// <summary>再运行一次程序，让藏着的主窗口出来。</summary>
     public void Reopen()
     {
         target.Launch().WaitForExit();
-        Window = Target.Wait("主窗口", target.MainWindow, 30);
-        Thread.Sleep(1200);
+        Opened();
     }
 
     /// <summary>等程序自己退出又打开。</summary>
     public void Follow()
     {
         target.Follow();
+        Opened();
+    }
+
+    private void Opened()
+    {
         Window = Target.Wait("主窗口", target.MainWindow, 30);
+        Thread.Sleep(300);
+        Target.Wait("启动屏收起", () => !Exists("正在打开电教猫"));
         Thread.Sleep(1200);
     }
 
@@ -42,6 +48,12 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public AutomationElement Find(string name, ControlType? type = null) => Target.Find(Window, name, type);
 
+    /// <summary>键盘焦点在一个输入框里。</summary>
+    public static bool IsTyping => AutomationElement.FocusedElement?.Current.ControlType == ControlType.Edit;
+
+    /// <summary>窗口里看得见以这几个字开头的一段文字。</summary>
+    public bool Says(string start) => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Any(t => t.Current.Name.StartsWith(start));
+
     public bool Exists(string name) => AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name)) is not null;
 
     public void Tap(string name, ControlType? type = null)
@@ -49,6 +61,8 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Find(name, type); // 先等它出来再等画面停：刚打开的页面还在推移
         Settle();
         var (x, y) = Center(Find(name, type));
+        // 展示窗口关掉时主窗口先露面，那一下它还在上面，点早了就点在它身上。
+        for (var i = 0; i < 20 && !Desk.IsOf(Window, x, y); i++) Thread.Sleep(100);
         Touch.Tap(x, y);
     }
 
@@ -85,9 +99,19 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public void Pick(string box, string item)
     {
+        // 像人那样滚过去点开：直接叫它展开的话，焦点还在原来的输入框，收起来时页面跟着滚回那里。
+        Reveal(box, ControlType.ComboBox);
         var combo = Find(box, ControlType.ComboBox);
-        ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
-        Thread.Sleep(300);
+        var list = (ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        var tries = new List<string>();
+        for (var i = 0; list.Current.ExpandCollapseState != ExpandCollapseState.Expanded; i++)
+        {
+            if (i == 3) throw new ProbeFailed($"“{box}”点不开：{string.Join("；", tries)}");
+            var before = Where();
+            Tap(box, ControlType.ComboBox);
+            Thread.Sleep(500);
+            tries.Add($"{before} → {Where()}");
+        }
         // 没滚到的选项还没有建出来，要先请下拉框找到它。
         if (combo.TryGetCurrentPattern(ItemContainerPattern.Pattern, out var items)
             && ((ItemContainerPattern)items).FindItemByProperty(null, AutomationElement.NameProperty, item) is { } hidden
@@ -96,8 +120,12 @@ internal sealed class Ui(Target target, string shots, string prefix)
             ?? AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, item), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))));
         ((SelectionItemPattern)option.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Thread.Sleep(300);
-        ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Collapse();
+        var chosen = Where();
+        list.Collapse();
         Thread.Sleep(300);
+        Console.WriteLine($"“{box}”选了“{item}”：{string.Join("；", tries)}；选好 {chosen}；收起 {Where()}");
+
+        string Where() => $"在 {Find(box, ControlType.ComboBox).Current.BoundingRectangle}，滚到 {Scrolled():F1}%，焦点在“{AutomationElement.FocusedElement?.Current.Name}”";
     }
 
     /// <summary>展开一张卡片，或者收起来。</summary>
@@ -112,16 +140,23 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool CanScroll => Scroller() is not null;
 
-    /// <summary>滚到按钮露出来；它可能在上面，也可能在下面。</summary>
-    public void Reveal(string name)
+    /// <summary>
+    /// 滚到整个露出来，和用键盘的人一样：焦点交给它，按 Tab 离开再退回来，WinUI 会把它滚进来。
+    /// 不靠位置判断露没露全：系统报告的滚动区有时是整块内容那么大，按坐标又只问得到窗口。
+    /// </summary>
+    public void Reveal(string name, ControlType? type = null)
     {
-        for (var percent = 0; !Visible() && percent <= 100; percent += 25) Scroll(percent);
-
-        bool Visible() // 整个滚出去的，报告的位置是空的
-        {
-            var button = Find(name, ControlType.Button);
-            return !button.Current.IsOffscreen && Center(button).Y <= target.Windows().First(w => w.Handle == Window).Rect.bottom - 40;
-        }
+        type ??= ControlType.Button;
+        Find(name, type);
+        Settle(); // 刚打开的页面还没排好
+        Find(name, type).SetFocus();
+        Input.Key(VIRTUAL_KEY.VK_TAB);
+        Thread.Sleep(100);
+        Input.Key(VIRTUAL_KEY.VK_TAB, VIRTUAL_KEY.VK_SHIFT);
+        Settle(); // 滚动带动画
+        var focus = AutomationElement.FocusedElement?.Current;
+        var at = Find(name, type).Current;
+        if (focus?.Name != name || at.IsOffscreen) throw new ProbeFailed($"没能露出“{name}”，它在 {at.BoundingRectangle}，焦点在“{focus?.Name}”");
     }
 
     public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;
@@ -132,8 +167,9 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(500);
     }
 
-    private ScrollPattern? Scroller() => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
-        .Select(e => (ScrollPattern)e.GetCurrentPattern(ScrollPattern.Pattern)).FirstOrDefault(p => p.Current.VerticallyScrollable);
+    private ScrollPattern? Scroller() =>
+        AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
+            .Select(s => (ScrollPattern)s.GetCurrentPattern(ScrollPattern.Pattern)).FirstOrDefault(p => p.Current.VerticallyScrollable);
 
     /// <summary>已经存进设置文件的值。</summary>
     public JsonNode? Saved(string group, string name)
