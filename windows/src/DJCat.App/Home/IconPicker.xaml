@@ -40,11 +40,12 @@
             <GridView.ItemTemplate>
                 <DataTemplate x:DataType="local:IconChoice">
                     <Grid Width="48" Height="48" AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}">
-                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="22" />
+                        <FontIcon Glyph="{x:Bind Glyph}" FontFamily="{x:Bind Font}" FontSize="22" />
                         <Image Source="{x:Bind Picture}" Width="32" Height="32" />
                     </Grid>
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>
+        <ProgressRing x:Name="Reading" Grid.Row="3" IsActive="False" AutomationProperties.Name="正在读取图标" />
     </Grid>
 </UserControl>

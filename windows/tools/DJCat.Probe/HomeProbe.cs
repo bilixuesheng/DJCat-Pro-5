@@ -112,11 +112,13 @@ internal static class HomeProbe
         ui.Pick("图标来源", "ICO / EXE / DLL");
         ui.Tap("选择文件", ControlType.Button);
         ChooseFile(target, ui, Path.Combine(Environment.SystemDirectory, "shell32.dll"));
+        var reading = System.Diagnostics.Stopwatch.StartNew();
         ui.Find("图标 5");
+        Console.WriteLine($"读出 shell32.dll 里的图标：{reading.Elapsed.TotalSeconds:F1} 秒");
         ui.Tap("图标 5");
         ui.Save("dll-icons");
         ui.Tap("选择", ControlType.Button);
-        ui.Find("点卡片时做什么");
+        ui.Find("动作列表");
         ui.Tap("保存", ControlType.Button);
         var saved = Target.Wait("新卡片存盘", () => (ui.Saved("HomePage", "CustomCards") as JsonArray)?.FirstOrDefault(x => (string?)x?["title"] == "探测卡片"));
         var icon = Path.Combine(target.Data, "HomeCardIcons", (string?)saved["icon"]?["file"] ?? "没有");

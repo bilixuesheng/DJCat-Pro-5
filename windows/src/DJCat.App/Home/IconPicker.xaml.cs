@@ -26,6 +26,7 @@ public sealed class IconChoice
 
     public string Name { get; }
     public string Glyph { get; } = "";
+    public FontFamily Font => CardFace.FontOf(Name);
     public ImageSource? Picture { get; }
     internal IconImage? Image { get; }
 }
@@ -81,6 +82,7 @@ public sealed partial class IconPicker : UserControl
             var picker = new FileOpenPicker(XamlRoot.ContentIslandEnvironment.AppWindowId);
             foreach (var type in SourceBox.SelectedIndex == 1 ? Pictures : IconFiles) picker.FileTypeFilter.Add(type);
             if (await picker.PickSingleFileAsync() is not { } file) return;
+            (Choices.ItemsSource, Reading.IsActive) = (null, true);
             var images = await Task.Run(() => IconImage.Read(file.Path));
             var choices = images.Select((image, i) => new IconChoice(images.Count == 1 ? Path.GetFileName(file.Path) : $"图标 {i + 1}", image)).ToList();
             Choices.ItemsSource = choices;
@@ -94,7 +96,7 @@ public sealed partial class IconPicker : UserControl
         }
         finally
         {
-            BrowseButton.IsEnabled = true;
+            (Reading.IsActive, BrowseButton.IsEnabled) = (false, true);
         }
     }
 
@@ -105,5 +107,5 @@ public sealed partial class IconPicker : UserControl
         Preview();
     }
 
-    private void Preview() => (PreviewGlyph.Glyph, PreviewImage.Source, PreviewName.Text) = (_chosen.Glyph, _chosen.Picture, _chosen.Name);
+    private void Preview() => (PreviewGlyph.Glyph, PreviewGlyph.FontFamily, PreviewImage.Source, PreviewName.Text) = (_chosen.Glyph, _chosen.Font, _chosen.Picture, _chosen.Name);
 }

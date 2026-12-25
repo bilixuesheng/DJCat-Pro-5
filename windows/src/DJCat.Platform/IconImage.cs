@@ -11,7 +11,7 @@ namespace DJCat.Platform;
 /// <summary>一张图标，BGRA 预乘像素。</summary>
 public sealed record IconImage(int Width, int Height, byte[] Pixels)
 {
-    private const int IconSize = 64, LongestSide = 256;
+    private const int IconSize = 64, IconsAtOnce = 100, LongestSide = 256;
 
     /// <summary>图片文件是它自己；ICO、EXE 和 DLL 是里面的全部图标。</summary>
     /// <exception cref="IOException">文件不在、读不懂或者里面没有图标，说明可以直接给人看。</exception>
@@ -78,19 +78,19 @@ public sealed record IconImage(int Width, int Height, byte[] Pixels)
 
     private static unsafe List<IconImage> ReadIcons(string path)
     {
+        // 每问一次系统都要重新打开文件，有的 DLL 里有几百个，一次拿一批；也不全拿：一个进程能有的图标有限。
         List<IconImage> images = [];
+        var batch = stackalloc HICON[IconsAtOnce];
         fixed (char* file = path)
-        for (int i = 0, count = (int)PInvoke.ExtractIconEx(file, -1, null, null, 0); i < count; i++)
+        for (int start = 0, count = (int)PInvoke.PrivateExtractIcons(file, 0, 0, 0, null, null, 0, 0); start < count; start += IconsAtOnce)
         {
-            HICON icon = default;
-            if (PInvoke.SHDefExtractIcon(file, i, 0, &icon, null, IconSize).Failed || icon.IsNull) continue;
-            try
+            new Span<HICON>(batch, IconsAtOnce).Clear();
+            PInvoke.PrivateExtractIcons(file, start, IconSize, IconSize, batch, null, (uint)Math.Min(IconsAtOnce, count - start), 0);
+            for (var i = 0; i < IconsAtOnce; i++)
             {
-                if (FromIcon(icon) is { } image) images.Add(image);
-            }
-            finally
-            {
-                PInvoke.DestroyIcon(icon);
+                if (batch[i].IsNull) continue;
+                if (FromIcon(batch[i]) is { } image) images.Add(image);
+                PInvoke.DestroyIcon(batch[i]);
             }
         }
         return images;
