@@ -131,12 +131,14 @@ internal sealed class Ui(Target target, string shots, string prefix)
     public void Reveal(string name, ControlType? type = null)
     {
         type ??= ControlType.Button;
+        Find(name, type);
+        Settle(); // 刚打开的页面还没排好，这时还看不出它能滚
         var place = TreeWalker.RawViewWalker.GetParent(Find(name, type));
         while (place is not null && !(place.TryGetCurrentPattern(ScrollPattern.Pattern, out var found) && ((ScrollPattern)found).Current.VerticallyScrollable)) place = TreeWalker.RawViewWalker.GetParent(place);
         for (var percent = 0; place is not null && !IsWhole() && percent <= 100; percent += 10)
         {
             Scrolling(place).SetScrollPercent(ScrollPattern.NoScroll, percent);
-            Thread.Sleep(500);
+            Settle(); // 滚动带动画，途中报告的位置不算数
         }
 
         bool IsWhole() // 报告的位置只是看得见的那一块：碰到边就是被切掉了，整个滚出去的是空的

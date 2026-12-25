@@ -13,7 +13,7 @@ internal sealed class RelocationToast
     public RelocationToast()
     {
         // 不从 InfoBar 派生：只写在代码里的派生类，WinUI 认不出它是 InfoBar，套样式时报错。
-        Bar = new() { MinWidth = 360, IsClosable = false, IsOpen = true, Content = _progress };
+        Bar = Dialogs.Bold(new() { MinWidth = 360, IsClosable = false, IsOpen = true, Content = _progress });
         AutomationProperties.SetName(_progress, "迁移进度");
     }
 

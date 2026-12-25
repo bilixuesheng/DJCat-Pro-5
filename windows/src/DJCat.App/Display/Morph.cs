@@ -28,6 +28,7 @@ internal sealed class Morph
     private readonly Visual _clipper;
     private readonly CompositionGeometricClip _clip;
     private readonly SpriteVisual _shadow;
+    private readonly LoadedImageSurface _shadowPicture = LoadedImageSurface.StartLoadFromUri(new Uri("ms-appx:///Assets/shadow.png")); // 没人拿着的会被回收，读到一半就没了
     private readonly ExpressionAnimation _move;
     private readonly List<(UIElement Element, ExpressionAnimation Animation)> _faces = [];
 
@@ -49,7 +50,7 @@ internal sealed class Morph
         outline.StartAnimation("CornerRadius", Expression($"Vector2({Radius}, {Radius})"));
         _clip = _compositor.CreateGeometricClip(outline);
 
-        var picture = _compositor.CreateSurfaceBrush(LoadedImageSurface.StartLoadFromUri(new Uri("ms-appx:///Assets/shadow.png")));
+        var picture = _compositor.CreateSurfaceBrush(_shadowPicture);
         picture.Stretch = CompositionStretch.Fill;
         var nine = _compositor.CreateNineGridBrush();
         nine.Source = picture;

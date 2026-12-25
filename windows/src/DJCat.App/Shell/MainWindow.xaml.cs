@@ -1,4 +1,5 @@
 using DJCat.App.Credits;
+using DJCat.App.Display;
 using DJCat.App.Home;
 using DJCat.App.Preferences;
 using DJCat.App.Projection;
@@ -72,7 +73,8 @@ public sealed partial class MainWindow : Window
             {
                 BackgroundEffect.Mica when MicaController.IsSupported() => new MicaBackdrop(),
                 BackgroundEffect.MicaAlt when MicaController.IsSupported() => new MicaBackdrop { Kind = MicaKind.BaseAlt },
-                BackgroundEffect.Acrylic or BackgroundEffect.Aero when DesktopAcrylicController.IsSupported() => new DesktopAcrylicBackdrop(),
+                BackgroundEffect.Acrylic when DesktopAcrylicController.IsSupported() => new ThinAcrylic(),
+                BackgroundEffect.Aero when DesktopAcrylicController.IsSupported() => new ThinAcrylic(0),
                 _ => null,
             };
             Layout.IsSeeThrough = SystemBackdrop is not null;
@@ -303,7 +305,7 @@ public sealed partial class MainWindow : Window
     /// <param name="button">提示里的按钮。</param>
     internal void Notify(InfoBarSeverity severity, string title, string message, int seconds, Button? button)
     {
-        var bar = new InfoBar { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true };
+        var bar = Dialogs.Bold(new() { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true });
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
         Ticker.After(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
@@ -333,7 +335,7 @@ public sealed partial class MainWindow : Window
         };
         look.Click += (_, _) => OpenUpdate();
         // 等人来点，不自己收起。
-        var bar = _update = new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes, look } } };
+        var bar = _update = Dialogs.Bold(new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes, look } } });
         bar.Closed += (_, _) => Notices.Children.Remove(bar);
         Notices.Children.Add(bar);
     }

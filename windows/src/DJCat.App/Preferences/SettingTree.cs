@@ -27,9 +27,9 @@ internal static class SettingTree
         AddBanner(personalization, services);
         TrayCards.AddTo(personalization, services, notify);
         SoftwareCards.AddTo(root, settings, services.Keeper, services.Relocation, notify);
-        root.Add(new(About, "INFO", "版本、更新和项目相关信息")).Cards(
+        root.Add(new(About, "INFO", "版本、支持和项目相关信息")).Cards(
             UpdateCard.For(services),
-            Items.Button("PROJECTOR", "了解作者", "发现更多 XUESHENG 的作品", "打开作者的个人空间", _ => ActionRunner.Open("https://space.bilibili.com/1956850051")),
+            new SettingItem("PROJECTOR", "了解作者", "发现更多 XUESHENG 的作品", _ => new HyperlinkButton { Content = "打开作者的个人空间", NavigateUri = new("https://space.bilibili.com/1956850051") }),
             Items.Button("CERTIFICATE", "开源许可证", "电教猫和它用到的开源组件的许可证", "打开", _ => ActionRunner.Open(Path.Combine(AppContext.BaseDirectory, "Assets", "licenses.txt"))))
             .Own(_ => new TextBlock { Text = "© Copyright 2026, XUESHENG", Style = (Style)Application.Current.Resources["CaptionTextStyle"], Opacity = 0.6, Margin = new(4, 12, 0, 0) });
         return root;
@@ -104,7 +104,7 @@ internal static class SettingTree
             Items.Choice("TRANSPARENT", "窗口背景透明材质", "设置窗口背景透明效果和透明材质", s.BackgroundEffect,
                 (BackgroundEffect.Acrylic, "Acrylic"), (BackgroundEffect.Mica, "Mica"), (BackgroundEffect.MicaAlt, "MicaAlt"), (BackgroundEffect.Aero, "Aero"), (BackgroundEffect.None, "None")),
             Items.Toggle("BACK_TO_WINDOW", "窗口过渡动画", "全屏投送、考试倒计时和全屏时钟在全屏、窗口化和收起之间切换时播放动画", s.WindowTransition),
-            Items.Text("APPLICATION", "自定义窗口标题", "设置主窗口标题，留空时使用默认标题", s.WindowTitle, Program.Name),
+            Items.Text("APPLICATION", "自定义窗口标题", "设置主窗口标题，留空时使用默认标题", s.WindowTitle, Program.Title),
             Items.Toggle("HEART", "显示特别鸣谢入口", "在侧边栏底部显示特别鸣谢页面入口", s.ShowCreditsPage));
     }
 

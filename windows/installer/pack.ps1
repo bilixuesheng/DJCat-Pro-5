@@ -5,8 +5,8 @@ $PSNativeCommandUseErrorActionPreference = $true
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
 $version = (Get-Content "$PSScriptRoot/../VERSION" -Raw).Trim()
-if ($version -notmatch '^(\d+\.\d+\.\d+)(?:-pre\.(\d+))?$') { throw "版本号读不懂：$version" }
-$number = "$($Matches[1]).$([int]$Matches[2])"
+if ($version -notmatch '^(\d+\.\d+\.\d+)(?:-(pre|rc)\.(\d+))?$') { throw "版本号读不懂：$version" }
+$number = "$($Matches[1]).$([int]$Matches[3] + ($Matches[2] -eq 'rc' ? 1000 : 0))"
 $Program = (Resolve-Path $Program).Path
 $Output = (New-Item -ItemType Directory -Force $Output).FullName
 $name = "DJCat-Pro-v$version-Windows-x86_64"

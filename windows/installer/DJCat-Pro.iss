@@ -76,7 +76,9 @@ Type: files; Name: "{app}\python312.dll"
 Type: files; Name: "{app}\pythoncom312.dll"
 Type: files; Name: "{app}\pywintypes312.dll"
 Type: files; Name: "{app}\qt6*.dll"
-Type: files; Name: "{app}\unins000.*"
+Type: files; Name: "{app}\msvcp140*.dll"
+Type: files; Name: "{app}\vcruntime140*.dll"
+Type: files; Name: "{app}\unins???.*"
 Type: files; Name: "{autoprograms}\电教猫 Pro 5.lnk"
 
 [Files]

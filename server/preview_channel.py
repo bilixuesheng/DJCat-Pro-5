@@ -32,7 +32,7 @@ except ImportError:
 # 仓库写死、不做成可配置，理由与 Server Update 相同：后台密码泄露时换不了更新来源。
 _RELEASES = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=30"
 PACKAGE_NAME = "DJCat-Pro-{tag}-Windows-x86_64.zip"
-_TAG = re.compile(r"v?(\d+)\.(\d+)\.(\d+)-pre\.(\d+)")
+_TAG = re.compile(r"v?(\d+)\.(\d+)\.(\d+)-(pre|rc)\.(\d+)")
 FIRST_MAJOR = 6
 SYNC_INTERVAL = 60 * 60
 _WAKE_INTERVAL = 5 * 60
@@ -74,8 +74,8 @@ class Storage:
 
 
 def _versionKey(version):
-    match = _TAG.fullmatch(version)
-    return tuple(int(part) for part in match.groups())
+    major, minor, patch, stage, number = _TAG.fullmatch(version).groups()
+    return int(major), int(minor), int(patch), stage, int(number)  # "pre" 排在 "rc" 前面
 
 
 def newestPreview(releases):

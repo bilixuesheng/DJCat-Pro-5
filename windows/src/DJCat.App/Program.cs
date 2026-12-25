@@ -14,6 +14,8 @@ public static class Program
 {
     public const string Name = "电教猫 Pro";
     public static string Version { get; } = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    /// <summary>主窗口默认的标题；正式版以前多一个 Beta。</summary>
+    internal static string Title { get; } = Version.Contains('-') ? Name + " Beta" : Name;
     internal static string LocalAppData { get; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
     internal static ErrorReports? Errors { get; private set; }

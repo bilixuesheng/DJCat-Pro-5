@@ -36,6 +36,8 @@ public sealed partial class SettingCard : UserControl
     internal static Button Entry(SettingSection section, Action open)
     {
         var card = new SettingCard(CardFace.Glyph(section.Icon, 24), section.Title, section.Description, CardFace.Glyph("CHEVRON_RIGHT_MED", 12));
+        card.TitleText.Style = (Style)Application.Current.Resources["BodyStrongTextStyle"];
+        card.DescriptionText.ClearValue(TextBlock.ForegroundProperty);
         var button = new Button { Style = (Style)Application.Current.Resources["CardButtonStyle"], Content = card };
         AutomationProperties.SetName(button, section.Title);
         button.Click += (_, _) => open();

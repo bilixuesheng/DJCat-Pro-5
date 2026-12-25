@@ -26,7 +26,9 @@ internal static class Previews
     private static Size _window = new(800, 450); // 主窗口眼下多大，量到以前先按默认大小
 
     /// <summary>整个主窗口，和真的一样大小、一样的卡片，停在主页上。</summary>
-    public static FrameworkElement MainWindow(Services services, Bindings bindings)
+    public static FrameworkElement MainWindow(Services services, Bindings bindings) => Card(Shrunk(Home(services, bindings), 248));
+
+    private static Grid Home(Services services, Bindings bindings)
     {
         var home = new HomePage();
         bindings.OnDispose(() =>
@@ -48,7 +50,7 @@ internal static class Previews
             if (root is not null) root.Changed -= OnChanged;
         });
         (window.Width, window.Height) = (_window.Width, _window.Height);
-        return Card(Shrunk(window, 248));
+        return window;
 
         void OnChanged(XamlRoot sender, XamlRootChangedEventArgs e) => Fit();
         void Fit()
@@ -62,11 +64,7 @@ internal static class Previews
     /// <summary>软件图标出现的地方：标题栏、任务栏，还有默认跟着它的托盘。</summary>
     public static FrameworkElement AppIcon(Services services, Bindings bindings)
     {
-        var title = Window(services, bindings, null);
-        (title.Width, title.Height) = (420, 48); // 只露出标题栏
-        var frame = Framed(title);
-        frame.Margin = new(16, 24, 16, 24);
-        return Card(frame, Taskbar(services, bindings));
+        return Card(Shrunk(Home(services, bindings), 184), Taskbar(services, bindings));
     }
 
     /// <summary>屏幕右下角：开着的托盘菜单，和指着图标时出现的提示文字。</summary>
@@ -148,7 +146,7 @@ internal static class Previews
         }
     }
 
-    private static Grid Window(Services services, Bindings bindings, UIElement? page)
+    private static Grid Window(Services services, Bindings bindings, UIElement page)
     {
         var layout = new MainLayout { Page = page, Selected = MainLayout.Home };
         layout.Follow(services.Settings.Personalization, bindings);

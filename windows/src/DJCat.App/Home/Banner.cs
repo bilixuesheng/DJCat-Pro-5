@@ -19,6 +19,8 @@ public sealed partial class Banner : Grid
     private readonly CompositionSurfaceBrush _picture;
     private readonly SpriteVisual _dim;
     private int _load; // 连着换图时只要最后一张
+    // 都得有人拿着：没人拿着的会被回收，还在解码的就再也等不到，已经显示的在显卡重置后画不回来。
+    private LoadedImageSurface? _loading, _shown;
 
     internal Banner(BannerSettings settings, Bindings bindings)
     {
@@ -53,7 +55,7 @@ public sealed partial class Banner : Grid
         bindings.OnDispose(() =>
         {
             _load++; // 还在解码的也不要了
-            (_picture.Surface as LoadedImageSurface)?.Dispose();
+            _shown?.Dispose();
         });
 
         SpriteVisual Layer(CompositionBrush brush)
@@ -87,20 +89,20 @@ public sealed partial class Banner : Grid
                 surface.Dispose();
                 return;
             }
-            var old = _picture.Surface as LoadedImageSurface;
             _picture.Surface = surface;
-            old?.Dispose();
+            _shown?.Dispose();
+            _shown = surface;
             return;
         }
     }
 
-    private static async Task<LoadedImageSurface?> Decode(string path)
+    private async Task<LoadedImageSurface?> Decode(string path)
     {
         try
         {
             var (width, height) = ImageFile.LargestScreen;
             using var picture = await Picture.Unpack(await File.ReadAllBytesAsync(path), width, height);
-            var surface = LoadedImageSurface.StartLoadFromStream(picture);
+            var surface = _loading = LoadedImageSurface.StartLoadFromStream(picture);
             var loaded = new TaskCompletionSource<LoadedImageSourceLoadStatus>();
             surface.LoadCompleted += (_, e) => loaded.TrySetResult(e.Status);
             if (await loaded.Task == LoadedImageSourceLoadStatus.Success) return surface;

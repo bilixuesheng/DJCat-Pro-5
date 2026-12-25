@@ -124,6 +124,13 @@ class PreviewChannelTest(TestCase):
         self.assertRegex(published["url"], rf"^{re.escape(BUCKET)}/preview/DJCat-Pro-6\.0\.0-pre\.10-[0-9a-f]{{8}}\.zip$")
         self.assertEqual(self.web.objects[published["url"]], b"ten")
 
+    def testAReleaseCandidateIsNewerThanEveryPre(self):
+        self.web.publish("v6.0.0-rc.1", b"rc")
+        self.web.publish("v6.0.0-pre.11", b"eleven")
+        self.assertEqual(self.channel.sync(), "已公布 6.0.0-rc.1")
+        self.web.publish("v6.0.0-rc.2", b"rc two")
+        self.assertEqual(self.channel.sync(), "已公布 6.0.0-rc.2")
+
     def testIgnoresEverythingThatIsNotAFinishedPreviewOfPro6(self):
         self.web.publish("v5.3.0-pre.1")
         self.web.publish("v6.0.0", prerelease=False)

@@ -56,7 +56,7 @@ internal static class Items
     public static SettingItem Percent(string icon, string title, string description, Setting<int> setting) => new(icon, title, description, bindings =>
     {
         var number = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 32, TextAlignment = TextAlignment.Right };
-        var slider = new Slider { Width = 200, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
+        var slider = new Slider { Width = 240, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(slider, title);
         bindings.Follow(setting, value => (slider.Value, number.Text) = (value, value.ToString()));
         slider.ValueChanged += (_, e) => setting.Value = (int)Math.Round(e.NewValue);

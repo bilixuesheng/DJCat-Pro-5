@@ -54,7 +54,7 @@ public sealed partial class CreditsPage : Page, IReleasable
         InitializeComponent();
         foreach (var (title, entries) in s_groups)
         {
-            var rows = new StackPanel { Padding = new(16), Spacing = 12, Children = { new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SubtitleTextStyle"] } } };
+            var rows = new StackPanel { Padding = new(14, 16, 14, 18), Spacing = 8, Children = { new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SubtitleTextStyle"] } } };
             foreach (var entry in entries) rows.Children.Add(Row(entry));
             Groups.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Child = rows });
         }
@@ -87,7 +87,7 @@ public sealed partial class CreditsPage : Page, IReleasable
         Grid.SetColumn(links, 2);
         return new()
         {
-            ColumnSpacing = 12, ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto } },
+            MinHeight = 52, ColumnSpacing = 8, ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto } },
             Children = { portrait, text, links },
         };
     }

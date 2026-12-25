@@ -11,7 +11,7 @@
 | `src/DJCat.App` | WinUI 3 界面和组合根（`App.xaml.cs`） |
 | `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由同一文件夹里的 `generate_*.py` 跑 Pro 5 的代码得出 |
 | `installer` | 安装包和打包脚本 `pack.ps1`（完整的压缩包、增量包、安装包） |
-| `tools/ci` | CI 上的安装、更新和卸载 |
+| `tools/ci` | CI 上的安装、更新和卸载（`try-install.ps1`），以及和 Pro 5 同一页各拍一张（`compare.ps1`，在 `shots-compare-*` 产物里） |
 | `tools/DJCat.Probe` | 在 CI 的 Windows 上操作打包好的程序：截图、录下每次过渡逐帧检查、量按下到变样的时间 |
 
 版本号只写在 `VERSION`。
@@ -30,8 +30,8 @@
 - **不做的：** Pro 5 开发人员选项里只为 Qt 准备的四项和「显示帧率」。
 - **以后要补的小事：**
   - 设置里控制 Pro 6 更新的文字照 Pro 5 叫「C# 通道」。
-  - 作者 2026-12-24 定的：6.0.0 之前，主窗口标题栏的默认标题暂时写「电教猫 Pro Beta」，6.0.0 改回「电教猫 Pro」。作者只说了标题栏，托盘提示、快捷方式、卸载入口和文件名不动；用户自定义的标题照旧优先。现在标题栏和它们共用 `Program.Name`，要分开。
-  - 同一天定的：版本号照 Pro 5 早期的写法，`6.0.0-pre.N` → `6.0.0-rc.N` → `6.0.0`。两端比较版本时已经认得 pre 早于 rc、rc 早于正式版；还只认 `-pre.` 的要在发第一个 rc 之前补上：`server/preview_channel.py` 的 `_TAG`（要升 Server Version，作者在后台更新过才生效）、`preview.yml` 的版本检查、`installer/pack.ps1`（安装包的四段数字版本里 rc.1 要大于 pre 的每一个）。
+  - 作者 2026-12-24 定的：6.0.0 之前，主窗口标题栏的默认标题写「电教猫 Pro Beta」，6.0.0 是「电教猫 Pro」：`Program.Title` 看版本号带不带后缀，不用手改。作者只说了标题栏，托盘提示、快捷方式、卸载入口和文件名用 `Program.Name`；用户自定义的标题照旧优先。
+  - 同一天定的：版本号照 Pro 5 早期的写法，`6.0.0-pre.N` → `6.0.0-rc.N` → `6.0.0`。从比较版本到同步、打包、发布都认得 pre 早于 rc、rc 早于正式版；服务端从 1.9.1 起才认 rc，发第一个 rc 之前作者要在后台更新过。
   - 转正时仓库改名为 `DJCat-Pro`（作者同意了）：先发一版新旧名字都认的服务端（`server_update.py` 写死了仓库名），作者看过宝塔脚本再改；`Core/Update/Mirrors.cs` 里的地址和镜像用新名字试过再换。
 
 ## 规则
@@ -58,14 +58,15 @@
 - **自动任务**：做事的是 `HomeTaskRunner`（同一条还在跑就跳过，退出时等它做完），间隔和补执行在 `IntervalTasks`，守护在 `ProcessGuard`，都与 Pro 5 相同（理由见 `docs/adr/0011`、`0013`），由 `App/Schedule/AutoTasks` 拼起来。从托盘退出先让守护放手，再做「电教猫关闭时」的任务，做完才走。
 - **定时关机**：提醒、等一分钟、睡醒不补都在 `ShutdownRunner`；提醒每块屏幕上都有一份（`ShutdownHost`），在哪块上点都算。探测用环境变量 `DJCAT_SHUTDOWN` 换掉真正的关机程序。
 - **新建和编辑的窗口先放最要紧的。** 默认窗口只有 800×450：标题和图标占一行，动作从菜单里选好种类直接填；任务表单按“什么时候”“做什么”分组，说明只在光看名字看不懂时才写。
-- **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
+- **标题要粗就写 `Bold`**，不用系统的半粗：微软雅黑没有半粗，WinUI 退回常规，中文标题就不粗了（`TitleTextStyle` 这几种已经改好；通知经 `Dialogs.Bold`，对话框从 `AppDialog` 派生）。
+- **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。样子照 Pro 5（作者 2026-12-25 说原来那版不像）：一行高 28、图标 14、很透的亚克力，写在 `App.xaml` 的 `Tray*Style` 和 `Display/ThinAcrylic.cs`，不用系统菜单按手指大小排的那一套。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
 - **声音只经 `BroadcastQueue` 放**，一条接一条；`Speaker` 不出声时抛的说明直接给人看。Edge TTS 的协议在 `Speech/EdgeSpeech.cs`，移植自 edge-tts。
-- **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。先从 GitHub 和镜像（`Mirrors`）拿签过名的清单（`ReleaseList`），只下变了的文件、没变的用硬链接，在 `UpdateFolder` 里拼成完整的一份；哪一步不成就改下整个的包（理由见 `docs/adr/0020`）。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
+- **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。先从 GitHub 和镜像（`Mirrors`）拿清单（`ReleaseList`），只下变了的文件、没变的用硬链接，在 `UpdateFolder` 里拼成完整的一份；哪一步不成就改下整个的包（理由见 `docs/adr/0020`）。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
 - **卸载靠每个版本都带着的 `updater.exe`**：更新会换掉整个目录，留不住安装包放的卸载程序，所以安装包不放，入口直接写 `updater.exe --uninstall`；从 Pro 5 更新上来的由 `UninstallEntry` 在启动时改过去。它删掉整个文件夹，所以安装包遇到已经有东西的文件夹会在里面单独建一个。`tools/ci/try-install.ps1` 在 CI 上真的装一遍发布过的 Pro 5，更新成这一版、用安装包盖过去，再卸载。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。
 - **不在代码里从 InfoBar、Button 这类控件派生**，拿一个来用。WinUI 认不出没有 XAML 的派生类，套样式时报错；非派生不可的，像 `PagedDialog` 那样自己指定 `Style`。
-- **定时器只用 `Shell/Ticker.cs`**（过一会儿做一件事是 `Ticker.After`）。系统的 `DispatcherQueueTimer` 和回调互相拿着，.NET 的垃圾回收看不穿，回调用到的整页界面就放不掉；没人拿着的又会被回收、再也不响。凡是不属于界面控件的系统对象（`AppWindow`、`MediaPlayer`、合成器……）都一样：回调里不要再拿着它，用参数里给的那个，或者用完就断开。
+- **定时器只用 `Shell/Ticker.cs`**（过一会儿做一件事是 `Ticker.After`）。系统的 `DispatcherQueueTimer` 和回调互相拿着，.NET 的垃圾回收看不穿，回调用到的整页界面就放不掉；没人拿着的又会被回收、再也不响。凡是不属于界面控件的系统对象（`AppWindow`、`MediaPlayer`、合成器……）都一样：回调里不要再拿着它，用参数里给的那个，或者用完就断开。反过来，`LoadedImageSurface` 只交给画笔、自己不留着，图还没解码完就可能被回收，画面上就是空的：用着的一直放在字段里。
 - **给人看的出错原因用 `e.Reason()`**，不用 `e.Message`：.NET 自己的说明只有英文，它换成 Windows 的说法。
 - **随程序分发的第三方组件写进 `Assets/licenses.txt`**，加包时一起加。
 - **图标用 Windows 自带的字体**（`FontIcon` 默认的那款），不搬 Pro 5 的。`IconLibrary` 按 Pro 5 的名字对到系统字形，主页卡片存的就是这些名字；新图标也从里面挑，Win11 的 Segoe Fluent Icons 和 Win10 的 Segoe MDL2 Assets 都要有（`fonts` 探测检查）。

@@ -26,6 +26,7 @@ internal sealed class SettingSection(string title, string icon = "", string desc
     {
         child.Parent = this;
         _children.Add(child);
+        _blocks.Add(new SettingEntry(child));
         return child;
     }
 
@@ -58,6 +59,8 @@ internal sealed class SettingSection(string title, string icon = "", string desc
 }
 
 internal abstract record SettingBlock;
+/// <summary>通往下一级的一行，和卡片一起按写的先后排。</summary>
+internal sealed record SettingEntry(SettingSection Section) : SettingBlock;
 internal sealed record SettingHeading(string Text) : SettingBlock;
 internal sealed record SettingGroup(SettingItem[] Items) : SettingBlock;
 internal sealed record SettingOwn(Func<Bindings, FrameworkElement> Content) : SettingBlock;

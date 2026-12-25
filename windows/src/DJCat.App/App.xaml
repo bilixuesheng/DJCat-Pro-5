@@ -11,21 +11,27 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ProjectionBackgroundBrush" Color="#FFFFFF" />
+                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="ProjectionBackgroundBrush" Color="#202020" />
+                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <!-- 系统的文字样式把字体写死了，换成跟着 App Font 的；菜单和浮层在自己的窗口层里，继承不到外面的字体，也在这里给。 -->
+            <!-- 系统的文字样式把字体写死了，换成跟着 App Font 的；菜单和浮层在自己的窗口层里，继承不到外面的字体，也在这里给。
+                 标题的粗细不用系统的半粗：微软雅黑没有这一档，WinUI 会退回常规，中文标题就不粗了。 -->
             <Style x:Key="TitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontWeight" Value="Bold" />
             </Style>
             <Style x:Key="SubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontWeight" Value="Bold" />
             </Style>
             <Style x:Key="BodyStrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontWeight" Value="Bold" />
             </Style>
             <Style x:Key="BodyTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
@@ -41,6 +47,95 @@
             </Style>
             <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+            </Style>
+
+            <!-- 托盘菜单照 Pro 5 的样子：一行高 28，图标 14，分割线从头画到尾。系统的菜单按手指的大小排，一行 38。每一行都有图标，不用给没有的留位置。 -->
+            <Style x:Key="TrayItemStyle" TargetType="MenuFlyoutItem" BasedOn="{StaticResource DefaultMenuFlyoutItemStyle}">
+                <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Padding" Value="10,0,18,0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuFlyoutItem">
+                            <Grid x:Name="LayoutRoot" Margin="6,0" Padding="{TemplateBinding Padding}" ColumnSpacing="11" Background="{TemplateBinding Background}" CornerRadius="5">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutItemBackgroundPointerOver}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutItemBackgroundPressed}" />
+                                                <Setter Target="TextBlock.Opacity" Value="0.7" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Viewbox Width="14" Height="14">
+                                    <ContentPresenter Content="{TemplateBinding Icon}" />
+                                </Viewbox>
+                                <TextBlock x:Name="TextBlock" Grid.Column="1" Text="{TemplateBinding Text}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="TraySubItemStyle" TargetType="MenuFlyoutSubItem" BasedOn="{StaticResource DefaultMenuFlyoutSubItemStyle}">
+                <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Padding" Value="10,0,18,0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuFlyoutSubItem">
+                            <Grid x:Name="LayoutRoot" Margin="6,0" Padding="{TemplateBinding Padding}" ColumnSpacing="11" Background="{TemplateBinding Background}" CornerRadius="5">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutItemBackgroundPointerOver}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutItemBackgroundPressed}" />
+                                                <Setter Target="TextBlock.Opacity" Value="0.7" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="SubMenuOpened">
+                                            <VisualState.Setters>
+                                                <Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutSubItemBackgroundSubMenuOpened}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Viewbox Width="14" Height="14">
+                                    <ContentPresenter Content="{TemplateBinding Icon}" />
+                                </Viewbox>
+                                <TextBlock x:Name="TextBlock" Grid.Column="1" Text="{TemplateBinding Text}" VerticalAlignment="Center" />
+                                <FontIcon Grid.Column="2" Glyph="&#xE974;" FontSize="10" Margin="0,0,-8,0" AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="TraySeparatorStyle" TargetType="MenuFlyoutSeparator">
+                <Setter Property="Padding" Value="0,4" />
+            </Style>
+            <Style x:Key="TrayMenuStyle" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
+                <Setter Property="Padding" Value="0,6" />
             </Style>
 
             <!-- 课堂上写的字不要画红色波浪线。 -->
@@ -212,7 +307,7 @@
                 <Setter Property="Padding" Value="8,5,8,7" />
                 <Setter Property="VerticalAlignment" Value="Bottom" />
             </Style>
-            <Style x:Key="PreviewMenuStyle" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
+            <Style x:Key="PreviewMenuStyle" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource TrayMenuStyle}">
                 <Setter Property="SystemBackdrop" Value="{x:Null}" />
                 <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" />
             </Style>

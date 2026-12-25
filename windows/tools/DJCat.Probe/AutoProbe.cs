@@ -56,6 +56,7 @@ internal static class AutoProbe
         ui.Start();
         var first = Target.Wait("打开守着的程序", Guarded, 20);
         Check("一天才到一次，重新打开不再换", Wallpaper().EndsWith("一.png"), Wallpaper());
+        Thread.Sleep(1000); // 刚冒出来就关的话，电教猫那边还没启动完，会当成打不开
         first.Kill();
         Target.Wait("关掉了又打开", () => Guarded() is { } again && again.Id != first.Id, 20);
         ui.Tap("自动任务", ControlType.Button);

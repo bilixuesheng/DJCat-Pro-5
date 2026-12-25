@@ -56,7 +56,7 @@ internal sealed class MarkdownLook(bool large, bool dark)
     {
         var size = Size(heading);
         var text = Text(size, heading == 6 ? Muted : brush);
-        if ((weight ?? (heading > 0 ? FontWeights.SemiBold : (FontWeight?)null)) is { } bold) text.FontWeight = bold;
+        if ((weight ?? (heading > 0 ? FontWeights.Bold : (FontWeight?)null)) is { } bold) text.FontWeight = bold;
         TextHighlighter? code = null;
         var at = 0;
         foreach (var run in runs)

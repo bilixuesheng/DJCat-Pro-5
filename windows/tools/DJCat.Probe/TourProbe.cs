@@ -86,6 +86,7 @@ internal static class TourProbe
                 ui.Tap("设置", ControlType.Button); // 面包屑
             }
 
+            Thread.Sleep(700); // 换页时焦点回到主窗口，开着的菜单会跟着收起来
             var tray = TrayProbe.Open(target);
             Thread.Sleep(400);
             Save("托盘菜单", Screen.Capture());

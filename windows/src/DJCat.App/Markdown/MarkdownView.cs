@@ -71,7 +71,7 @@ public sealed partial class MarkdownView : UserControl
         if (color is not null)
         {
             var title = _look.Text(_look.Body, color);
-            (title.Text, title.FontWeight) = (char.ToUpperInvariant(quote.Alert![0]) + quote.Alert[1..], FontWeights.SemiBold);
+            (title.Text, title.FontWeight) = (char.ToUpperInvariant(quote.Alert![0]) + quote.Alert[1..], FontWeights.Bold);
             var icon = new Viewbox { Width = _look.Body, Height = _look.Body, VerticalAlignment = VerticalAlignment.Center, Child = new Grid { Width = 16, Height = 16, Children = { new Microsoft.UI.Xaml.Shapes.Path { Data = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), AlertIcon(quote.Alert)), Fill = color } } } };
             column.Children.Insert(0, new StackPanel { Orientation = Orientation.Horizontal, Spacing = _look.Body / 2, Children = { icon, title } });
         }

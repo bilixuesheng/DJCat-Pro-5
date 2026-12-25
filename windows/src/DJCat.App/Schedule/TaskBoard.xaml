@@ -24,7 +24,7 @@
         </Grid>
         <!-- 负边距让滚动条靠边，卡片仍和上面的按钮对齐。 -->
         <ScrollViewer Grid.Row="1" Margin="0,0,-16,0" Padding="0,0,16,0">
-            <StackPanel x:Name="Cards" Spacing="4">
+            <StackPanel x:Name="Cards" Spacing="10">
                 <StackPanel.ChildrenTransitions>
                     <RepositionThemeTransition IsStaggeringEnabled="False" />
                 </StackPanel.ChildrenTransitions>

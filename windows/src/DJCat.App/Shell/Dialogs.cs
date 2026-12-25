@@ -1,5 +1,7 @@
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace DJCat.App.Shell;
 
@@ -21,6 +23,25 @@ internal static class Dialogs
         await dialog.ShowAsync();
     }
 
+    /// <summary>通知的标题加粗：WinUI 写死成半粗，中文会退回常规（见 App.xaml）。</summary>
+    public static InfoBar Bold(InfoBar bar)
+    {
+        bar.Loaded += (_, _) => Find(bar);
+        return bar;
+
+        static bool Find(DependencyObject at)
+        {
+            if (at is TextBlock { Name: "Title" } title)
+            {
+                title.FontWeight = FontWeights.Bold;
+                return true;
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+                if (Find(VisualTreeHelper.GetChild(at, i))) return true;
+            return false;
+        }
+    }
+
     private static ContentDialog Make(FrameworkElement owner, string title, string text) => new AppDialog(owner) { Title = title, Content = text };
 }
 
@@ -37,7 +58,7 @@ internal partial class AppDialog : ContentDialog
     {
         base.OnApplyTemplate();
         var font = App.Services.Theme.Font;
-        if (GetTemplateChild("Title") is Control title) title.FontFamily = font;
+        if (GetTemplateChild("Title") is Control title) (title.FontFamily, title.FontWeight) = (font, FontWeights.Bold); // 半粗的中文会退回常规，见 App.xaml
         if (GetTemplateChild("Content") is ContentPresenter content) content.FontFamily = font;
     }
 }

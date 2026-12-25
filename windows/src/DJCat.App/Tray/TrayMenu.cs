@@ -5,6 +5,7 @@ using DJCat.App.Shell;
 using DJCat.Core.Home;
 using DJCat.Core.Settings;
 using DJCat.Core.Tray;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -34,7 +35,9 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
 
         TrayRow? chosen = null;
         var (closed, finished) = (false, false);
-        var menu = new MenuFlyout { ShouldConstrainToRootBounds = false };
+        var look = new Style(typeof(MenuFlyoutPresenter)) { BasedOn = (Style)Application.Current.Resources["TrayMenuStyle"] };
+        if (DesktopAcrylicController.IsSupported()) look.Setters.Add(new Setter(MenuFlyoutPresenter.SystemBackdropProperty, new ThinAcrylic())); // 二级菜单也照这个样式来
+        var menu = new MenuFlyout { ShouldConstrainToRootBounds = false, MenuFlyoutPresenterStyle = look };
         foreach (var item in Items(TrayRow.All(settings.Tray, settings.Schedule, shortcuts), icons, cardIcons, row =>
         {
             chosen = row;
@@ -90,24 +93,26 @@ internal sealed class TrayMenu(AppSettings settings, TrayShortcuts shortcuts, Ap
         {
             switch (row)
             {
-                case TrayRow.Separator: return new MenuFlyoutSeparator();
-                case TrayRow.Home: return Line("主页", new ImageIcon { Source = ImageFile.Load(icons.TrayHome, 16) }, row);
-                case TrayRow.Quit: return Line("退出程序", CardFace.Glyph("CLOSE", 16), row);
-                case TrayRow.Master master: return Line(master.Text, CardFace.Glyph(master.Icon, 16), row);
+                case TrayRow.Separator: return new MenuFlyoutSeparator { Style = Look("TraySeparatorStyle") };
+                case TrayRow.Home: return Line("主页", new ImageIcon { Source = ImageFile.Load(icons.TrayHome, 14) }, row);
+                case TrayRow.Quit: return Line("退出程序", CardFace.Glyph("CLOSE", 14), row);
+                case TrayRow.Master master: return Line(master.Text, CardFace.Glyph(master.Icon, 14), row);
                 case TrayRow.Card { Shortcut: var card }: return Line(card.Title, Icon(card.Icon), row);
                 case TrayRow.Cards { Shortcuts: var cards }:
-                    var more = new MenuFlyoutSubItem { Text = "主页卡片", Icon = CardFace.Glyph("HOME", 16) };
+                    var more = new MenuFlyoutSubItem { Text = "主页卡片", Icon = CardFace.Glyph("HOME", 14), Style = Look("TraySubItemStyle") };
                     foreach (var card in cards) more.Items.Add(Line(card.Title, Icon(card.Icon), new TrayRow.Card(card)));
                     return more;
                 default: throw new ArgumentOutOfRangeException(nameof(row));
             }
         }
 
-        IconElement Icon(CardIcon icon) => icon.PathIn(cardIcons) is { } path && File.Exists(path) ? new ImageIcon { Source = ImageFile.Load(path, 16) } : CardFace.Glyph(icon.Name, 16);
+        IconElement Icon(CardIcon icon) => icon.PathIn(cardIcons) is { } path && File.Exists(path) ? new ImageIcon { Source = ImageFile.Load(path, 14) } : CardFace.Glyph(icon.Name, 14);
+
+        Style Look(string name) => (Style)Application.Current.Resources[name];
 
         MenuFlyoutItem Line(string text, IconElement icon, TrayRow row)
         {
-            var item = new MenuFlyoutItem { Text = text, Icon = icon };
+            var item = new MenuFlyoutItem { Text = text, Icon = icon, Style = Look("TrayItemStyle") };
             item.Click += (_, _) => chosen?.Invoke(row);
             return item;
         }

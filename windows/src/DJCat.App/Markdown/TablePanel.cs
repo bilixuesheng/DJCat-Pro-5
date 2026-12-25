@@ -19,7 +19,7 @@ internal sealed partial class TablePanel : Panel
         foreach (var (row, at) in table.Rows.Select((r, i) => (r, i)))
             foreach (var (runs, align) in row.Zip(table.Aligns))
             {
-                var text = look.Text(runs, brush: tint, weight: at == 0 ? FontWeights.SemiBold : null);
+                var text = look.Text(runs, brush: tint, weight: at == 0 ? FontWeights.Bold : null);
                 text.TextAlignment = align switch { ColumnAlign.Center => TextAlignment.Center, ColumnAlign.Right => TextAlignment.Right, _ => TextAlignment.Left };
                 text.VerticalAlignment = VerticalAlignment.Center;
                 Children.Add(new Border { BorderBrush = look.Border, BorderThickness = new(1, 1, 0, 0), Padding = new(13, 6, 13, 6), Background = at % 2 == 0 ? look.RowFill : null, Child = text });

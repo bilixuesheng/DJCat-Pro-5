@@ -70,7 +70,7 @@ public sealed partial class MainLayout : UserControl
 
     internal void Follow(PersonalizationSettings settings, Bindings bindings)
     {
-        bindings.Follow(settings.WindowTitle, text => TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Name);
+        bindings.Follow(settings.WindowTitle, text => TitleText.Text = text.Trim() is { Length: > 0 } custom ? custom : Program.Title);
         bindings.Follow(settings.ShowCreditsPage, on => _rail[Credits].Visibility = on ? Visibility.Visible : Visibility.Collapsed);
     }
 }
