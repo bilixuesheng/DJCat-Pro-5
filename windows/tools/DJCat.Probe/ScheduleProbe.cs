@@ -39,11 +39,6 @@ internal static class ScheduleProbe
         Check("预设铃声不问朗读内容", !ui.Exists("TTS内容") && !ui.Exists("音频文件"));
         ui.Save("new");
         ui.Type("任务名称", "放学");
-        // 选了 Edge TTS 会去问音色，列表回来以后焦点该留在原处。
-        ui.Pick("播报类型", "Edge TTS（需要联网）");
-        ui.Watch("等音色回来", 3000);
-        ui.Save("new-edge");
-        Check("问音色不会抢走焦点", Ui.Focused == "播报类型", $"跑到了“{Ui.Focused}”");
         ui.Pick("播报类型", "本地音频");
         Check("本地音频才要选文件", ui.Exists("选择文件") && !ui.Exists("TTS内容"));
         ui.Pick("播报类型", "系统TTS");

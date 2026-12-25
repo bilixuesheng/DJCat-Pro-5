@@ -34,6 +34,9 @@ internal static class Input
     public static void Down() => Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN);
     public static void Up() => Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP);
 
+    /// <summary>往下滚一格。</summary>
+    public static void Wheel() => Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL, data: -120);
+
     /// <summary>鼠标微动一下：有的界面只认收到过的移动。</summary>
     public static void Nudge() => Mouse(MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE, 1, 0);
 
