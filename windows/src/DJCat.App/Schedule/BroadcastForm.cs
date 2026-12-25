@@ -28,19 +28,19 @@ internal sealed class BroadcastForm : TaskForm<BroadcastTask>
     public BroadcastForm(BroadcastTask task, EdgeSpeech edge, Notice notice)
     {
         (_edge, _notice, _file, _voiceId) = (edge, notice, task.File, task.Voice);
-        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：中午报时"));
+        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：中午报时"), "设置该播报任务的标题");
         Group("什么时候");
-        Add("ALBUM", "播报时间", _time = Clock("播报时间", task.Time));
+        Add("ALBUM", "播报时间", _time = Clock("播报时间", task.Time), "设置触发的具体时间(时:分:秒)");
         (var week, _days) = Week(task.Weeks);
-        Add("CALENDAR", "重复频率", week);
+        Add("CALENDAR", "重复频率", week, EveryWeek);
         Group("播什么");
-        Add("MUSIC", "播报类型", _source = Choice("播报类型", BroadcastTask.SourceNames, (int)task.Source, 200));
-        Add("CHAT", "朗读内容", _text = Line("朗读内容", task.Text, "要朗读的文字"), () => Source is BroadcastSource.SystemSpeech or BroadcastSource.EdgeSpeech);
-        Add("PEOPLE", "音色", Voices(), () => Source == BroadcastSource.EdgeSpeech, "只列中文音色");
-        Add("FOLDER", "音频文件", File(), () => Source == BroadcastSource.File, "mp3 或 wav");
-        Add("SYNC", "播放次数", _repeat = Number("播放次数", task.Repeat, 1, BroadcastTask.MostRepeats));
+        Add("MUSIC", "播报类型", _source = Choice("播报类型", BroadcastTask.SourceNames, (int)task.Source, 200), "选择音频来源或语音合成");
+        Add("CHAT", "TTS内容", _text = Line("TTS内容", task.Text, "输入语音合成的文字内容"), "输入要被朗读的文本", () => Source is BroadcastSource.SystemSpeech or BroadcastSource.EdgeSpeech);
+        Add("PEOPLE", "Edge TTS 音色", Voices(), "仅显示中文音色；加载音色和语音播报均需要联网", () => Source == BroadcastSource.EdgeSpeech);
+        Add("FOLDER", "音频文件", File(), "选择本地 mp3/wav 文件", () => Source == BroadcastSource.File);
+        Add("SYNC", "重复播放", _repeat = Number("重复播放", task.Repeat, 1, BroadcastTask.MostRepeats), "播报执行的次数");
         (var volume, _volume) = Volume(task.Volume);
-        Add("VOLUME", "播报音量", volume);
+        Add("VOLUME", "播报音量", volume, "设置当前任务的播放音量");
     }
 
     public override BroadcastTask Value => new(NameOr(_name), _time.Time, _days(), true, Source, _text.Text, _file, (int)_repeat.Value, (int)_volume.Value, _voiceId);
@@ -85,7 +85,7 @@ internal sealed class BroadcastForm : TaskForm<BroadcastTask>
     /// <summary>选了 Edge TTS 才去问有哪些音色；问不到时留着已选的那个，点开列表再问一次。</summary>
     private StackPanel Voices()
     {
-        AutomationProperties.SetName(_voice, "音色");
+        AutomationProperties.SetName(_voice, "Edge TTS 音色");
         _voice.ItemsSource = new[] { new Voice(_voiceId, EdgeSpeech.NameOf(_voiceId)) };
         _voice.SelectedIndex = 0;
         _voice.SelectionChanged += (_, _) =>

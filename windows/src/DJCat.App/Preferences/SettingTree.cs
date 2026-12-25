@@ -30,8 +30,7 @@ internal static class SettingTree
         root.Add(new(About, "INFO", "版本、支持和项目相关信息")).Cards(
             UpdateCard.For(services),
             new SettingItem("PROJECTOR", "了解作者", "发现更多 XUESHENG 的作品", _ => new HyperlinkButton { Content = "打开作者的个人空间", NavigateUri = new("https://space.bilibili.com/1956850051") }),
-            Items.Button("CERTIFICATE", "开源许可证", "电教猫和它用到的开源组件的许可证", "打开", _ => ActionRunner.Open(Path.Combine(AppContext.BaseDirectory, "Assets", "licenses.txt"))))
-            .Own(_ => new TextBlock { Text = "© Copyright 2026, XUESHENG", Style = (Style)Application.Current.Resources["CaptionTextStyle"], Opacity = 0.6, Margin = new(4, 12, 0, 0) });
+            Items.Button("CERTIFICATE", "开源许可证", "电教猫和它用到的开源组件的许可证", "打开", _ => ActionRunner.Open(Path.Combine(AppContext.BaseDirectory, "Assets", "licenses.txt"))));
         return root;
     }
 
@@ -119,7 +118,7 @@ internal static class SettingTree
                     if (image != BannerImage.Custom) s.Scale.Value = image == BannerImage.LuoXiaohei2 ? ImageScale.CoverBottom : ImageScale.CoverMiddle;
                 },
                 (BannerImage.School, "预设: 树人门"), (BannerImage.LuoXiaohei, "预设: 罗小黑"), (BannerImage.LuoXiaohei2, "预设: 罗小黑（2）"), (BannerImage.LuoXiaohei3, "预设: 罗小黑（3）"), (BannerImage.Custom, "自定义")).When(s.ShowBanner, on => on),
-            Items.Image("自定义主页图片", "选择本地图片", s.ImagePath, () => s.Image.Value = BannerImage.Custom).When(s.ShowBanner, on => on).When(s.Image, image => image == BannerImage.Custom),
+            Items.Image("自定义主页图片", "选择本地图片（需将主页图片来源设为“自定义”）", s.ImagePath, () => s.Image.Value = BannerImage.Custom).When(s.ShowBanner, on => on).When(s.Image, image => image == BannerImage.Custom),
             Items.Choice("ZOOM_IN", "横幅缩放模式", "调节背景图片的对齐和铺满方式", s.Scale, Scales).When(s.ShowBanner, on => on),
             Items.Percent("BRIGHTNESS", "主页横幅亮度", "调节横幅背景图片的亮度", s.Brightness).When(s.ShowBanner, on => on));
     }

@@ -56,7 +56,7 @@
                 </Button>
                 <Button x:Name="AIButton" AutomationProperties.Name="AI 整理 Markdown" ToolTipService.ToolTip="把作业清单整理成标准的 Markdown" Click="OnConvert">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Image Source="ms-appx:///Assets/deepseek.png" Width="16" Height="16" />
+                        <Image x:Name="AIIcon" Source="ms-appx:///Assets/deepseek.png" Width="16" Height="16" />
                         <TextBlock x:Name="AIText" Text="AI 整理 Markdown" />
                     </StackPanel>
                 </Button>

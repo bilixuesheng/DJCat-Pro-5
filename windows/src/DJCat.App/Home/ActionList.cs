@@ -29,6 +29,14 @@ internal sealed partial class ActionList : StackPanel
             kinds.Items.Add(item);
         }
         add.Flyout = kinds;
+        Children.Add(new StackPanel
+        {
+            Children =
+            {
+                new TextBlock { Text = "动作列表", Style = (Style)Application.Current.Resources["BodyStrongTextStyle"] },
+                new TextBlock { Text = "触摸正文可滚动；从每行动作左侧的手柄拖动排序。", TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["CardCaptionStyle"] },
+            },
+        });
         Children.Add(_rows);
         Children.Add(add);
         _rows.SetItems([.. actions.Select(Row)]);

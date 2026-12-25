@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DJCat.App.Preferences;
 
-/// <summary>「关于」最上面的一张：现在是哪一版、有没有新的、更新了什么，下载和安装也在这里。状态都在 <see cref="UpdateSession"/>，页面换了照样在下。</summary>
+/// <summary>「关于」最上面的一张：版权和版本、有没有新的、更新了什么，下载和安装也在这里。状态都在 <see cref="UpdateSession"/>，页面换了照样在下。</summary>
 internal static class UpdateCard
 {
     public static SettingItem For(Services services) => SettingItem.Drawn("检查更新", bindings => Build(services.Updates, services.Folder.Root, bindings));
@@ -49,21 +49,22 @@ internal static class UpdateCard
         void Refresh()
         {
             var (step, version, progress) = (updates.Step, updates.Release?.Version, updates.Progress);
-            card.Label(Program.Name, step switch
+            var state = step switch
             {
-                UpdateStep.Checking => $"版本 {Program.Version} · 正在检查更新…",
+                UpdateStep.Checking => "正在检查更新…",
                 UpdateStep.Available when updates.Problem.Length > 0 => $"{version} 没能下载：{updates.Problem}",
-                UpdateStep.Available => $"版本 {Program.Version}，可以更新到 {version}",
+                UpdateStep.Available => $"可以更新到 {version}",
                 UpdateStep.Downloading when updates.Retrying > 0 => $"连接断开了，正在第 {updates.Retrying} 次重试…",
                 UpdateStep.Downloading => $"正在下载 {version}" + (progress.Received == 0 ? "…" : progress.Total > 0 ? $"，{Amount(progress.Received)} / {Amount(progress.Total)}" : $"，{Amount(progress.Received)}"),
                 UpdateStep.Unpacking => $"正在准备 {version}…",
                 UpdateStep.Ready when updates.Problem.Length > 0 => $"没能开始更新：{updates.Problem}",
                 UpdateStep.Ready => $"{version} 已准备好，更新时会重启电教猫",
                 UpdateStep.Installing => $"正在更新到 {version}，电教猫马上会重启",
-                _ when updates.Problem.Length > 0 => $"版本 {Program.Version} · 没能检查更新：{updates.Problem}",
-                _ when updates.CheckedAt is { } at => $"版本 {Program.Version} · 已是最新，{(at.LocalDateTime.Date == DateTime.Today ? "今天" : $"{at:M 月 d 日}")} {at:HH:mm} 检查过",
-                _ => $"版本 {Program.Version}",
-            });
+                _ when updates.Problem.Length > 0 => $"没能检查更新：{updates.Problem}",
+                _ when updates.CheckedAt is { } at => $"已是最新，{(at.LocalDateTime.Date == DateTime.Today ? "今天" : $"{at:M 月 d 日}")} {at:HH:mm} 检查过",
+                _ => "",
+            };
+            card.Label(Program.Name, $"© Copyright 2026, XUESHENG. Version {Program.Version}{(state.Length > 0 ? "\n" : "")}{state}");
             button.Content = step switch
             {
                 UpdateStep.Available => updates.Problem.Length > 0 ? "重试" : "下载更新",
@@ -72,7 +73,7 @@ internal static class UpdateCard
                 _ => "检查更新",
             };
             button.IsEnabled = step is not (UpdateStep.Checking or UpdateStep.Installing);
-            button.Style = (Style)Application.Current.Resources[step is UpdateStep.Available or UpdateStep.Ready or UpdateStep.Installing ? "AccentButtonStyle" : "DefaultButtonStyle"];
+            button.Style = (Style)Application.Current.Resources[step is UpdateStep.Downloading or UpdateStep.Unpacking ? "DefaultButtonStyle" : "AccentButtonStyle"];
 
             var (working, percent) = step switch
             {

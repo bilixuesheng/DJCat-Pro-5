@@ -12,5 +12,18 @@ internal sealed class TemporaryFolder : IDisposable
 {
     public string Path { get; } = Directory.CreateTempSubdirectory("djcat-test-").FullName;
     public string File(string name) => System.IO.Path.Combine(Path, name);
-    public void Dispose() => Directory.Delete(Path, true);
+
+    /// <summary>后台可能还在往里写（粘贴的图片），删到一半又冒出文件来，就再删一遍。</summary>
+    public void Dispose()
+    {
+        for (var tries = 20; ; tries--)
+        {
+            try
+            {
+                Directory.Delete(Path, true);
+                return;
+            }
+            catch (Exception e) when (tries > 0 && e is IOException and not DirectoryNotFoundException) { Thread.Sleep(20); }
+        }
+    }
 }

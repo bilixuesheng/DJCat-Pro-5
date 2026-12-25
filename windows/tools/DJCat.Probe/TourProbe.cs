@@ -160,7 +160,7 @@ internal static class TourProbe
                 ui.Pick("触发时机", "间隔时间");
                 Window("自动任务-添加-间隔时间");
                 ui.Pick("任务类型", "更换壁纸");
-                ui.Pick("怎么换", "按列表轮换");
+                ui.Pick("壁纸", "轮换");
                 ui.Reveal("编辑轮换列表");
                 Window("自动任务-添加-更换壁纸");
                 ui.Tap("编辑轮换列表", ControlType.Button);
