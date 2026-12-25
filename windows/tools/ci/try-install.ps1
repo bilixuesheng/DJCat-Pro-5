@@ -80,8 +80,8 @@ function Test-Shown($process, [string]$text) {
 # 设置里的卡片和任务一样不少。
 function Check-Settings([string]$what) {
     $is = Get-Content "$data\UserConfig.json" -Raw | ConvertFrom-Json
-    $found = $is.Personalization.WindowTitle, $is.HomePage.CustomCards.title, $is.HomePage.CustomCards.actions.seconds, $is.Schedule.Tasks.content, $is.Schedule.HomeCardTasks.targetTitle, $is.Schedule.ShutdownTasks.time, $is.Time.Offset -join '，'
-    Check $what ($found -eq '三年二班，放学清单，7，该休息眼睛了，考试倒计时，21:30:00，-12.5') $found
+    $found = $is.Personalization.WindowTitle, $is.HomePage.CustomCards.title, $is.HomePage.CustomCards.actions.seconds, $is.Schedule.Tasks.content, $is.Schedule.HomeCardTasks.targetTitle, $is.Schedule.ShutdownTasks.time, $is.Time.Offset, $is.HomePage.PinnedApplicationCards.title -join '，'
+    Check $what ($found -eq '三年二班，放学清单，7，该休息眼睛了，考试倒计时，21:30:00，-12.5，画板') $found
 }
 
 function Stop-App([string]$folder) {
@@ -144,7 +144,8 @@ New-Item -ItemType Directory -Force $data | Out-Null
 @'
 {
     "Personalization": {"WindowTitle": "三年二班"},
-    "HomePage": {"CustomCards": [{"id": "list", "title": "放学清单", "description": "", "icon": {"type": "fluent", "name": "SAVE"}, "actions": [{"id": "1", "type": "delay", "seconds": 7}]}]},
+    "HomePage": {"CustomCards": [{"id": "list", "title": "放学清单", "description": "", "icon": {"type": "fluent", "name": "SAVE"}, "actions": [{"id": "1", "type": "delay", "seconds": 7}]}],
+        "PinnedApplicationCards": [{"app_id": 1, "preset_id": 0, "title": "画板", "description": "", "action": {"type": "program", "target": "画板.exe", "arguments": {"args": ["-n", "60", "127.0.0.1"]}}, "install_dir": "board", "icon_url": "", "icon_path": ""}]},
     "Time": {"OffsetEnabled": true, "Offset": -12.5},
     "Schedule": {
         "Tasks": [{"id": "a", "name": "课间", "time": "10:05:00", "weeks": [0, 1, 2], "type": "系统TTS", "content": "该休息眼睛了", "repeat": 2, "volume": 80, "enabled": false}],
@@ -153,6 +154,12 @@ New-Item -ItemType Directory -Force $data | Out-Null
     }
 }
 '@ | Set-Content "$data\UserConfig.json" -Encoding utf8NoBOM
+# 应用市场里装过的一个应用，也固定在主页上。
+New-Item -ItemType Directory "$data\Program\board" | Out-Null
+Copy-Item "$env:windir\System32\PING.EXE" "$data\Program\board\画板.exe"
+@'
+{"id": 1, "name": "画板", "developer": "", "description": "", "version": "1.0", "install_dir": "board", "icon_url": "", "announcement": "", "manifest_revision": 1, "open_action": {"type": "program", "target": "画板.exe", "arguments": {"args": ["-n", "60", "127.0.0.1"]}}, "presets": [], "installed_architecture": "x86_64"}
+'@ | Set-Content "$data\Program\board\.djcat-app.json" -Encoding utf8NoBOM
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run DJCatPro5 "`"$folder\djcat.exe`" --silence"
 Start-Process "$folder\djcat.exe"
@@ -180,6 +187,10 @@ Wait-Until '快捷方式换了名字' { (Get-Shortcuts) -eq '电教猫 Pro.lnk�
 Start-Sleep -Seconds 3
 Save-Screen 'updated'
 Check '主页上有老师自己的卡片' (Test-Shown $new '放学清单')
+$card = $automation::FromHandle($new.MainWindowHandle).FindFirst('Descendants', (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $automation::NameProperty, '画板'), (New-Object System.Windows.Automation.PropertyCondition $automation::IsInvokePatternAvailableProperty, $true)))
+Check '主页上有固定的应用' ([bool]$card)
+$card.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+Wait-Until '装过的应用打得开' { Get-Process '画板' -ErrorAction SilentlyContinue | Where-Object Path -eq "$data\Program\board\画板.exe" } | Stop-Process -Force
 Check-Settings '卡片、任务和偏移都在'
 
 # 3. 免安装的那份自己卸载：只留下它的数据，不碰装着的这份。

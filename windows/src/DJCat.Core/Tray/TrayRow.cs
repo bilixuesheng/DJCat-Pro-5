@@ -11,10 +11,10 @@ public abstract record TrayRow
     public sealed record Separator : TrayRow;
 
     /// <summary>一类任务的总开关，点一下就换。</summary>
-    public sealed record Master(string Name, string OffIcon, Setting<bool> Switch) : TrayRow
+    public sealed record Master(string Name, Setting<bool> Switch) : TrayRow
     {
         public string Text => (Switch.Value ? "关闭" : "开启") + Name;
-        public string Icon => Switch.Value ? "PAUSE" : OffIcon;
+        public string Icon => Switch.Value ? "PAUSE" : "PLAY";
     }
 
     /// <summary>一张 Tray Card Shortcut。</summary>
@@ -27,9 +27,9 @@ public abstract record TrayRow
     public static IReadOnlyList<TrayRow> All(TraySettings tray, ScheduleSettings schedule, TrayShortcuts shortcuts)
     {
         List<TrayRow> rows = [new Home()];
-        if (tray.ShowBroadcastAction.Value) rows.Add(new Master("定时播报", "PLAY", schedule.BroadcastTasksEnabled));
-        if (tray.ShowHomeCardTaskAction.Value) rows.Add(new Master("自动任务", "HISTORY", schedule.HomeCardTasksEnabled));
-        if (tray.ShowShutdownAction.Value) rows.Add(new Master("定时关机", "POWER_BUTTON", schedule.ShutdownTasksEnabled));
+        if (tray.ShowBroadcastAction.Value) rows.Add(new Master("定时播报", schedule.BroadcastTasksEnabled));
+        if (tray.ShowHomeCardTaskAction.Value) rows.Add(new Master("自动任务", schedule.HomeCardTasksEnabled));
+        if (tray.ShowShutdownAction.Value) rows.Add(new Master("定时关机", schedule.ShutdownTasksEnabled));
         if (shortcuts.Cards is { Count: > 0 } cards)
         {
             rows.Add(new Separator());

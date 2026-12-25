@@ -131,10 +131,21 @@ internal static class Previews
     public static FrameworkElement Projection(Services services, Bindings bindings)
     {
         var s = services.Settings.Projection;
-        var pictures = new Pictures(services.Folder.Root);
-        bindings.OnDispose(pictures.Dispose);
         return Display(services, bindings, s, alwaysBlack: false, [("EDIT", "编辑"), ("MINIMIZE", "最小化")], () => new ProjectionBody(
-            new(s.Title.Value.Trim() is { Length: > 0 } title ? title : "投送标题", "正文显示在这里。\n换了背景，先看看这几行字清不清楚。", false), false, services.Settings.Personalization.ThemeColor, pictures, null));
+            s.Title.Value.Trim() is { Length: > 0 } title ? title : "投送标题", services.Settings.Personalization.ThemeColor, Lines()));
+
+        // 正文画成长短不一的几道横条。
+        static StackPanel Lines()
+        {
+            var lines = new StackPanel { Spacing = 28, Margin = new(0, 12, 0, 0) };
+            foreach (var share in (double[])[0.92, 0.86, 0.94, 0.58])
+                lines.Children.Add(new Grid
+                {
+                    ColumnDefinitions = { new() { Width = new(share, GridUnitType.Star) }, new() { Width = new(1 - share, GridUnitType.Star) } },
+                    Children = { new Border { Style = (Style)Application.Current.Resources["PreviewLineStyle"] } },
+                });
+            return lines;
+        }
     }
 
     public static FrameworkElement Countdown(Services services, Bindings bindings) =>

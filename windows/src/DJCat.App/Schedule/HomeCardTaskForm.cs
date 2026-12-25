@@ -35,40 +35,40 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
     public HomeCardTaskForm(HomeCardTask task, FormPlace place, AutoTasks auto, Notice notice)
     {
         (_task, _place, _auto, _notice, _targetKey, _targetTitle, _rotation) = (task, place, auto, notice, task.TargetKey, task.TargetTitle, task.Wallpaper.Rotation);
-        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：打开课程表"));
+        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：打开课程表"), "设置该自动任务的标题");
         _name.MaxLength = HomeCardTask.LongestName;
 
         Group("什么时候");
-        Add("HISTORY", "触发时机", _trigger = Choice("触发时机", HomeCardTask.TriggerNames, (int)task.Trigger, 180));
-        Add("APPLICATION", "软件行为", _event = Choice("软件行为", HomeCardTask.EventNames, (int)task.Event, 220), () => Trigger == TaskTrigger.Software);
-        Add("ALBUM", "执行时间", _time = Clock("执行时间", task.Time), () => Trigger == TaskTrigger.Time);
+        Add("HISTORY", "触发时机", _trigger = Choice("触发时机", HomeCardTask.TriggerNames, (int)task.Trigger, 180), "选择固定时间、软件行为、间隔时间或进程守护");
+        Add("APPLICATION", "软件行为", _event = Choice("软件行为", HomeCardTask.EventNames, (int)task.Event, 220), "选择触发任务的软件行为", () => Trigger == TaskTrigger.Software);
+        Add("ALBUM", "执行时间", _time = Clock("执行时间", task.Time), "设置触发任务的具体时间", () => Trigger == TaskTrigger.Time);
         (var week, _days) = Week(task.Weeks);
-        Add("CALENDAR", "重复频率", week, () => Trigger == TaskTrigger.Time);
+        Add("CALENDAR", "重复频率", week, EveryWeek, () => Trigger == TaskTrigger.Time);
         (_count, _unit) = (Number("间隔", task.Interval.Count, 1, Interval.Most), Choice("间隔的单位", Interval.UnitNames, (int)task.Interval.Unit, 90));
-        Add("SYNC", "每隔", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _count, _unit } }, () => Trigger == TaskTrigger.Interval);
+        Add("SYNC", "间隔", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _count, _unit } }, "每隔多久执行一次", () => Trigger == TaskTrigger.Interval);
         _startDate = new() { Date = new DateTimeOffset(task.Interval.Start.Date), YearFormat = "{year.full}年", MonthFormat = "{month.integer}月", DayFormat = "{day.integer}日" };
         AutomationProperties.SetName(_startDate, "起始日期");
         _startDate.DateChanged += (_, _) => Touch();
-        Add("CALENDAR", "起始日期", _startDate, () => Trigger == TaskTrigger.Interval, "从这一天开始算");
-        Add("ALBUM", "起始时间", _startTime = Clock("起始时间", task.Interval.Start.TimeOfDay), () => Trigger == TaskTrigger.Interval, "没开时错过的，下次打开补一次");
+        Add("CALENDAR", "起始日期", _startDate, "间隔从这一天开始算", () => Trigger == TaskTrigger.Interval);
+        Add("ALBUM", "起始时间", _startTime = Clock("起始时间", task.Interval.Start.TimeOfDay), "没开时错过的，下次打开补一次", () => Trigger == TaskTrigger.Interval);
 
         Group("做什么");
         (var program, _program) = Settled("守护程序", task.Program.Path, "要一直开着的 .exe", PickFile(".exe"), path => Program(path).Problem(Others, HomeTaskRunner.Exists));
-        Add("APPLICATION", "守护程序", program, () => Trigger == TaskTrigger.Guard, "电教猫开着时，它一不在就重新打开");
+        Add("APPLICATION", "守护程序", program, "电教猫运行期间，它一不在就把它重新打开", () => Trigger == TaskTrigger.Guard);
         (var arguments, _arguments) = Settled("启动参数", task.Program.Arguments, "可选，例如 --tray");
-        Add("COMMAND_PROMPT", "启动参数", arguments, () => Trigger == TaskTrigger.Guard);
+        Add("COMMAND_PROMPT", "启动参数", arguments, "重新打开时传给程序的参数", () => Trigger == TaskTrigger.Guard);
         (var folder, _folder) = Settled("工作目录", task.Program.Folder, "默认为程序所在的文件夹", Items.PickFolder);
-        Add("FOLDER", "工作目录", folder, () => Trigger == TaskTrigger.Guard);
-        Add("APPLICATION", "任务类型", _mode = Choice("任务类型", HomeCardTask.ModeNames, (int)task.Mode, 180), () => Trigger != TaskTrigger.Guard);
-        Add("HOME", "主页卡片", Cards(), () => Does(TaskMode.Card));
-        Add("POWER_BUTTON", "打开还是关闭", _operation = Choice("打开还是关闭", new[] { "打开", "关闭" }, task.Closes ? 1 : 0, 120), () => Does(TaskMode.Card) && CanClose);
-        _actions = new ActionList(place.Open, task.Actions) { Margin = new(16, 8, 16, 8) };
+        Add("FOLDER", "工作目录", folder, "重新打开程序时使用的工作目录", () => Trigger == TaskTrigger.Guard);
+        Add("APPLICATION", "任务类型", _mode = Choice("任务类型", HomeCardTask.ModeNames, (int)task.Mode, 180), "执行已有主页卡片、编排自定义动作，或更换桌面壁纸", () => Trigger != TaskTrigger.Guard);
+        Add("HOME", "已有卡片", Cards(), "触发后执行所选主页卡片", () => Does(TaskMode.Card));
+        Add("POWER_BUTTON", "执行动作", _operation = Choice("执行动作", new[] { "打开", "关闭" }, task.Closes ? 1 : 0, 180), "选择打开或关闭所选默认功能", () => Does(TaskMode.Card) && CanClose);
+        _actions = new ActionList(place.Open, task.Actions) { Margin = new(16, 12, 16, 12) };
         _actions.Changed += Touch;
         Add(_actions, () => Does(TaskMode.Actions));
-        Add("PHOTO", "怎么换", _rotates = Choice("怎么换", new[] { "固定一张", "按列表轮换" }, task.Wallpaper.Rotates ? 1 : 0, 140), () => Does(TaskMode.Wallpaper), "所有屏幕同一张");
+        Add("PHOTO", "壁纸", _rotates = Choice("壁纸", new[] { "固定", "轮换" }, task.Wallpaper.Rotates ? 1 : 0, 180), "每次都设回同一张，或按列表轮换；所有屏幕同一张", () => Does(TaskMode.Wallpaper));
         (var picture, _fixed) = Settled("固定壁纸", task.Wallpaper.Fixed, "JPG、PNG 或 BMP 图片", PickFile([.. HomeAction.WallpaperTypes]), path => WallpaperPlan.ProblemWith(path, HomeTaskRunner.Exists));
-        Add("PHOTO", "图片", picture, () => Does(TaskMode.Wallpaper) && !Rotates);
-        Add("ALBUM", "轮换列表", Rotation(), () => Does(TaskMode.Wallpaper) && Rotates, "最后一张之后回到第一张");
+        Add("PHOTO", "固定壁纸", picture, "每次执行都换成这一张", () => Does(TaskMode.Wallpaper) && !Rotates);
+        Add("ALBUM", "轮换列表", Rotation(), "每次换下一张，最后一张之后回到第一张", () => Does(TaskMode.Wallpaper) && Rotates);
     }
 
     public override HomeCardTask Value => _task with
@@ -153,7 +153,7 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
 
     private ComboBox Cards()
     {
-        AutomationProperties.SetName(_card, "主页卡片");
+        AutomationProperties.SetName(_card, "已有卡片");
         _card.PlaceholderText = "暂无可用主页卡片";
         FillCards();
         _card.SelectionChanged += (_, _) =>

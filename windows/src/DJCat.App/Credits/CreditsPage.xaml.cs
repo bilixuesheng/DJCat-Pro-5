@@ -17,8 +17,8 @@ public sealed partial class CreditsPage : Page, IReleasable
         public static Link Bilibili(string id) => new("bilibili", "VIDEO", $"https://space.bilibili.com/{id}");
     }
 
-    /// <param name="Avatar"><c>Assets/Support</c> 里的图片；没有时用名字的第一个字。</param>
-    private sealed record Entry(string Name, string? Avatar, string Description, params Link[] Links);
+    /// <param name="Avatar"><c>Assets/Support</c> 里的图片。GUI技术那几张取自它们自己的 NuGet 包，ColorCode 没有，用它所属的 Community Toolkit 的。</param>
+    private sealed record Entry(string Name, string Avatar, string Description, params Link[] Links);
 
     private static readonly (string Title, Entry[] Entries)[] s_groups =
     [
@@ -42,10 +42,10 @@ public sealed partial class CreditsPage : Page, IReleasable
         ]),
         ("GUI技术",
         [
-            new("WinUI 3", null, "电教猫的界面", Link.GitHub("microsoft/microsoft-ui-xaml")),
-            new(".NET", null, "电教猫的运行时", Link.GitHub("dotnet/runtime")),
-            new("Markdig", null, "投送的 Markdown 解析", Link.GitHub("xoofx/markdig")),
-            new("ColorCode", null, "投送里代码的颜色", Link.GitHub("CommunityToolkit/ColorCode-Universal")),
+            new("WinUI 3", "winui.png", "电教猫的界面", Link.GitHub("microsoft/microsoft-ui-xaml")),
+            new(".NET", "dotnet.png", "电教猫的运行时", Link.GitHub("dotnet/runtime")),
+            new("Markdig", "markdig.png", "投送的 Markdown 解析", Link.GitHub("xoofx/markdig")),
+            new("ColorCode", "toolkit.png", "投送里代码的颜色", Link.GitHub("CommunityToolkit/ColorCode-Universal")),
         ]),
     ];
 
@@ -65,8 +65,7 @@ public sealed partial class CreditsPage : Page, IReleasable
 
     private static Grid Row(Entry entry)
     {
-        var portrait = new PersonPicture { Width = 34, Height = 34, Initials = entry.Name.TrimStart('.')[..1] };
-        if (entry.Avatar is not null) portrait.ProfilePicture = new BitmapImage(new($"ms-appx:///Assets/Support/{entry.Avatar}")) { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = 34 };
+        var portrait = new PersonPicture { Width = 34, Height = 34, ProfilePicture = new BitmapImage(new($"ms-appx:///Assets/Support/{entry.Avatar}")) { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = 34 } };
         var text = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,

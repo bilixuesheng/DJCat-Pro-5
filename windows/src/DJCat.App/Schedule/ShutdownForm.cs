@@ -19,17 +19,18 @@ internal sealed class ShutdownForm : TaskForm<ShutdownTask>
     public ShutdownForm(ShutdownTask task)
     {
         (_prompts, _canSkip) = (task.Prompts, task.CanSkip);
-        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：每日关机"));
+        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：每日关机"), "设置该关机任务的标题");
         Group("什么时候");
-        Add("ALBUM", "关机时间", _time = Clock("关机时间", task.Time));
+        Add("ALBUM", "关机时间", _time = Clock("关机时间", task.Time), "设置触发关机任务的时间");
         (var week, _days) = Week(task.Weeks);
-        Add("CALENDAR", "重复频率", week);
+        Add("CALENDAR", "重复频率", week, EveryWeek);
         Group("到点以后");
-        Add("INFO", "先提醒", Switch("先提醒", _prompts, on => _prompts = on), description: "关掉就到点直接关机");
-        Add("FONT", "提醒标题", _title = Line("提醒标题", task.Title, ShutdownTask.DefaultTitle), () => _prompts);
-        Add("MESSAGE", "提醒正文", _message = Line("提醒正文", task.Message, ShutdownTask.DefaultMessage), () => _prompts);
-        Add("STOP_WATCH", "等待时间", _wait = Number("等待时间", task.WaitSeconds, ShutdownTask.ShortestWait, ShutdownTask.LongestWait), () => _prompts, "没人点的话，过这么多秒自动关机");
-        Add("CANCEL", "可以跳过", Switch("可以跳过", _canSkip, on => _canSkip = on), () => _prompts, "提醒里有「本次不关机」按钮");
+        Add("INFO", "提示关机", Switch("提示关机", _prompts, on => _prompts = on), "到时间后先显示关机提醒");
+        Add("FONT", "提示大标题", _title = Line("提示大标题", task.Title, ShutdownTask.DefaultTitle), "设置关机提醒的大标题", () => _prompts);
+        Add("MESSAGE", "提示正文", _message = Line("提示正文", task.Message, ShutdownTask.DefaultMessage), "设置关机提醒的正文", () => _prompts);
+        Add("CANCEL", "本次不关机", Switch("本次不关机", _canSkip, on => _canSkip = on), "在提醒中显示“本次不关机”按钮", () => _prompts);
+        _wait = Number("等待操作时间", task.WaitSeconds, ShutdownTask.ShortestWait, ShutdownTask.LongestWait);
+        Add("STOP_WATCH", "等待操作时间", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _wait, new TextBlock { Text = "秒", VerticalAlignment = VerticalAlignment.Center } } }, "无操作时自动关机前等待的时间", () => _prompts);
     }
 
     public override ShutdownTask Value => new(NameOr(_name), _time.Time, _days(), true, _prompts, Or(_title, ShutdownTask.DefaultTitle), Or(_message, ShutdownTask.DefaultMessage), _canSkip, (int)_wait.Value);

@@ -51,6 +51,9 @@ internal sealed class Ui(Target target, string shots, string prefix)
     /// <summary>键盘焦点在一个输入框里。</summary>
     public static bool IsTyping => AutomationElement.FocusedElement?.Current.ControlType == ControlType.Edit;
 
+    /// <summary>键盘焦点在谁身上。</summary>
+    public static string? Focused => AutomationElement.FocusedElement?.Current.Name;
+
     /// <summary>窗口里看得见以这几个字开头的一段文字。</summary>
     public bool Says(string start) => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Any(t => t.Current.Name.StartsWith(start));
 
@@ -125,7 +128,7 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(300);
         Console.WriteLine($"“{box}”选了“{item}”：{string.Join("；", tries)}；选好 {chosen}；收起 {Where()}");
 
-        string Where() => $"在 {Find(box, ControlType.ComboBox).Current.BoundingRectangle}，滚到 {Scrolled():F1}%，焦点在“{AutomationElement.FocusedElement?.Current.Name}”";
+        string Where() => $"在 {Find(box, ControlType.ComboBox).Current.BoundingRectangle}，滚到 {Scrolled():F1}%，焦点在“{Focused}”";
     }
 
     /// <summary>展开一张卡片，或者收起来。</summary>
@@ -159,17 +162,41 @@ internal sealed class Ui(Target target, string shots, string prefix)
         if (focus?.Name != name || at.IsOffscreen) throw new ProbeFailed($"没能露出“{name}”，它在 {at.BoundingRectangle}，焦点在“{focus?.Name}”");
     }
 
-    public double Scrolled() => Scroller()?.Current.VerticalScrollPercent ?? 0;
+    public double Scrolled() => Scroller() is { } scroller ? Pattern(scroller).Current.VerticalScrollPercent : 0;
 
+    /// <summary>
+    /// 用 UI 自动化滚。它替人操作之前总先把焦点放到里面的第一个控件上（IUIAutomation2.AutoSetFocus），那个控件不在眼前时页面会滚回去露出它，
+    /// 所以再滚一次。要看人滚的时候页面怎么样，用 <see cref="Wheel"/>。
+    /// </summary>
     public void Scroll(double percent)
     {
-        Scroller()?.SetScrollPercent(ScrollPattern.NoScroll, percent);
-        Thread.Sleep(500);
+        for (var i = 0; i < 2 && Scroller() is { } scroller; i++)
+        {
+            Pattern(scroller).SetScrollPercent(ScrollPattern.NoScroll, percent);
+            Thread.Sleep(500);
+        }
     }
 
-    private ScrollPattern? Scroller() =>
+    /// <summary>鼠标放在左边（那里没有会吃掉滚轮的控件），用滚轮滚到底。</summary>
+    public void Wheel()
+    {
+        if (Scroller() is not { } scroller) throw new ProbeFailed("没有能滚的地方");
+        var area = scroller.Current.BoundingRectangle;
+        Input.Move((int)area.Left + 30, (int)(area.Top + area.Height / 2));
+        Input.Nudge();
+        for (var i = 0; i < 20; i++)
+        {
+            Input.Wheel();
+            Thread.Sleep(50);
+        }
+        Settle();
+    }
+
+    private AutomationElement? Scroller() =>
         AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)).Cast<AutomationElement>()
-            .Select(s => (ScrollPattern)s.GetCurrentPattern(ScrollPattern.Pattern)).FirstOrDefault(p => p.Current.VerticallyScrollable);
+            .FirstOrDefault(s => Pattern(s).Current.VerticallyScrollable);
+
+    private static ScrollPattern Pattern(AutomationElement scroller) => (ScrollPattern)scroller.GetCurrentPattern(ScrollPattern.Pattern);
 
     /// <summary>已经存进设置文件的值。</summary>
     public JsonNode? Saved(string group, string name)

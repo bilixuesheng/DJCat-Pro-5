@@ -37,7 +37,7 @@ public sealed class TrayTests : IDisposable
         Assert.Equal("主页 关闭定时播报[PAUSE] 关闭自动任务[PAUSE] 关闭定时关机[PAUSE] | 退出程序", Menu(shortcuts));
         _settings.Schedule.HomeCardTasksEnabled.Value = false;
         _settings.Tray.ShowShutdownAction.Value = false;
-        Assert.Equal("主页 关闭定时播报[PAUSE] 开启自动任务[HISTORY] | 退出程序", Menu(shortcuts));
+        Assert.Equal("主页 关闭定时播报[PAUSE] 开启自动任务[PLAY] | 退出程序", Menu(shortcuts));
     }
 
     [Fact]

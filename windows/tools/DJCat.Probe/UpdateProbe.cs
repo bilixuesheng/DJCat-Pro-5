@@ -39,7 +39,7 @@ internal static class UpdateProbe
         Target.Wait("看得到下了多少", () => Text($"正在下载 {Version}，") is not null);
         ui.Save("downloading");
         ui.Tap("取消", ControlType.Button);
-        Check("取消了就回到原来的样子", Shows($"版本 {current}，可以更新到 {Version}"), string.Join('、', Texts()));
+        Target.Wait("取消了就回到原来的样子", () => Text($"可以更新到 {Version}") is { } card && card.StartsWith("© Copyright") && card.Contains($"Version {current}"));
         Target.Wait("下了一半的删掉", () => Leftover(target).Length == 0);
 
         // 切到别的页面照样在下，下好了再提示。

@@ -25,6 +25,10 @@ ColorCode —— MIT
   Copyright (c) .NET Foundation and Contributors
   https://github.com/CommunityToolkit/ColorCode-Universal
 
+Octicons（GitHub 的标志和投送里提示块的图标） —— MIT
+  Copyright (c) 2026 GitHub Inc.
+  https://github.com/primer/octicons
+
 gemoji（表情的名字） —— MIT
   Copyright (c) 2019 GitHub, Inc.
   https://github.com/github/gemoji

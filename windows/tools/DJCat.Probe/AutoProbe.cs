@@ -67,7 +67,7 @@ internal static class AutoProbe
         ui.Tap("添加自动任务", ControlType.Button);
         Thread.Sleep(500);
         ui.Save("new");
-        Check("先选好第一张主页卡片", Selected("主页卡片") == "全屏投送", Selected("主页卡片"));
+        Check("先选好第一张主页卡片", Selected("已有卡片") == "全屏投送", Selected("已有卡片"));
         ui.Type("任务名称", "善后");
         ui.Pick("触发时机", "软件行为");
         ui.Pick("软件行为", "电教猫关闭时");
@@ -92,7 +92,7 @@ internal static class AutoProbe
         ui.Pick("触发时机", "间隔时间");
         ui.Save("new-interval");
         ui.Pick("任务类型", "更换壁纸");
-        ui.Pick("怎么换", "按列表轮换");
+        ui.Pick("壁纸", "轮换");
         ui.Reveal("编辑轮换列表");
         ui.Tap("编辑轮换列表", ControlType.Button);
         ui.Tap("添加图片", ControlType.Button);

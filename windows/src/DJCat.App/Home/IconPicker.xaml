@@ -8,9 +8,11 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid ColumnSpacing="8">
+        <TextBlock Text="从图标库、图片文件或 Windows 图标资源中选择。" Style="{StaticResource CardCaptionStyle}" TextWrapping="Wrap" />
+        <Grid Grid.Row="1" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -23,7 +25,7 @@
             <TextBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索图标名称" TextChanged="OnSearch" />
             <Button x:Name="BrowseButton" Grid.Column="1" AutomationProperties.Name="选择文件" Click="OnBrowse" />
         </Grid>
-        <Border x:Name="PreviewCard" Grid.Row="1" Style="{StaticResource CardPlateStyle}" Padding="16,12">
+        <Border x:Name="PreviewCard" Grid.Row="2" Style="{StaticResource CardPlateStyle}" Padding="16,12">
             <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="40" />
@@ -34,15 +36,16 @@
                 <TextBlock x:Name="PreviewName" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
         </Border>
-        <GridView x:Name="Choices" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnChoice">
+        <GridView x:Name="Choices" Grid.Row="3" SelectionMode="Single" SelectionChanged="OnChoice">
             <GridView.ItemTemplate>
                 <DataTemplate x:DataType="local:IconChoice">
                     <Grid Width="48" Height="48" AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}">
-                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="22" />
+                        <FontIcon Glyph="{x:Bind Glyph}" FontFamily="{x:Bind Font}" FontSize="22" />
                         <Image Source="{x:Bind Picture}" Width="32" Height="32" />
                     </Grid>
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>
+        <ProgressRing x:Name="Reading" Grid.Row="3" IsActive="False" AutomationProperties.Name="正在读取图标" />
     </Grid>
 </UserControl>

@@ -74,6 +74,7 @@ public sealed partial class ProjectionEditor : Page, IReleasable
         OrganizeBox.Visibility = markdown ? Visibility.Visible : Visibility.Collapsed;
         foreach (var control in (Control[])[TitleInput, OrganizeBox, MarkdownBox, ImportButton, PasteButton]) control.IsEnabled = idle;
         PictureButton.IsEnabled = AIButton.IsEnabled = idle && markdown;
+        AIIcon.Opacity = AIButton.IsEnabled ? 1 : 0.36; // 图片不会自己变灰，淡到和按钮上的字一样
         ProjectText.Text = !idle ? "取消" : !Organizes ? "投送" : _quota.IsShort ? "投送（额度不足）" : "整理并投送";
         AutomationProperties.SetName(ProjectButton, ProjectText.Text);
         OrganizingChanged?.Invoke();

@@ -61,8 +61,7 @@ CreateDispatcherQueueController
 // 主页
 SystemParametersInfo
 SYSTEM_PARAMETERS_INFO_ACTION
-ExtractIconEx
-SHDefExtractIcon
+PrivateExtractIcons
 GetIconInfo
 GetDIBits
 GetDC

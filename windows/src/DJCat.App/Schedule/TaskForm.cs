@@ -12,6 +12,7 @@ namespace DJCat.App.Schedule;
 /// <summary>一条任务的表单，一行一项，分成“什么时候”和“做什么”。新建对话框里每行各成一张卡，展开的任务里只画分割线。</summary>
 internal abstract class TaskForm<T> where T : ScheduledTask
 {
+    protected const string EveryWeek = "选择在一周中的哪几天执行";
     private static readonly string[] DayNames = ["一", "二", "三", "四", "五", "六", "日"];
     private readonly List<(FrameworkElement Content, Func<bool> Applies, bool IsHeading)> _rows = [];
     private readonly List<(Border Row, Func<bool> Applies)> _laid = [];
@@ -60,7 +61,7 @@ internal abstract class TaskForm<T> where T : ScheduledTask
     }
 
     /// <param name="applies">什么时候才显示。</param>
-    protected void Add(string icon, string title, FrameworkElement control, Func<bool>? applies = null, string description = "") => Add(new SettingCard(icon, title, description, control).Compact(), applies);
+    protected void Add(string icon, string title, FrameworkElement control, string description, Func<bool>? applies = null) => Add(new SettingCard(icon, title, description, control).Compact(), applies);
 
     /// <summary>占满一整行的内容。</summary>
     protected void Add(FrameworkElement content, Func<bool>? applies = null) => _rows.Add((content, applies ?? (() => true), false));

@@ -73,12 +73,12 @@ internal static class FontsProbe
         Thread.Sleep(600);
         ui.Save("appearance");
 
-        // 图标全是 Windows 自带的字形：Win11 一款字体，Win10 一款。
+        // 图标除了 GitHub 的标志，全是 Windows 自带的字形：Win11 一款字体，Win10 一款。
         var installed = System.Windows.Media.Fonts.SystemFontFamilies.Where(f => f.Source is "Segoe Fluent Icons" or "Segoe MDL2 Assets").ToList();
         foreach (var family in installed)
         {
             family.GetTypefaces().First().TryGetGlyphTypeface(out var face);
-            var missing = IconLibrary.Names.Where(n => !face.CharacterToGlyphMap.ContainsKey(IconLibrary.Glyph(n)[0])).ToList();
+            var missing = IconLibrary.Names.Where(n => n != IconLibrary.GitHub && !face.CharacterToGlyphMap.ContainsKey(IconLibrary.Glyph(n)[0])).ToList();
             Check($"{family.Source} 里图标都有", missing.Count == 0, string.Join("、", missing));
         }
         Check("有系统的图标字体", installed.Count > 0);

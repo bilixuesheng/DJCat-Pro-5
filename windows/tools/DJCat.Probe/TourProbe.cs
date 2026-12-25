@@ -134,8 +134,10 @@ internal static class TourProbe
             {
                 Window("定时播报-添加");
                 ui.Pick("播报类型", "Edge TTS（需要联网）");
-                ui.Scroll(100);
+                Thread.Sleep(3000); // 音色问回来，或者问不到
+                ui.Wheel();
                 Window("定时播报-添加-下半");
+                Check("滚到底就停在底下，焦点不动", ui.Scrolled() > 90 && Ui.Focused == "播报类型", $"在 {ui.Scrolled():F1}%，焦点在“{Ui.Focused}”");
             }
             ui.Tap("添加", ControlType.Button);
             Window("定时播报");
@@ -157,7 +159,7 @@ internal static class TourProbe
                 ui.Pick("触发时机", "间隔时间");
                 Window("自动任务-添加-间隔时间");
                 ui.Pick("任务类型", "更换壁纸");
-                ui.Pick("怎么换", "按列表轮换");
+                ui.Pick("壁纸", "轮换");
                 ui.Reveal("编辑轮换列表");
                 Window("自动任务-添加-更换壁纸");
                 ui.Tap("编辑轮换列表", ControlType.Button);

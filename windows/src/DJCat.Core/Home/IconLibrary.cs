@@ -8,6 +8,9 @@ public static class IconLibrary
 {
     public const string Fallback = "APPLICATION";
 
+    /// <summary>只有它不在系统字体里，界面另外带了一款字体。</summary>
+    public const string GitHub = "GITHUB";
+
     private static readonly Dictionary<string, char> Glyphs = new()
     {
         ["UP"] = '\uE74A', ["ADD"] = '\uE710', ["BUS"] = '\uE806', ["CAR"] = '\uE804',
@@ -27,7 +30,7 @@ public static class IconLibrary
         ["TILES"] = '\uECA5', ["UNPIN"] = '\uE77A', ["VIDEO"] = '\uE8B2', ["TRAIN"] = '\uE7C0',
         ["ADD_TO"] = '\uECC8', ["ACCEPT"] = '\uE8FB', ["CAMERA"] = '\uE722', ["CANCEL"] = '\uE7A7',
         ["DELETE"] = '\uE74D', ["FOLDER"] = '\uE8B7', ["FILTER"] = '\uE71C', ["MARKET"] = '\uEAFC',
-        ["SCROLL"] = '\uE8CB', ["LAYOUT"] = '\uF246', ["GITHUB"] = '\uE943', ["UPDATE"] = '\uE777',
+        ["SCROLL"] = '\uE8CB', ["LAYOUT"] = '\uF246', [GitHub] = '\uE000', ["UPDATE"] = '\uE777',
         ["REMOVE"] = '\uE738', ["RETURN"] = '\uE72B', ["PEOPLE"] = '\uE716', ["QRCODE"] = '\uED14',
         ["RINGER"] = '\uEA8F', ["ROTATE"] = '\uE7AD', ["SEARCH"] = '\uE721', ["VOLUME"] = '\uE767',
         ["FRIGID"] = '\uE9CA', ["SAVE_AS"] = '\uE792', ["ZOOM_IN"] = '\uE8A3', ["CONNECT"] = '\uE703',
