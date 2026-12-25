@@ -23,28 +23,25 @@ from app.config.cfg import cfg
 from app.config.constants import APP_NAME
 from app.signal_bus import signalBus
 
-# 三类任务总开关：建菜单和刷新文字共用这一份名称与图标。
+# 三类任务总开关：建菜单和刷新文字共用这一份名称。
 TRAY_TASK_ACTIONS = (
     (
         "broadcastAction",
         cfg.showBroadcastTrayAction,
         cfg.broadcastTasksEnabled,
         "定时播报",
-        FIF.PLAY,
     ),
     (
         "homeCardTaskAction",
         cfg.showHomeCardTaskTrayAction,
         cfg.homeCardTasksEnabled,
         "自动任务",
-        FIF.HISTORY,
     ),
     (
         "shutdownAction",
         cfg.showShutdownTrayAction,
         cfg.shutdownTasksEnabled,
         "定时关机",
-        FIF.POWER_BUTTON,
     ),
 )
 
@@ -187,9 +184,9 @@ def selectedShortcutKeys(value) -> set[str]:
     return {key for key in value if isinstance(key, str)}
 
 
-def _refreshTaskAction(action, enabled, label, icon):
+def _refreshTaskAction(action, enabled, label):
     action.setText(("关闭" if enabled else "开启") + label)
-    action.setIcon(FIF.PAUSE if enabled else icon)
+    action.setIcon(FIF.PAUSE if enabled else FIF.PLAY)
 
 
 class TrayMenuParts(NamedTuple):
@@ -212,12 +209,12 @@ def buildTrayMenu(homeCards, homeIcon, parent=None) -> TrayMenuParts:
     menu.addAction(showAction)
 
     taskActions = {}
-    for name, showItem, enabledItem, label, icon in TRAY_TASK_ACTIONS:
+    for name, showItem, enabledItem, label in TRAY_TASK_ACTIONS:
         if not showItem.value:
             taskActions[name] = None
             continue
-        action = Action(icon, "", menu)
-        _refreshTaskAction(action, enabledItem.value, label, icon)
+        action = Action("", menu)
+        _refreshTaskAction(action, enabledItem.value, label)
         menu.addAction(action)
         taskActions[name] = action
 
@@ -263,7 +260,7 @@ class SystemTrayIcon(QSystemTrayIcon):
         self._reopenMenu = False
         self._homeCards = []
         self.setHomeCards(homeCards)
-        for _name, showItem, enabledItem, _label, _icon in TRAY_TASK_ACTIONS:
+        for _name, showItem, enabledItem, _label in TRAY_TASK_ACTIONS:
             enabledItem.valueChanged.connect(self._refreshTaskActions)
             showItem.valueChanged.connect(self._rebuildMenu)
         cfg.trayHomeCardKeys.valueChanged.connect(self._rebuildMenu)
@@ -300,7 +297,7 @@ class SystemTrayIcon(QSystemTrayIcon):
 
         self.showAction = parts.showAction
         self.showAction.triggered.connect(self.showRequested)
-        for name, _showItem, enabledItem, _label, _icon in TRAY_TASK_ACTIONS:
+        for name, _showItem, enabledItem, _label in TRAY_TASK_ACTIONS:
             action = parts.taskActions[name]
             setattr(self, name, action)
             if action is not None:
@@ -321,10 +318,10 @@ class SystemTrayIcon(QSystemTrayIcon):
             oldMenu.deleteLater()
 
     def _refreshTaskActions(self, _value=None):
-        for name, _showItem, enabledItem, label, icon in TRAY_TASK_ACTIONS:
+        for name, _showItem, enabledItem, label in TRAY_TASK_ACTIONS:
             action = getattr(self, name, None)
             if action is not None:
-                _refreshTaskAction(action, enabledItem.value, label, icon)
+                _refreshTaskAction(action, enabledItem.value, label)
 
     @staticmethod
     def _toggleTasks(configItem):
