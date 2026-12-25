@@ -2,7 +2,7 @@ using System.IO;
 using DJCat.Probe;
 
 // 发布以后：DJCat.Probe release <旧版本的 djcat.exe> <截图文件夹> <刚发布的压缩包>
-// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store|schedule|auto|shutdown|tray|fonts|update|tour> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store|schedule|auto|shutdown|tray|fonts|update|tour|measure> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 if (args is ["drag-source", .. var files]) return PasteProbe.OfferDrag(files); // 它自己启动的那一份
@@ -15,7 +15,7 @@ using var watchdog = new Timer(_ =>
     Console.WriteLine($"超过 {clock.Elapsed.TotalSeconds:F0} 秒没做完");
     Report();
     Environment.Exit(2);
-}, null, TimeSpan.FromSeconds(what is "data" or "auto" or "shutdown" or "tray" or "fonts" or "update" or "tour" ? 300 : what == "release" ? 900 : 150), Timeout.InfiniteTimeSpan);
+}, null, TimeSpan.FromSeconds(what is "data" or "auto" or "shutdown" or "tray" or "fonts" or "update" or "tour" ? 300 : what is "release" or "measure" ? 1200 : 150), Timeout.InfiniteTimeSpan);
 try
 {
     Action<Target, string> run = what switch
@@ -37,6 +37,7 @@ try
         "fonts" => FontsProbe.Run,
         "update" => UpdateProbe.Run,
         "tour" => TourProbe.Run,
+        "measure" => MeasureProbe.Run,
         "release" => (t, s) => ReleaseProbe.Run(t, s, args[3]),
         _ => throw new ProbeFailed($"不认识的探测：{what}"),
     };

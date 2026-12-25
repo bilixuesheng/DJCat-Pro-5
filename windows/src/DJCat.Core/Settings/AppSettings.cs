@@ -17,7 +17,7 @@ public enum DisguiseMode { Auto, Manual }
 
 /// <summary>
 /// 全部设置，组名、名字、取值和默认值都照 Pro 5 的 <c>app/config/cfg.py</c>；<c>tests/golden/settings.json</c> 由 Pro 5 导出，两边对不上测试就不过。
-/// 没带到 Pro 6 的只有 Experimental 组（Qt 专用的开发人员选项和显示帧率）和 QFluentWidgets 组，文件里已有的值留着不动。
+/// 没带到 Pro 6 的只有 Experimental 组（Qt 专用的开发人员选项和显示帧率）、QFluentWidgets 组和 Pro 5 用来接收预览版的 ReceiveWinUIPreview，文件里已有的值留着不动。
 /// </summary>
 public sealed class AppSettings(SettingsFile file, bool isWindows11)
 {

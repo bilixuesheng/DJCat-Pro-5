@@ -20,11 +20,9 @@ internal sealed class ShutdownForm : TaskForm<ShutdownTask>
     {
         (_prompts, _canSkip) = (task.Prompts, task.CanSkip);
         Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：每日关机"), "设置该关机任务的标题");
-        Group("什么时候");
         Add("ALBUM", "关机时间", _time = Clock("关机时间", task.Time), "设置触发关机任务的时间");
         (var week, _days) = Week(task.Weeks);
         Add("CALENDAR", "重复频率", week, EveryWeek);
-        Group("到点以后");
         Add("INFO", "提示关机", Switch("提示关机", _prompts, on => _prompts = on), "到时间后先显示关机提醒");
         Add("FONT", "提示大标题", _title = Line("提示大标题", task.Title, ShutdownTask.DefaultTitle), "设置关机提醒的大标题", () => _prompts);
         Add("MESSAGE", "提示正文", _message = Line("提示正文", task.Message, ShutdownTask.DefaultMessage), "设置关机提醒的正文", () => _prompts);

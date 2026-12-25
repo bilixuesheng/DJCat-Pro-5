@@ -29,11 +29,9 @@ internal sealed class BroadcastForm : TaskForm<BroadcastTask>
     {
         (_edge, _notice, _file, _voiceId) = (edge, notice, task.File, task.Voice);
         Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：中午报时"), "设置该播报任务的标题");
-        Group("什么时候");
         Add("ALBUM", "播报时间", _time = Clock("播报时间", task.Time), "设置触发的具体时间(时:分:秒)");
         (var week, _days) = Week(task.Weeks);
         Add("CALENDAR", "重复频率", week, EveryWeek);
-        Group("播什么");
         Add("MUSIC", "播报类型", _source = Choice("播报类型", BroadcastTask.SourceNames, (int)task.Source, 200), "选择音频来源或语音合成");
         Add("CHAT", "TTS内容", _text = Line("TTS内容", task.Text, "输入语音合成的文字内容"), "输入要被朗读的文本", () => Source is BroadcastSource.SystemSpeech or BroadcastSource.EdgeSpeech);
         Add("PEOPLE", "Edge TTS 音色", Voices(), "仅显示中文音色；加载音色和语音播报均需要联网", () => Source == BroadcastSource.EdgeSpeech);
