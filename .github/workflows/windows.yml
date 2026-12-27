@@ -148,10 +148,11 @@ jobs:
               Copy-Item "$folder\DJCatPro\Log\*" $shots -ErrorAction SilentlyContinue
           }
 
-      - name: Upload
+      # 云端会话下不了附件，只读得到日志：把截图打包成 base64 印出来。
+      - name: Print the pack
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: app-store-shots
-          path: shots
-          retention-days: 1
+        shell: pwsh
+        run: |
+          Compress-Archive shots\* pack.zip
+          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\pack.zip"))
+          for ($i = 0; $i -lt $text.Length; $i += 8000) { "PACK $($text.Substring($i, [math]::Min(8000, $text.Length - $i)))" }
