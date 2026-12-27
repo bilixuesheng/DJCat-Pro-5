@@ -1,167 +1,140 @@
-name: 临时：应用商店截图
+# 用 C# 和 WinUI 3 重写的电教猫（windows/，简称 Pro 6）。Pro 5 的测试和发版在 tests.yml 和 main.yml。
+name: Pro 6
 
-# 只在这个临时分支上跑，截完连分支一起删。借用 windows.yml 这个文件名，是因为 tests.yml 不理会它的改动。
 on:
   push:
-    branches: [claude/project-thread-hl6k0p]
+    branches: [main] # 别的分支开了 PR 才跑，免得同样的几十个任务排两遍队
+    # 只写更新说明、改版本号是发预览版，preview.yml 会从头跑一遍这里的任务。
+    paths: ["windows/**", "!windows/release-notes/**", "!windows/VERSION", "tools/updater/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", "tools/updater/**", ".github/workflows/windows.yml"]
+  workflow_call:
 
-permissions: {}
+permissions:
+  contents: read
+
+concurrency:
+  group: pro6-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
 
 jobs:
-  shots:
-    runs-on: windows-2022
-    timeout-minutes: 12
+  build:
+    runs-on: windows-2025
     steps:
-      - name: Take screenshots
-        shell: pwsh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Test core
+        run: dotnet test windows/tests/DJCat.Core.Tests
+      - name: Publish app
+        run: dotnet publish windows/src/DJCat.App -c Release -r win-x64 --self-contained -p:Platform=x64 -o dist/app/DJCat-Pro
+      - name: Configure updater
+        run: cmake -B build-updater -A x64 tools/updater
+      - name: Build updater
+        run: cmake --build build-updater --config Release
+      - name: Bundle updater
+        run: Copy-Item build-updater/Release/updater.exe dist/app/DJCat-Pro/
+      - name: Publish probe
+        run: dotnet publish windows/tools/DJCat.Probe -c Release -r win-x64 --no-self-contained -o dist/probe
+      # 解压就能运行的测试包；产物本身就是 zip，不再套一层。
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: DJCat-Pro-win-x64
+          path: dist/app
+          if-no-files-found: error
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: probe
+          path: dist/probe
+          retention-days: 3
+          if-no-files-found: error
+
+  # 发布用的压缩包、增量包和安装包。Inno Setup 只有 2022 的机器上有。
+  pack:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: DJCat-Pro-win-x64
+          path: app
+      # 增量包里装变了的文件，和上一个预览版比；第一次发布没有可比的。
+      - name: Download the previous update package
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
-          Add-Type -Namespace Native -Name Win -MemberDefinition @'
-          [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-          [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
-          [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-          [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-          [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
-          '@
-          [Native.Win]::SetProcessDPIAware() | Out-Null
-          $A = [System.Windows.Automation.AutomationElement]
-          $shots = (New-Item -ItemType Directory -Force shots).FullName
-          $X, $Y, $W, $H = 100, 20, 1400, 1000
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Start-Sleep -Seconds 2
-          Add-Type -AssemblyName System.Windows.Forms
-          $screen = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
-          if ($screen.Width -lt 1920 -or $screen.Height -lt 1080) { throw "屏幕只有 $screen。" }
+          $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[].tag_name | select(startswith("v6."))][0] // empty'
+          if ($tag) { gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern '*.pack' --output previous.pack }
+      - name: Pack
+        run: ./windows/installer/pack.ps1 -Program app/DJCat-Pro -Output packages -Previous (Get-Item previous.pack -ErrorAction Ignore)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: packages
+          path: packages
+          compression-level: 0
+          if-no-files-found: error
 
-          $zip = Join-Path $env:RUNNER_TEMP 'app.zip'
-          Invoke-WebRequest 'https://github.com/bilixuesheng/DJCat-Pro-5/releases/download/v5.3.1/DJCat-Pro-v5.3.1-Windows-x86_64.zip' -OutFile $zip
-          if ((Get-FileHash $zip).Hash -ne 'f35725edcd82e18043a3e2a79cd48675680a8f90cacbfc0f80c9ab8c5ee2ff74') { throw '包的摘要不对。' }
-          $folder = Join-Path $env:RUNNER_TEMP '电教猫'
-          7z x $zip "-o$folder" -y | Out-Null
-          New-Item -ItemType Directory "$folder\DJCatPro" | Out-Null
-          Write-Host "微软雅黑：$(Test-Path C:\Windows\Fonts\msyh.ttc)"
-
-          $catalog = Invoke-RestMethod 'https://api.djcatpro.top/app-store/catalog' -TimeoutSec 30
-          $catalog | ConvertTo-Json -Depth 12 | Set-Content "$shots\catalog.json" -Encoding utf8NoBOM
-          $apps = @($catalog.apps)
-          Write-Host "目录里有 $($apps.Count) 个应用"
-
-          # 启动时、之后 30 秒和 90 秒，电教猫会向服务器报到，后台会多出一台电脑。这几次都先挡住，
-          # 只在 90 秒到 210 秒之间放开网络看应用商店，下一次报到之前关掉它。
-          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
-          $original = Get-Content $hosts -Raw
-          Add-Content $hosts "`r`n127.0.0.1 api.djcatpro.top"
-          Clear-DnsClientCache
-
-          function Find([string]$name) {
-              $script:root.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition $A::NameProperty, $name))
-          }
-          function Press([string]$name) {
-              $found = Find $name
-              if (-not $found) { throw "找不到：$name" }
-              $found.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-          }
-          function Click([int]$cx, [int]$cy) {
-              [Native.Win]::SetCursorPos($cx, $cy) | Out-Null
-              Start-Sleep -Milliseconds 150
-              [Native.Win]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 60; [Native.Win]::mouse_event(4, 0, 0, 0, 0)
-          }
-          function Wheel([int]$notches) {
-              [Native.Win]::SetCursorPos($X + 900, $Y + 700) | Out-Null
-              1..[math]::Abs($notches) | ForEach-Object { [Native.Win]::mouse_event(0x800, 0, 0, 120 * [math]::Sign($notches), 0); Start-Sleep -Milliseconds 30 }
-              Start-Sleep -Milliseconds 900
-          }
-          function Shot([string]$name) {
-              $shot = New-Object System.Drawing.Bitmap $W, $H
-              [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($X, $Y, 0, 0, $shot.Size)
-              $shot.Save("$shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
-              Write-Host "$name（第 $([int]$script:clock.Elapsed.TotalSeconds) 秒）"
-          }
-          function Shot-Page([string]$name) {
-              Start-Sleep -Milliseconds 1200
-              Shot $name
-              Wheel -15
-              Shot "$name-滚到底"
-              Wheel 15
-          }
-          function Dump([string]$name) {
-              $script:root.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {
-                  $c = $_.Current
-                  "$($c.ControlType.ProgrammaticName)`t$($c.Name)`t$($c.BoundingRectangle)`t$($c.IsOffscreen)"
-              } | Set-Content "$shots\$name.txt" -Encoding utf8NoBOM
-          }
-
-          $process = Start-Process "$folder\djcat.exe" -PassThru
-          try {
-              $clock = [Diagnostics.Stopwatch]::StartNew()
-              while (-not $process.MainWindowHandle -or -not $process.MainWindowTitle) {
-                  if ($clock.Elapsed.TotalSeconds -gt 60) { throw '窗口没出来。' }
-                  Start-Sleep -Milliseconds 300; $process.Refresh()
-              }
-              $clock.Restart()
-              $window = $process.MainWindowHandle
-              Start-Sleep -Seconds 6
-              [Native.Win]::MoveWindow($window, $X, $Y, $W, $H, $true) | Out-Null
-              [Native.Win]::SetForegroundWindow($window) | Out-Null
-              Start-Sleep -Seconds 88
-              Set-Content $hosts $original -NoNewline
-              Clear-DnsClientCache
-              Start-Sleep -Seconds 2
-              Shot '0-主页'
-
-              Click ($X + 36) ($Y + 142)
-              Start-Sleep -Seconds 2
-              $root = $A::FromHandle($window)
-              Dump 'tree-installed'
-              Shot-Page '1-已安装'
-              Press '全部应用'
-              Start-Sleep -Seconds 8
-              Shot-Page '2-全部应用-推荐'
-              Press '全部'
-              Start-Sleep -Seconds 3
-              Dump 'tree-all'
-              Shot-Page '3-全部应用-全部-第1页'
-
-              $pages = [math]::Ceiling($apps.Count / 6)
-              for ($page = 2; $page -le $pages -and $clock.Elapsed.TotalSeconds -lt 180; $page++) {
-                  # 翻页按钮没有名字：最下面一排里最靠右的那个。
-                  $buttons = $root.FindAll('Descendants', (New-Object System.Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([System.Windows.Automation.ControlType]::Button))) |
-                      Where-Object { -not $_.Current.IsOffscreen -and $_.Current.BoundingRectangle.X -gt ($X + 80) } |
-                      Sort-Object { [int]$_.Current.BoundingRectangle.Y }, { [int]$_.Current.BoundingRectangle.X }
-                  $rect = $buttons[-1].Current.BoundingRectangle
-                  Click ($rect.X + $rect.Width / 2) ($rect.Y + $rect.Height / 2)
-                  Start-Sleep -Seconds 2
-                  $first = Find $apps[6 * ($page - 1)].name
-                  if (-not $first -or $first.Current.IsOffscreen) { throw "没有翻到第 $page 页。" }
-                  Shot-Page "3-全部应用-全部-第${page}页"
-              }
-
-              $card = $apps | ForEach-Object { Find $_.name } | Where-Object { $_ -and -not $_.Current.IsOffscreen } | Select-Object -First 1
-              if ($card) {
-                  $rect = $card.Current.BoundingRectangle
-                  Write-Host "打开详情：$($card.Current.Name)"
-                  Click ($rect.X + 5) ($rect.Y + $rect.Height / 2)
-                  Start-Sleep -Seconds 3
-                  Shot '4-应用详情'
-                  Dump 'tree-detail'
-                  Wheel -15
-                  Shot '4-应用详情-滚到底'
-              }
-          } catch {
-              Shot 'failed'
-              throw
-          } finally {
-              Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-              Write-Host "关掉电教猫（第 $([int]$clock.Elapsed.TotalSeconds) 秒）"
-              Copy-Item "$folder\DJCatPro\Log\*" $shots -ErrorAction SilentlyContinue
-          }
-
-      # 云端会话下不了附件，只读得到日志：把截图打包成 base64 印出来。
-      - name: Print the pack
+  # Server 2022 的桌面合成和 Win10 一样（没有系统圆角和云母），Server 2025 和 Win11 一样。
+  probe:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        what: [shell, settings, home, display, projection, paste, ai, timers, data, store, schedule, auto, shutdown, tray, fonts, update, tour]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: DJCat-Pro-win-x64
+          path: app
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: probe
+          path: probe
+      - name: Probe
+        timeout-minutes: 8
+        run: ./probe/DJCat.Probe.exe ${{ matrix.what }} app/DJCat-Pro/djcat.exe shots
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
-        shell: pwsh
-        run: |
-          Compress-Archive shots\* pack.zip
-          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\pack.zip"))
-          for ($i = 0; $i -lt $text.Length; $i += 8000) { "PACK $($text.Substring($i, [math]::Min(8000, $text.Length - $i)))" }
+        with:
+          name: shots-${{ matrix.what }}-${{ matrix.os }}
+          path: shots
+          retention-days: 14
+
+  # 从装着的 Pro 5 更新上来、用安装包装在它上面，再从 Windows 里卸载。
+  install:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: DJCat-Pro-win-x64
+          path: app
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: packages
+          path: packages
+      - name: Install, update, uninstall
+        timeout-minutes: 20
+        run: ./windows/tools/ci/try-install.ps1 -Package app/DJCat-Pro -Installer (Get-Item packages/*-Setup.exe) -Shots shots
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: shots-install-${{ matrix.os }}
+          path: shots
+          retention-days: 14
