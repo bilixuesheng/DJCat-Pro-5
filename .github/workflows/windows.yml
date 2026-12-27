@@ -28,6 +28,11 @@ jobs:
           $A = [System.Windows.Automation.AutomationElement]
           $shots = (New-Item -ItemType Directory -Force shots).FullName
           $X, $Y, $W, $H = 100, 20, 1400, 1000
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep -Seconds 2
+          Add-Type -AssemblyName System.Windows.Forms
+          $screen = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+          if ($screen.Width -lt 1920 -or $screen.Height -lt 1080) { throw "屏幕只有 $screen。" }
 
           $zip = Join-Path $env:RUNNER_TEMP 'app.zip'
           Invoke-WebRequest 'https://github.com/bilixuesheng/DJCat-Pro-5/releases/download/v5.3.1/DJCat-Pro-v5.3.1-Windows-x86_64.zip' -OutFile $zip
@@ -127,6 +132,8 @@ jobs:
                   $rect = $buttons[-1].Current.BoundingRectangle
                   Click ($rect.X + $rect.Width / 2) ($rect.Y + $rect.Height / 2)
                   Start-Sleep -Seconds 2
+                  $first = Find $apps[6 * ($page - 1)].name
+                  if (-not $first -or $first.Current.IsOffscreen) { throw "没有翻到第 $page 页。" }
                   Shot-Page "3-全部应用-全部-第${page}页"
               }
 
@@ -138,6 +145,8 @@ jobs:
                   Start-Sleep -Seconds 3
                   Shot '4-应用详情'
                   Dump 'tree-detail'
+                  Wheel -15
+                  Shot '4-应用详情-滚到底'
               }
           } catch {
               Shot 'failed'
