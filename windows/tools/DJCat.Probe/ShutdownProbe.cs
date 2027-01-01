@@ -73,7 +73,7 @@ internal static class ShutdownProbe
         ui.Tap("提示关机", ControlType.Button);
         Thread.Sleep(300);
         Check("不提醒就不问提醒的事", !ui.Exists("提示大标题") && !ui.Exists("等待操作时间") && !ui.Exists("本次不关机"));
-        ui.Tap("添加", ControlType.Button);
+        ui.Tap("确定", ControlType.Button);
         Target.Wait("新任务存进设置，排在最前", () => ui.Saved("Schedule", "ShutdownTasks") is JsonArray { Count: 4 } all && (string?)all[0]!["name"] == "晚自习" && (bool?)all[0]!["notify"] == false && (int?)all[0]!["waitSeconds"] == 30);
 
         prompt = Prompt("一分钟后再提醒", 70);

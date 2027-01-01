@@ -19,7 +19,7 @@ internal sealed class ShutdownForm : TaskForm<ShutdownTask>
     public ShutdownForm(ShutdownTask task)
     {
         (_prompts, _canSkip) = (task.Prompts, task.CanSkip);
-        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：每日关机"), "设置该关机任务的标题");
+        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "任务名称（例如：每日关机）"), "设置该关机任务的标题");
         Add("ALBUM", "关机时间", _time = Clock("关机时间", task.Time), "设置触发关机任务的时间");
         (var week, _days) = Week(task.Weeks);
         Add("CALENDAR", "重复频率", week, EveryWeek);

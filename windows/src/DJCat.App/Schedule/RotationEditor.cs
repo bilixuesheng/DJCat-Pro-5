@@ -29,7 +29,7 @@ internal sealed partial class RotationEditor : Grid
     public RotationEditor(IEnumerable<string> paths, string current, Action<List<string>> accept)
     {
         _current = WindowsPath.Key(current);
-        Page = new("轮换列表", this, "确定", () =>
+        Page = new("轮换列表", this, "保存", () =>
         {
             accept([.. Paths]);
             return Task.FromResult<string?>(null);
@@ -147,7 +147,7 @@ internal sealed partial class RotationEditor : Grid
         Look();
         var more = Icon("MORE", "更多操作");
         more.Flyout = new MenuFlyout { Items = { Move("移到最前", rows => [row, .. rows]), Move("移到最后", rows => [.. rows, row]) } };
-        var remove = Icon("CLOSE", "移除这张图片");
+        var remove = Icon("DELETE", "移除这张图片");
         remove.Click += (_, _) => Set([.. _rows.Items.Where(r => r != row)]);
         var line = new Grid { ColumnSpacing = 8 };
         UIElement[] cells = [handle, picture, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, folder } }, more, remove];

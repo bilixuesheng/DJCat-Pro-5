@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="DJCat.App.Store.AppList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:store="using:DJCat.App.Store">
+    <StackPanel>
+        <TextBlock x:Name="CountText" Margin="0,0,0,12" Visibility="Collapsed" />
+        <store:EmptyCard x:Name="Empty" />
+        <store:CardGrid x:Name="Cards" />
+    </StackPanel>
+</UserControl>

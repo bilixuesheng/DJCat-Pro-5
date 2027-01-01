@@ -28,7 +28,7 @@ internal sealed class BroadcastForm : TaskForm<BroadcastTask>
     public BroadcastForm(BroadcastTask task, EdgeSpeech edge, Notice notice)
     {
         (_edge, _notice, _file, _voiceId) = (edge, notice, task.File, task.Voice);
-        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：中午报时"), "设置该播报任务的标题");
+        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "任务名称 (例如: 中午报时)"), "设置该播报任务的标题");
         Add("ALBUM", "播报时间", _time = Clock("播报时间", task.Time), "设置触发的具体时间(时:分:秒)");
         (var week, _days) = Week(task.Weeks);
         Add("CALENDAR", "重复频率", week, EveryWeek);
@@ -75,7 +75,6 @@ internal sealed class BroadcastForm : TaskForm<BroadcastTask>
         void Show()
         {
             button.Content = new TextBlock { Text = _file.Length > 0 ? Path.GetFileName(_file) : "选择文件", TextTrimming = TextTrimming.CharacterEllipsis };
-            ToolTipService.SetToolTip(button, _file.Length > 0 ? _file : null);
             AutomationProperties.SetName(button, _file.Length > 0 ? $"音频文件：{Path.GetFileName(_file)}" : "选择文件");
         }
     }

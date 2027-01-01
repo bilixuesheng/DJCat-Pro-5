@@ -6,10 +6,6 @@
     xmlns:store="using:DJCat.App.Store"
     NavigationCacheMode="Required">
     <ScrollViewer>
-        <StackPanel Padding="20,0,20,24" Spacing="14">
-            <TextBlock x:Name="CountText" />
-            <store:EmptyCard x:Name="Empty" />
-            <store:CardGrid x:Name="Cards" />
-        </StackPanel>
+        <store:AppList x:Name="Apps" Margin="20,4,20,24" />
     </ScrollViewer>
 </Page>

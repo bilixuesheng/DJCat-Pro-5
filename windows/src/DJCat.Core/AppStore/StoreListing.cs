@@ -3,8 +3,6 @@ namespace DJCat.Core.AppStore;
 /// <summary>应用市场的列表里放哪些应用、怎么排。搜索词都是小写的。</summary>
 public static class StoreListing
 {
-    public const int PageSize = 6;
-
     public static StoreApp[] Installed(IEnumerable<StoreApp> apps, string search) => [.. apps.Where(a => a.Installed is not null && a.Matches(search))];
 
     /// <summary>目录里的；<paramref name="recommended"/> 是只看推荐，按推荐的顺序。</summary>
@@ -14,8 +12,8 @@ public static class StoreListing
         return [.. recommended ? listed.Where(a => a.IsRecommended).OrderBy(a => a.RecommendedOrder) : listed];
     }
 
-    public static int Pages(int count) => Math.Max(1, (count + PageSize - 1) / PageSize);
-
+    /// <summary>排几列：每张卡片至少 300 宽，窗口越宽列越多。</summary>
     /// <param name="width">卡片能用的宽度。</param>
-    public static int Columns(double width) => width >= 900 ? 3 : width >= 640 ? 2 : 1;
+    /// <param name="gap">两列之间空多少。</param>
+    public static int Columns(double width, double gap) => Math.Max(1, (int)((width + gap) / (300 + gap)));
 }

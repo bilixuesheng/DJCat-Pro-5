@@ -6,24 +6,26 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DJCat.App.Store;
 
-/// <summary>应用目录：「已安装」和「全部应用」两个列表各滚各的。</summary>
+/// <summary>应用目录里的一个标签。</summary>
+internal interface IListPage : IDisposable
+{
+    AppList List { get; }
+}
+
+/// <summary>应用目录：「已安装」「推荐」「全部应用」三个标签，第一次去时才建，各滚各的。</summary>
 public sealed partial class CatalogPage : Page, IDisposable
 {
     private readonly StoreSession _session = App.Services.Store;
-    private readonly InstalledPage _installed;
-    private AllPage? _all;
+    private readonly Dictionary<StoreTab, IListPage> _lists = [];
     private string _search = "";
-    private bool _isInstalled = true;
+    private StoreTab? _tab;
 
     public CatalogPage()
     {
         InitializeComponent();
-        UpdatesIcon.Glyph = RefreshIcon.Glyph = IconLibrary.Glyph("SYNC");
-        _installed = Lists.Show<InstalledPage>();
-        _installed.Opened += app => Opened?.Invoke(app);
-        _installed.SearchCleared += () => SearchCleared?.Invoke();
-        _installed.BrowseRequested += () => Tabs.SelectedItem = AllTab;
-        Tabs.SelectedItem = InstalledTab;
+        UpdatesIcon.Glyph = IconLibrary.Glyph("SYNC");
+        Open(StoreTab.Installed);
+        Pick(StoreTab.Installed);
         UpdatesButton.Click += async (_, _) => await _session.Load(report: true);
         RefreshButton.Click += async (_, _) => await _session.Load();
         _session.Changed += Refresh;
@@ -41,8 +43,7 @@ public sealed partial class CatalogPage : Page, IDisposable
         text = text.Trim().ToLowerInvariant();
         if (text == _search) return;
         _search = text;
-        _installed.Search(text);
-        _all?.Search(text);
+        foreach (var page in _lists.Values) page.List.Search(text);
     }
 
     private void Refresh()
@@ -53,27 +54,35 @@ public sealed partial class CatalogPage : Page, IDisposable
         LocationBar.Visibility = LocationBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void Pick(StoreTab tab) => Tabs.SelectedItem = Tabs.Items[(int)tab];
+
     private void OnTab(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
     {
-        if (_isInstalled == (Tabs.SelectedItem == InstalledTab)) return; // 构造时选上第一项也会来
-        _isInstalled = !_isInstalled;
-        UpdatesButton.Visibility = _isInstalled ? Visibility.Visible : Visibility.Collapsed;
-        if (_isInstalled) Lists.Show<InstalledPage>(Navigation.Slide(isForward: false));
-        else
+        if (Tabs.Items.IndexOf(Tabs.SelectedItem) is >= 0 and var tab) Open((StoreTab)tab);
+    }
+
+    private void Open(StoreTab tab)
+    {
+        if (tab == _tab) return;
+        var slide = _tab is { } from ? Navigation.Slide(isForward: tab > from) : null;
+        _tab = tab;
+        UpdatesButton.Visibility = tab == StoreTab.Installed ? Visibility.Visible : Visibility.Collapsed;
+        Lists.Go(tab switch { StoreTab.Installed => typeof(InstalledPage), StoreTab.Recommended => typeof(RecommendedPage), _ => typeof(AllPage) }, null, slide);
+        if (_lists.ContainsKey(tab)) return;
+        var page = _lists[tab] = (IListPage)Lists.Content;
+        page.List.Opened += app => Opened?.Invoke(app);
+        page.List.SearchCleared += () => SearchCleared?.Invoke();
+        page.List.BrowseRequested += () => Pick(StoreTab.All);
+        if (page is RecommendedPage recommended) recommended.Banner.AppRequested += id =>
         {
-            var all = Lists.Show<AllPage>(Navigation.Slide(isForward: true));
-            if (_all is not null) return;
-            _all = all;
-            all.Opened += app => Opened?.Invoke(app);
-            all.SearchCleared += () => SearchCleared?.Invoke();
-            all.Search(_search);
-        }
+            if (_session.Apps.FirstOrDefault(a => a.Id == id) is { } app) Opened?.Invoke(app);
+        };
+        page.List.Search(_search);
     }
 
     public void Dispose()
     {
         _session.Changed -= Refresh;
-        _installed.Dispose();
-        _all?.Dispose();
+        foreach (var page in _lists.Values) page.Dispose();
     }
 }

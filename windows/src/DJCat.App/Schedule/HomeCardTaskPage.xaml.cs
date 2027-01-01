@@ -15,7 +15,7 @@ public sealed partial class HomeCardTaskPage : Page, ITaskPage
         InitializeComponent();
         var (clock, auto) = (App.Services.Clock, App.Services.Schedule.Auto);
         Board.Show(new TaskKind<HomeCardTask>("自动任务", "HISTORY", "添加自动任务", "还没有设置自动任务哦 ~", auto.Tasks, () => HomeCardTask.New(clock.ScheduledTaskNow(ScheduledTaskKind.HomeCard)),
-            (task, place) => new HomeCardTaskForm(task, place, auto, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds)), _ => []) { Describe = auto.Describe, Renew = auto.Renew }, _bindings);
+            (task, place) => new HomeCardTaskForm(task, place, auto, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds)), _ => []) { Describe = auto.Describe, Confirm = "保存", Renew = auto.Renew }, _bindings);
         auto.Changed += Board.Renew;
         _bindings.OnDispose(() => auto.Changed -= Board.Renew);
         _bindings.Shown += Board.Renew; // “下次 今天 10:00”过了时候

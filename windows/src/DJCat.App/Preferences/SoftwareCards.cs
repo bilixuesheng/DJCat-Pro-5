@@ -72,7 +72,6 @@ internal static class SoftwareCards
         var size = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
         var clear = new Button { IsEnabled = false, Content = new FontIcon { Glyph = IconLibrary.Glyph("DELETE"), FontSize = 16 } };
         AutomationProperties.SetName(clear, "清除缓存");
-        ToolTipService.SetToolTip(clear, "清除缓存");
         async void Measure()
         {
             var bytes = await Task.Run(() => cache.Size);

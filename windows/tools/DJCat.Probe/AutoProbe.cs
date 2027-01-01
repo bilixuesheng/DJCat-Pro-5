@@ -72,7 +72,7 @@ internal static class AutoProbe
         ui.Pick("触发时机", "软件行为");
         ui.Pick("软件行为", "电教猫关闭时");
         ui.Pick("任务类型", "自定义");
-        ui.Tap("添加", ControlType.Button);
+        ui.Tap("保存", ControlType.Button);
         ui.Find("至少添加一个动作");
         AddAction("等待");
         ui.Tap("PrimaryButton", ControlType.Button);
@@ -82,7 +82,7 @@ internal static class AutoProbe
         ui.Tap("PrimaryButton", ControlType.Button);
         ui.Scroll(100);
         ui.Save("new-actions");
-        ui.Tap("添加", ControlType.Button);
+        ui.Tap("保存", ControlType.Button);
         Target.Wait("新任务存进设置，排在最前", () => Tasks() is [{ } added, ..] && (string?)added["name"] == "善后" && (string?)added["event"] == "quit" && added["actions"]!.AsArray().Select(a => (string?)a!["type"]).SequenceEqual(["delay", "shell"]));
         Thread.Sleep(600);
 

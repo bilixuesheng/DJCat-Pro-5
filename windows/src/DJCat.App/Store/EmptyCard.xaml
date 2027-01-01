@@ -6,6 +6,7 @@
     <Border Style="{StaticResource CardPlateStyle}" MinHeight="220" Padding="24,28">
         <StackPanel VerticalAlignment="Center" Spacing="10">
             <FontIcon x:Name="Icon" FontSize="48" />
+            <ProgressRing x:Name="Ring" Width="40" Height="40" IsActive="False" Margin="0,0,0,8" />
             <TextBlock x:Name="TitleText" Style="{StaticResource SubtitleTextStyle}" HorizontalAlignment="Center" TextAlignment="Center" />
             <TextBlock x:Name="ContentText" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
             <Button x:Name="ActionButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" />

@@ -44,7 +44,7 @@ internal static class ScheduleProbe
         ui.Pick("播报类型", "系统TTS");
         ui.Type("TTS内容", "放学了，请同学们收拾好书包。");
         ui.Save("new-speech");
-        ui.Tap("添加", ControlType.Button);
+        ui.Tap("确定", ControlType.Button);
         Target.Wait("新任务存进设置，排在最前", () => Tasks() is [{ } first, ..] all && all.Count == 4 && (string?)first!["name"] == "放学" && (string?)first["type"] == "系统TTS");
         Thread.Sleep(600);
 

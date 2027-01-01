@@ -19,12 +19,15 @@ internal sealed record TaskKind<T>(string Title, string Icon, string NewTitle, s
     /// <summary>卡片上名字下面的那句话。</summary>
     public Func<T, string> Describe { get; init; } = task => task.Summary;
 
+    /// <summary>新建对话框里确认的按钮。</summary>
+    public string Confirm { get; init; } = "确定";
+
     /// <summary>外面的东西变了以后，这条任务该变成什么样。</summary>
     public Func<T, T> Renew { get; init; } = task => task;
 }
 
 /// <summary>表单摆在哪。</summary>
-/// <param name="IsNew">在新建对话框里，点了「添加」才算数；不然改了当场存。</param>
+/// <param name="IsNew">在新建对话框里，点了确认才算数；不然改了当场存。</param>
 /// <param name="Open">在对话框里再打开一页。</param>
 internal sealed record FormPlace(bool IsNew, Action<DialogPage> Open);
 
@@ -50,7 +53,6 @@ public sealed partial class TaskBoard : UserControl
     {
         (TitleText.Text, EmptyText.Text) = (kind.Title, kind.Empty);
         AutomationProperties.SetName(AddButton, kind.NewTitle);
-        ToolTipService.SetToolTip(AddButton, kind.NewTitle);
         foreach (var task in kind.Tasks.All) Cards.Children.Add(Card(task));
         ShowEmpty();
         bindings.Follow(kind.Tasks.Enabled, on =>
@@ -66,7 +68,7 @@ public sealed partial class TaskBoard : UserControl
             {
                 form = kind.Form(kind.Fresh(), new(true, dialog.Push));
                 var view = new ScrollViewer { Content = form.Lay("CardPlateStyle", 4), Padding = new(0, 0, 16, 0), Margin = new(0, 0, -16, 0) };
-                return new(kind.NewTitle, view, "添加", () => Task.FromResult(form.Problem));
+                return new(kind.NewTitle, view, kind.Confirm, () => Task.FromResult(form.Problem));
             })) return;
             var task = form.Value;
             kind.Tasks.Add(task);

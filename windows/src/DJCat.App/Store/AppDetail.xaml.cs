@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DJCat.App.Store;
 
-/// <summary>一个应用的详情：左边是它自己和主按钮，右边是它的 Application Preset。两栏各滚各的。</summary>
+/// <summary>一个应用的详情：先是它自己和主按钮，往下是说明和它的 Application Preset。</summary>
 public sealed partial class AppDetail : Page
 {
     private readonly StoreSession _session = DJCat.App.App.Services.Store;
@@ -22,8 +22,7 @@ public sealed partial class AppDetail : Page
     {
         App = app;
         NameText.Text = app.Name;
-        DeveloperText.Text = $"开发者：{(app.Developer.Length > 0 ? app.Developer : "未填写")}";
-        VersionText.Text = $"版本：{(app.Version.Length > 0 ? app.Version : "未填写")}";
+        AboutText.Text = $"开发者：{(app.Developer.Length > 0 ? app.Developer : "未填写")}　　版本：{(app.Version.Length > 0 ? app.Version : "未填写")}";
         DescriptionText.Text = app.Description;
         Announcement.Message = app.Announcement.Trim();
         Announcement.IsOpen = Announcement.Message.Length > 0;

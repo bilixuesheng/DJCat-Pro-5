@@ -11,13 +11,12 @@ namespace DJCat.App.Home;
 /// <summary>一个 Home Action 要填的几项。</summary>
 internal sealed partial class ActionForm : UserControl
 {
-    /// <param name="accept">“添加”或者“保存”。</param>
-    public ActionForm(HomeAction action, string accept, Action<HomeAction> saved)
+    public ActionForm(HomeAction action, Action<HomeAction> saved)
     {
         var (view, read) = Build(action);
         view.Padding = new(0, 0, 16, 8);
         Content = new ScrollViewer { Content = view };
-        Page = new(action.Label, this, accept, () =>
+        Page = new(action.Label, this, "保存", () =>
         {
             var edited = read(action);
             var problem = edited.Problem();
@@ -76,7 +75,7 @@ internal sealed partial class ActionForm : UserControl
             {
                 var command = Add(new TextBox { Header = "命令", Text = a.Target.ReplaceLineEndings("\r"), PlaceholderText = "输入 Windows Shell 命令", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 140 });
                 Note("Shell 命令会直接在本机执行，请确认内容可信。");
-                var folder = Line("工作目录", a.WorkingDirectory, "可选", ("选择", PickFolder));
+                var folder = Line("工作目录", a.WorkingDirectory, "", ("选择", PickFolder));
                 var wait = Add(new CheckBox { Content = "等待命令结束后继续", IsChecked = a.Wait });
                 var console = Add(new CheckBox { Content = "显示控制台窗口", IsChecked = a.ShowConsole });
                 return (view, x => x with { Target = command.Text.ReplaceLineEndings("\n").Trim(), WorkingDirectory = folder.Text.Trim(), Wait = wait.IsChecked == true, ShowConsole = console.IsChecked == true });

@@ -35,7 +35,7 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
     public HomeCardTaskForm(HomeCardTask task, FormPlace place, AutoTasks auto, Notice notice)
     {
         (_task, _place, _auto, _notice, _targetKey, _targetTitle, _rotation) = (task, place, auto, notice, task.TargetKey, task.TargetTitle, task.Wallpaper.Rotation);
-        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "例如：打开课程表"), "设置该自动任务的标题");
+        Add("EDIT", "任务名称", _name = Line("任务名称", task.Name, "任务名称（例如：打开课程表）"), "设置该自动任务的标题");
         _name.MaxLength = HomeCardTask.LongestName;
 
         Add("HISTORY", "触发时机", _trigger = Choice("触发时机", HomeCardTask.TriggerNames, (int)task.Trigger, 180), "选择固定时间、软件行为、间隔时间或进程守护");
@@ -55,7 +55,7 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
         Add("APPLICATION", "守护程序", program, "电教猫运行期间，它一不在就把它重新打开", () => Trigger == TaskTrigger.Guard);
         (var arguments, _arguments) = Settled("启动参数", task.Program.Arguments, "可选，例如 --tray");
         Add("COMMAND_PROMPT", "启动参数", arguments, "重新打开时传给程序的参数", () => Trigger == TaskTrigger.Guard);
-        (var folder, _folder) = Settled("工作目录", task.Program.Folder, "默认为程序所在的文件夹", Items.PickFolder);
+        (var folder, _folder) = Settled("工作目录", task.Program.Folder, "可选，默认为程序所在的文件夹", Items.PickFolder);
         Add("FOLDER", "工作目录", folder, "重新打开程序时使用的工作目录", () => Trigger == TaskTrigger.Guard);
         Add("APPLICATION", "任务类型", _mode = Choice("任务类型", HomeCardTask.ModeNames, (int)task.Mode, 180), "执行已有主页卡片、编排自定义动作，或更换桌面壁纸", () => Trigger != TaskTrigger.Guard);
         Add("HOME", "已有卡片", Cards(), "触发后执行所选主页卡片", () => Does(TaskMode.Card));
@@ -106,7 +106,7 @@ internal sealed class HomeCardTaskForm : TaskForm<HomeCardTask>
     /// <param name="problem">为什么不能存；存不了就放回原来的。</param>
     private (FrameworkElement View, Func<string> Text) Settled(string name, string text, string placeholder, Func<Button, Task<string?>>? pick = null, Func<string, string?>? problem = null)
     {
-        var box = new TextBox { Text = text, PlaceholderText = placeholder, Width = pick is null ? 260 : 200 };
+        var box = new TextBox { Text = text, PlaceholderText = placeholder, Width = pick is null ? 260 : 240 };
         AutomationProperties.SetName(box, name);
         box.LostFocus += (_, _) => Settle();
         box.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) Settle(); };

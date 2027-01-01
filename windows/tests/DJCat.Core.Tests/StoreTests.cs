@@ -362,7 +362,7 @@ public sealed class StoreTests : IDisposable
     // ---- 列表 ----
 
     [Fact]
-    public void ListsAreFilteredSortedAndPaged()
+    public void ListsAreFilteredAndSorted()
     {
         JsonObject App(int id, string name, JsonNode? order = null) => new() { ["id"] = id, ["name"] = name, ["developer"] = "某 Studio", ["recommended"] = id != 2, ["recommended_order"] = order };
         var apps = _store.Merge([App(1, "没排过"), App(2, "不推荐"), App(3, "第二", 1), App(4, "第一", 0)]);
@@ -370,8 +370,7 @@ public sealed class StoreTests : IDisposable
         Assert.Equal([4, 3, 1], StoreListing.Listed(apps, "studio", true).Select(a => a.Id));
         Assert.Equal([2], StoreListing.Listed(apps, "不推荐", false).Select(a => a.Id));
         Assert.Empty(StoreListing.Installed(apps, ""));
-        Assert.Equal([1, 1, 2, 3], new[] { 0, 6, 7, 13 }.Select(StoreListing.Pages));
-        Assert.Equal([1, 2, 3], new double[] { 639, 640, 900 }.Select(StoreListing.Columns));
+        Assert.Equal([1, 1, 2, 3, 5], new double[] { 200, 611, 612, 987, 1800 }.Select(width => StoreListing.Columns(width, 12)));
     }
 
     [Fact]
