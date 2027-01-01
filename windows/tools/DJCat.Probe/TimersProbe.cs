@@ -232,11 +232,14 @@ internal static partial class TimersProbe
     /// <summary>点确认框里的按钮：它在角落按钮上面。</summary>
     internal static void Confirm(Target target, string yes)
     {
-        var button = Target.Wait($"确认框里的“{yes}”", () => target.Windows().SelectMany(w => AutomationElement.FromHandle(w.Handle).FindAll(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, yes), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))).Cast<AutomationElement>())
-            .MinBy(b => b.Current.BoundingRectangle.Bottom));
+        // 角落按钮也叫“关闭”：等确认框的「取消」出来了再找，不然会点到它上面去。
+        var button = Target.Wait($"确认框里的“{yes}”", () => Buttons("取消").Count > 0 ? Buttons(yes).MinBy(b => b.Current.BoundingRectangle.Bottom) : null);
         Thread.Sleep(300); // 弹出来的动画自动化接口看不见，位置从头到尾都一样
         for (var last = default(System.Windows.Rect); last != button.Current.BoundingRectangle; Thread.Sleep(100)) last = button.Current.BoundingRectangle; // 还在弹出来
         var (x, y) = Ui.Center(button);
         Input.Click(x, y);
+
+        List<AutomationElement> Buttons(string name) =>
+            [.. target.Windows().SelectMany(w => AutomationElement.FromHandle(w.Handle).FindAll(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))).Cast<AutomationElement>())];
     }
 }
