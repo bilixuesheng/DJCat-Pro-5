@@ -98,10 +98,10 @@ internal static class HomeProbe
         }
         ui.Save("action-kinds");
         ui.Tap("执行 Shell 命令", ControlType.MenuItem);
-        ui.Tap("添加", ControlType.Button);
+        ui.Tap("保存", ControlType.Button);
         ui.Find("请输入 Shell 命令");
         ui.Type("命令", "exit 1");
-        ui.Tap("添加", ControlType.Button);
+        ui.Tap("保存", ControlType.Button);
         ui.Tap("编辑动作：执行 Shell 命令", ControlType.Button);
         ui.Type("命令", "exit 0");
         ui.Save("action");

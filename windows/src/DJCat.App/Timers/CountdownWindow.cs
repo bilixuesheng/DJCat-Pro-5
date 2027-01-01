@@ -87,7 +87,6 @@ internal sealed partial class CountdownWindow : TimerWindow
         {
             var button = new Button { Width = 56, Height = 56, IsTabStop = false, Padding = new(0), CornerRadius = new(28), Content = icon, Style = (Style)Application.Current.Resources[style] };
             AutomationProperties.SetName(button, name);
-            ToolTipService.SetToolTip(button, name);
             button.Click += (_, _) =>
             {
                 act();

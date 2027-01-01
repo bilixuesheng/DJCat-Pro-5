@@ -141,7 +141,7 @@ internal static class TourProbe
                 Window("定时播报-添加-下半");
                 Check("滚到底就停在底下，焦点不动", ui.Scrolled() > 90 && Ui.Focused == "播报类型", $"在 {ui.Scrolled():F1}%，焦点在“{Ui.Focused}”");
             }
-            ui.Tap("添加", ControlType.Button);
+            ui.Tap("确定", ControlType.Button);
             Window("定时播报");
             ui.Expand("未命名任务");
             Window("定时播报-展开");
@@ -172,7 +172,7 @@ internal static class TourProbe
                 ui.Pick("任务类型", "已有卡片");
                 ui.Pick("触发时机", "固定时间");
             }
-            ui.Tap("添加", ControlType.Button);
+            ui.Tap("保存", ControlType.Button);
             Window("自动任务");
             ui.Expand("未命名任务");
             Window("自动任务-展开");
@@ -186,7 +186,7 @@ internal static class TourProbe
                 Window("定时关机-添加");
                 Below("定时关机-添加");
             }
-            ui.Tap("添加", ControlType.Button);
+            ui.Tap("确定", ControlType.Button);
             Window("定时关机");
             ui.Expand("未命名任务");
             Window("定时关机-展开");

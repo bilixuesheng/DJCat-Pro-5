@@ -25,7 +25,7 @@ internal sealed partial class ActionList : StackPanel
         foreach (var kind in Enum.GetValues<ActionKind>())
         {
             var item = new MenuFlyoutItem { Text = HomeAction.LabelOf(kind), Icon = CardFace.Glyph(HomeAction.IconOf(kind), 16) };
-            item.Click += (_, _) => _open(new ActionForm(new(HomeAction.NewId(), kind), "添加", action => Set([.. _rows.Items, Row(action)])).Page);
+            item.Click += (_, _) => _open(new ActionForm(new(HomeAction.NewId(), kind), action => Set([.. _rows.Items, Row(action)])).Page);
             kinds.Items.Add(item);
         }
         add.Flyout = kinds;
@@ -76,7 +76,7 @@ internal sealed partial class ActionList : StackPanel
         AutomationProperties.SetName(delete, "删除动作");
         ToolTipService.SetToolTip(delete, "删除动作");
         var row = new Border { Style = (Style)Application.Current.Resources["CardPlateStyle"], Padding = new(0, 0, 8, 0), Child = Columns(4, 1, handle, edit, delete) };
-        edit.Click += (_, _) => _open(new ActionForm(action, "保存", edited => Replace(row, Row(edited))).Page);
+        edit.Click += (_, _) => _open(new ActionForm(action, edited => Replace(row, Row(edited))).Page);
         delete.Click += (_, _) => Replace(row, null);
         _actions[row] = action;
         _rows.MakeDraggable(row, handle);

@@ -41,7 +41,6 @@ public sealed partial class DisplayFace : UserControl
             Content = _windowed ? icon : new StackPanel { Spacing = 6, Children = { icon, new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center } } },
         };
         AutomationProperties.SetName(button, text);
-        if (_windowed) ToolTipService.SetToolTip(button, text);
         if (colors is { } c)
         {
             button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];

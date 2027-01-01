@@ -68,6 +68,13 @@ internal static class StoreProbe
         Target.Wait("只剩计时器", () => Cards(ui) == 1);
         ui.Save("search");
         Check("窗口没被拖动", target.Windows().First(w => w.Handle == ui.Window).Rect.Equals(before));
+        // 去别的页面再回来：搜索框空了，列表也不能还筛着。
+        ui.Tap("主页", ControlType.RadioButton);
+        Thread.Sleep(600);
+        ui.Tap("应用下载", ControlType.RadioButton);
+        Target.Wait("回来时九个都在", () => Cards(ui) == 9);
+        ui.Type("TextBox", "计时");
+        Target.Wait("又只剩计时器", () => Cards(ui) == 1);
 
         // 详情：下载途中取消，再下载。
         ui.Tap("计时器", ControlType.Button);

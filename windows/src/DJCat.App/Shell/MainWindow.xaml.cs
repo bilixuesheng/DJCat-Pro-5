@@ -189,6 +189,7 @@ public sealed partial class MainWindow : Window
             ShutdownPageName => typeof(ShutdownPage),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
         };
+        (_page as StorePage)?.Search(""); // 搜索框要清空了；它清空的事件晚到，那时已经在别的页面上
         _host.Go(kind, null, _page is null ? null : new DrillInNavigationTransitionInfo());
         _page = (Page)_host.Content;
         if (_pages.TryAdd(name, _page)) Connect(_page);
