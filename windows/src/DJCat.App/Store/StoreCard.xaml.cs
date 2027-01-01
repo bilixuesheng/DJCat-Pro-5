@@ -19,7 +19,7 @@ public sealed partial class StoreCard : UserControl
         (_session, _app, _isInstalledList) = (session, app, isInstalledList);
         InitializeComponent();
         (PinIcon.Glyph, RemoveIcon.Glyph) = (IconLibrary.Glyph("PIN"), IconLibrary.Glyph("DELETE"));
-        PinButton.Visibility = PinSpace.Visibility = RemoveButton.Visibility = isInstalledList ? Visibility.Visible : Visibility.Collapsed;
+        PinButton.Visibility = RemoveButton.Visibility = isInstalledList ? Visibility.Visible : Visibility.Collapsed;
         CountText.Visibility = isInstalledList ? Visibility.Collapsed : Visibility.Visible;
         foreach (var text in (TextBlock[])[NameText, DescriptionText])
             text.IsTextTrimmedChanged += (_, _) => ToolTipService.SetToolTip(text, text.IsTextTrimmed ? text.Text : null);
@@ -47,7 +47,7 @@ public sealed partial class StoreCard : UserControl
         ShowWork();
     }
 
-    internal void ShowIcon() => StoreIcon.Show(IconHost, _session.Image(_app.Icon), _app.Icon, 54, 32);
+    internal void ShowIcon() => StoreIcon.Show(IconHost, _session.Image(_app.Icon), _app.Icon, 48, 32);
 
     /// <summary>按钮跟上现在在做的事和固定状态。</summary>
     internal void ShowWork()

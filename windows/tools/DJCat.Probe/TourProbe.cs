@@ -60,6 +60,8 @@ internal static class TourProbe
             ui.Tap("应用下载");
             Thread.Sleep(1500); // 图片
             if (full) Window("应用下载-已安装");
+            ui.Tap("推荐");
+            Window("应用下载-推荐");
             ui.Tap("全部应用");
             Window("应用下载-全部应用");
             Below("应用下载-全部应用");

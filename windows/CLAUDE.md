@@ -37,7 +37,7 @@
 ## 规则
 
 - **行为以 Pro 5 的代码为准，先从头读一遍再写**，不只对着样子还原，也不加它没有的按钮（考试倒计时没有最小化，只有投送能收成悬浮按钮和改大小）。发现 Pro 5 的 bug 就在这边修好，不带过来。
-- **WinUI 自带的控件、材质、文字样式和过渡优先。** Pro 5 为了模仿系统而自己做的（设置页的推移动画、菜单展开、窗口背景材质、标题粗细……）不照抄，也不拿它的数值去改 WinUI 原生的（作者 2026-12-25 说的）；页面布局觉得 Pro 5 排得不好可以改。系统没有的才自己做，用系统的部件拼：`SecondsTimePicker` 是带秒的时间选择器。
+- **WinUI 自带的控件、材质、文字样式和过渡优先。** Pro 5 为了模仿系统而自己做的（设置页的推移动画、菜单展开、窗口背景材质、标题粗细……）不照抄，也不拿它的数值去改 WinUI 原生的（作者 2026-12-25 说的）；只有主页卡片的标题作者要加粗（12-27）。微软雅黑没有半粗，中文要粗写 `Bold`，`SemiBold` 看着和不粗一样；用系统样式的名字之前，先确认它在 `Microsoft.UI.Xaml.Controls.pri` 的 themeresources 里，只在 `generic.xaml` 里的（如 `NavigationBackButtonNormalStyle`）外面取不到，WinUI 不报错，悄悄给 Windows 10 1903 的老样式；页面布局觉得 Pro 5 排得不好可以改。系统没有的才自己做，用系统的部件拼：`SecondsTimePicker` 是带秒的时间选择器。
 - **要等的事显示进度。** 都在主窗口里：页面上的进度环、右下角的通知，或 `Shell/MovingDialog`（切换存储模式：别的都停下，主窗口留着显示进度，搬完重新打开；规则在 `StorageSwitch`、`StorageMigration`，抄文件都走 `FolderCopy`）。
 - **设置文件与 Pro 5 共用。** `AppSettings` 读写同一个 `UserConfig.json`：不认识的键原样留着，坏值用默认值，不改已有键的含义。重新装回 Pro 5 时设置还在。窗口位置存的是看得见的那一块，不含 Windows 藏起来的边。
 - **展示窗口从不改变大小。** 投送、考试倒计时和全屏时钟各是一扇盖住整个屏幕的透明窗口，全屏、窗口化和悬浮按钮是里面同一张卡片的三种样子（`docs/adr/0019-one-stage-window.md`）。新的展示窗口从 `DisplayWindow` 派生，只给正文和按钮。
@@ -65,7 +65,7 @@
 - **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。先从 GitHub 和镜像（`Mirrors`）拿清单（`ReleaseList`），只下变了的文件、没变的用硬链接，在 `UpdateFolder` 里拼成完整的一份；哪一步不成就改下整个的包（理由见 `docs/adr/0020`）。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
 - **卸载靠每个版本都带着的 `updater.exe`**：更新会换掉整个目录，留不住安装包放的卸载程序，所以安装包不放，入口直接写 `updater.exe --uninstall`；从 Pro 5 更新上来的由 `UninstallEntry` 在启动时改过去。它删掉整个文件夹，所以安装包遇到已经有东西的文件夹会在里面单独建一个。`tools/ci/try-install.ps1` 在 CI 上真的装一遍发布过的 Pro 5，更新成这一版、用安装包盖过去，再卸载。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
-- **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。
+- **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。界面是这边重新排的（作者 2026-12-27 让我按自己的想法来）：「已安装」「推荐」「全部应用」一排标签，各是一张整页，列表都是 `AppList`；广告只在「推荐」；不分页，一直往下滑，窗口越宽列越多；列表里只有「下载」和「更新」用主题色。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。
 - **不在代码里从 InfoBar、Button 这类控件派生**，拿一个来用。WinUI 认不出没有 XAML 的派生类，套样式时报错；非派生不可的，像 `PagedDialog` 那样自己指定 `Style`。
 - **定时器只用 `Shell/Ticker.cs`**（过一会儿做一件事是 `Ticker.After`）。系统的 `DispatcherQueueTimer` 和回调互相拿着，.NET 的垃圾回收看不穿，回调用到的整页界面就放不掉；没人拿着的又会被回收、再也不响。凡是不属于界面控件的系统对象（`AppWindow`、`MediaPlayer`、合成器……）都一样：回调里不要再拿着它，用参数里给的那个，或者用完就断开。反过来，`LoadedImageSurface` 只交给画笔、自己不留着，图还没解码完就可能被回收，画面上就是空的：用着的一直放在字段里。
 - **给人看的出错原因用 `e.Reason()`**，不用 `e.Message`：.NET 自己的说明只有英文，它换成 Windows 的说法。

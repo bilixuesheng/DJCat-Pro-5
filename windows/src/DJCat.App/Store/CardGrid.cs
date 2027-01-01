@@ -5,10 +5,10 @@ using Windows.Foundation;
 
 namespace DJCat.App.Store;
 
-/// <summary>应用卡片按宽度排成一到三列，每张一样大。</summary>
+/// <summary>应用卡片按宽度排成几列，每张一样大。</summary>
 public sealed partial class CardGrid : Panel
 {
-    private const double Gap = 12, RowHeight = 168;
+    private const double Gap = 12, RowHeight = 136;
 
     /// <summary>换成这些应用。还在的卡片接着用，焦点和按到一半的手指都不丢。</summary>
     internal void Fill(StoreApp[] apps, Func<StoreApp, StoreCard> create)
@@ -53,7 +53,7 @@ public sealed partial class CardGrid : Panel
 
     private static (int Columns, double Width) Columns(double available)
     {
-        var columns = StoreListing.Columns(available);
+        var columns = StoreListing.Columns(available, Gap);
         return (columns, Math.Max(0, (available - (columns - 1) * Gap) / columns));
     }
 }

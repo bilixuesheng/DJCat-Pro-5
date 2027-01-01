@@ -5,7 +5,7 @@ using static DJCat.Probe.ShellProbe;
 
 namespace DJCat.Probe;
 
-/// <summary>应用市场：目录和图片、更新、下载和取消、详情、打开、固定到主页、搜索、翻页、卸载正在运行的应用，最后把安装位置重置回默认的。</summary>
+/// <summary>应用市场：目录和图片、更新、下载和取消、详情、打开、固定到主页、搜索、卸载正在运行的应用，最后把安装位置重置回默认的。</summary>
 internal static class StoreProbe
 {
     public static void Run(Target target, string shots)
@@ -48,20 +48,14 @@ internal static class StoreProbe
         Target.Wait("固定存盘", () => ui.Saved("HomePage", "PinnedApplicationCards") is JsonArray { Count: 1 });
         Check("按钮变成取消固定", ui.Exists("取消固定"));
 
-        // 全部应用：推荐按推荐的顺序，全部分页。
-        ui.Tap("全部应用");
+        ui.Tap("推荐");
         Thread.Sleep(600);
         ui.Save("recommended");
         Check("推荐四个", Cards(ui) == 4, $"{Cards(ui)}");
-        ui.Tap("全部");
+        ui.Tap("全部应用");
         Thread.Sleep(600);
         ui.Save("all");
-        Check("全部的第一页六个", Cards(ui) == 6, $"{Cards(ui)}");
-        ui.Scroll(100);
-        ui.Tap("NextPageButton");
-        Thread.Sleep(700);
-        ui.Save("page2");
-        Check("第二页三个", Cards(ui) == 3 && ui.Exists("课堂工具 9"), $"{Cards(ui)}");
+        Check("目录里的九个都在", Cards(ui) == 9 && ui.Exists("课堂工具 9"), $"{Cards(ui)}");
         Check("这台电脑用不了的写着不支持", ui.Exists("不支持"));
 
         // 搜索框在标题栏里，点它要能输入，不能变成拖窗口。

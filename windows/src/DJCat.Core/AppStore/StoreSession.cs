@@ -9,7 +9,11 @@ public enum AppWork { None, Downloading, Installing, Launching, Uninstalling }
 
 /// <summary>一个应用的主按钮，卡片和详情页用同一份。</summary>
 /// <param name="Percent">下载或安装到百分之几；说不出来时是 0 或 100。</param>
-public sealed record MainButton(string Text, bool IsEnabled, AppWork Work = AppWork.None, int Percent = 0);
+public sealed record MainButton(string Text, bool IsEnabled, AppWork Work = AppWork.None, int Percent = 0)
+{
+    /// <summary>点了会装上东西，或者正在装。列表里只有它们用主题色，一眼看得出哪些还没装、哪些能更新。</summary>
+    public bool IsInstalling => Work is AppWork.Downloading or AppWork.Installing || Work == AppWork.None && Text is "下载" or "更新";
+}
 
 /// <summary>
 /// 应用市场这一次运行里的状态：目录、正在进行的下载和安装，以及固定到主页的卡片。页面没打开过也在，主页和托盘的卡片靠它执行。

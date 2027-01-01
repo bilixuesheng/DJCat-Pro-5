@@ -5,39 +5,40 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:store="using:DJCat.App.Store">
     <Grid>
-        <Button x:Name="Face" Style="{StaticResource HomeCardStyle}" Padding="14,14,14,12">
-            <Grid RowSpacing="7" ColumnSpacing="12">
+        <Button x:Name="Face" Style="{StaticResource HomeCardStyle}" Padding="14">
+            <Grid ColumnSpacing="14">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="54" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="32" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="54" />
+                    <ColumnDefinition Width="48" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock x:Name="NameText" Style="{StaticResource SubtitleTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="CountText" Style="{StaticResource CardCaptionStyle}" />
+                <Grid Grid.RowSpan="2" Height="48" CornerRadius="8" VerticalAlignment="Top">
+                    <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock x:Name="NameText" Style="{StaticResource BodyTextStyle}" FontSize="16" LineHeight="22" FontWeight="Bold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="DescriptionText" Style="{StaticResource BodyTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <!-- 给盖在上面的固定按钮让出地方。 -->
-                <Border x:Name="PinSpace" Grid.Column="2" Width="32" />
-                <TextBlock x:Name="DescriptionText" Grid.Row="1" Grid.ColumnSpan="3" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="CountText" Grid.Row="1" Grid.Column="1" Style="{StaticResource CardCaptionStyle}" TextWrapping="NoWrap" VerticalAlignment="Center" />
             </Grid>
         </Button>
-        <ToggleButton x:Name="PinButton" Width="36" Height="32" Padding="0" Margin="0,25,14,0" HorizontalAlignment="Right" VerticalAlignment="Top">
-            <FontIcon x:Name="PinIcon" FontSize="16" />
-        </ToggleButton>
-        <Grid Margin="14,0,14,12" Height="32" VerticalAlignment="Bottom" ColumnSpacing="8">
+        <!-- 按钮不能放在按钮里，盖在卡片的右下角，左边与名字对齐。 -->
+        <Grid Margin="77,0,15,15" Height="32" VerticalAlignment="Bottom" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <store:WorkButton x:Name="Work" />
+            <ToggleButton x:Name="PinButton" Width="36" Height="32" Padding="0">
+                <FontIcon x:Name="PinIcon" FontSize="16" />
+            </ToggleButton>
             <Button x:Name="RemoveButton" Grid.Column="1" Width="36" Height="32" Padding="0" Style="{StaticResource DangerButtonStyle}" ToolTipService.ToolTip="卸载">
                 <FontIcon x:Name="RemoveIcon" FontSize="16" />
             </Button>
+            <store:WorkButton x:Name="Work" Grid.Column="2" MinWidth="80" HorizontalAlignment="Right" />
         </Grid>
     </Grid>
 </UserControl>
