@@ -59,16 +59,18 @@ internal static unsafe class Screen
         return ((byte)color, (byte)(color >> 8), (byte)(color >> 16));
     }
 
-    public static Shot Capture()
+    public static Shot Capture() => Capture(0, 0, Width, Height);
+
+    /// <summary>只截这一块，比截整屏快得多。</summary>
+    public static Shot Capture(int left, int top, int w, int h)
     {
-        int w = Width, h = Height;
         var screen = PInvoke.GetDC(HWND.Null);
         var memory = PInvoke.CreateCompatibleDC(screen);
         var info = new BITMAPINFO { bmiHeader = new() { biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 } };
         void* bits;
         var bitmap = PInvoke.CreateDIBSection(screen, &info, DIB_USAGE.DIB_RGB_COLORS, &bits, HANDLE.Null, 0);
         var old = PInvoke.SelectObject(memory, bitmap);
-        PInvoke.BitBlt(memory, 0, 0, w, h, screen, 0, 0, ROP_CODE.SRCCOPY | ROP_CODE.CAPTUREBLT);
+        PInvoke.BitBlt(memory, 0, 0, w, h, screen, left, top, ROP_CODE.SRCCOPY | ROP_CODE.CAPTUREBLT);
         var pixels = new Span<byte>(bits, w * h * 4).ToArray();
         PInvoke.SelectObject(memory, old);
         PInvoke.DeleteObject(bitmap);

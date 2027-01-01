@@ -14,8 +14,10 @@ internal sealed class Recording
     public List<Frame> Frames { get; } = [];
 
     /// <summary>开始录，做 <paramref name="act"/>，再录这么久。时间从做完动作算起。</summary>
-    public static Recording Of(Action act, int milliseconds)
+    /// <param name="look">怎么截一帧，平时是整屏。</param>
+    public static Recording Of(Action act, int milliseconds, Func<Shot>? look = null)
     {
+        look ??= Screen.Capture;
         var recording = new Recording();
         var clock = Stopwatch.StartNew();
         var acted = double.MaxValue;
@@ -24,7 +26,7 @@ internal sealed class Recording
             var last = 0.0;
             while (clock.Elapsed.TotalMilliseconds < Volatile.Read(ref acted) + milliseconds)
             {
-                var shot = Screen.Capture();
+                var shot = look();
                 var now = clock.Elapsed.TotalMilliseconds;
                 recording.Frames.Add(new(now, shot));
                 // 一帧 8 MB，至多每秒 100 帧。
