@@ -27,7 +27,7 @@ public sealed partial class SettingsPage : Page, IReleasable, ILeveled
     public SettingsPage()
     {
         InitializeComponent();
-        _current = SettingTree.Build(App.Services, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds), section => Outline(section, animate: true));
+        _current = SettingTree.Build(App.Services, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds), Point);
         _index = new(_current.WithDescendants.SelectMany(section => section.Blocks.OfType<SettingGroup>().SelectMany(group => group.Items).Where(item => item.Title.Length > 0)
             .Select(item => new IndexedSetting<Place>(item.Title, string.Join(" › ", section.Route.Skip(1).Select(s => s.Title)), new(section, item), () => item.IsShown))).ToList());
         _fade = new(() => _outline.Opacity = 0);
@@ -54,25 +54,27 @@ public sealed partial class SettingsPage : Page, IReleasable, ILeveled
         var opened = place.Section != _current;
         _offsets.Remove(place.Section); // 要去的是那张卡片，不是上次停的地方
         Open(place.Section);
-        var view = _view;
-        if (view.IsLoaded) Outline(place.Item, !opened);
+        var (view, card) = (_view, _cards[place.Item]);
+        if (view.IsLoaded) Outline(view, card, !opened);
         else view.Loaded += OnLoaded;
         return true;
 
         void OnLoaded(object sender, RoutedEventArgs e)
         {
             view.Loaded -= OnLoaded;
-            Outline(place.Item, !opened);
+            Outline(view, card, !opened);
         }
     }
 
-    /// <summary>眼下这一级的一张卡片或者一行：滚到看得见的地方，描一圈边。</summary>
-    private void Outline(object what, bool animate)
+    /// <summary>指给人看眼下这一级里通往 <paramref name="section"/> 的那一行。</summary>
+    private void Point(SettingSection section) => Outline(_view, _cards[section], animate: true);
+
+    /// <summary>滚到一张卡片或者一行看得见的地方，描一圈边。</summary>
+    private void Outline(ScrollViewer view, FrameworkElement card, bool animate)
     {
-        var card = _cards[what];
-        _view.UpdateLayout();
+        view.UpdateLayout();
         card.StartBringIntoView(new() { AnimationDesired = animate, TargetRect = new(0, -24, card.ActualWidth, card.ActualHeight + 48) });
-        var at = card.TransformToVisual((UIElement)_view.Content).TransformPoint(default);
+        var at = card.TransformToVisual((UIElement)view.Content).TransformPoint(default);
         (_outline.Width, _outline.Height) = (card.ActualWidth, card.ActualHeight);
         Canvas.SetLeft(_outline, at.X);
         Canvas.SetTop(_outline, at.Y);

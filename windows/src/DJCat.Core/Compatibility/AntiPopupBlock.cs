@@ -16,9 +16,11 @@ namespace DJCat.Core.Compatibility;
 /// <param name="nameOnDisk">程序文件现在的产品名，读不到是 null。</param>
 public sealed class AntiPopupBlock(CompatibilitySettings settings, SettingsFile file, Clock clock, IAppHost host, string program, string honestName, Func<string?> nameOnDisk)
 {
+    public const string Title = "反弹窗拦截";
+
     private readonly string _updater = Path.Combine(Path.GetDirectoryName(program)!, "updater.exe");
     private bool _tipHidden;
-    private bool? _isLost;
+    private bool? _isNameLost;
 
     public CompatibilitySettings Settings => settings;
     public string HonestName => honestName;
@@ -39,10 +41,10 @@ public sealed class AntiPopupBlock(CompatibilitySettings settings, SettingsFile 
     public event Action? Handed;
 
     /// <summary>程序文件上的名字不是该有的那个，多半是更新或重装换掉了文件，要说一声；读不到名字时不算。只在第一次问时看文件。</summary>
-    public bool IsLost => _isLost ??= nameOnDisk() is { } name && name != Wanted;
+    public bool IsNameLost => _isNameLost ??= nameOnDisk() is { } name && name != Wanted;
 
     /// <summary>知道名字丢了，这次不用再说。</summary>
-    public void LeaveLost() => _isLost = false;
+    public void DismissLostName() => _isNameLost = false;
 
     /// <summary>另外想一个随机的名字，还没换。</summary>
     public string Suggest() => DisguisedName.Random(except: Name);
@@ -63,33 +65,27 @@ public sealed class AntiPopupBlock(CompatibilitySettings settings, SettingsFile 
         // 先记下今天换过再重启：名字没改成时，下次启动不会又因为同一次到点重启，一直转圈。
         Remember(today);
         if (last is null) return false; // 刚开始算，到日子再换
-        Problem = Change(on: true, Suggest(), silent) ?? "";
+        Problem = Change(on: true, Suggest(), silent: silent) ?? "";
         return Problem.Length == 0;
     }
 
     /// <summary>开或者关。自动管理时一开就换个随机的名字，不用所有电脑都一样的那个。</summary>
-    public string? Turn(bool on)
-    {
-        if (on) Remember(Today);
-        return Change(on, on && settings.AntiPopupBlockMode.Value == DisguiseMode.Auto ? Suggest() : Name);
-    }
+    public string? Turn(bool on) => Change(on, on && settings.AntiPopupBlockMode.Value == DisguiseMode.Auto ? Suggest() : Name, renamed: on);
 
-    public string? Rename(string name)
-    {
-        Remember(Today);
-        return Change(on: true, name);
-    }
+    public string? Rename(string name) => Change(on: true, name, renamed: true);
 
     /// <summary>把该有的名字再写一遍。</summary>
     public string? Restore() => Change(settings.AntiPopupBlock.Value, Name);
 
-    private string? Change(bool on, string name, bool silent = false)
+    /// <param name="renamed">下次自动换名从今天起算。</param>
+    private string? Change(bool on, string name, bool renamed = false, bool silent = false)
     {
-        var (wasOn, old) = (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value);
+        var (wasOn, old, last) = (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value, settings.AntiPopupBlockRotatedOn.Value);
         (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value) = (on, name);
+        if (renamed) Remember(Today);
         if (HandOver(silent) is { } problem)
         {
-            (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value) = (wasOn, old);
+            (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value, settings.AntiPopupBlockRotatedOn.Value) = (wasOn, old, last);
             return problem;
         }
         Handed?.Invoke();

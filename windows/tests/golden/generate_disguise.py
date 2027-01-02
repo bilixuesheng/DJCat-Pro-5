@@ -1,6 +1,6 @@
 """用 Pro 5 自己的代码生成反弹窗拦截的标准答案：uv run --frozen python windows/tests/golden/generate_disguise.py
 
-`plans` 是每次启动时换不换名、上次换名日期该记成哪天（空的是不动），`names` 是该叫什么、和磁盘上的名字对不对得上，
+`plans` 是每次启动时换不换名、上次换名日期该记成哪天（空的是不动），`names` 是磁盘上的名字（空的是读不到）和该有的对不对得上，
 `customs` 是自己填的名字收不收，`tips` 是反拦截提示显不显示，`words` 是随机名由哪些词拼成。
 诚实名换成 Pro 6 的。
 """
@@ -33,14 +33,12 @@ def names():
             "enabled": enabled,
             "name": name,
             "current": current,
-            "desired": block.desiredProductName(enabled, name),
             "isLost": block.needsReapply(enabled, name, current),
         }
 
 
 golden = {
     "honest": HONEST,
-    "today": TODAY.isoformat(),
     "plans": list(plans()),
     "names": list(names()),
     "customs": [{"text": text, "name": block.normalizeCustomName(text)} for text in ("SmartClass 4", "  SmartClass 4\t", "", "   ", HONEST, f" {HONEST} ", "课堂助手", "DJCat Pro")],

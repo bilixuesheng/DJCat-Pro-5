@@ -126,7 +126,7 @@ public partial class App : Application
         updates.Handed += Quit;
         _antiPopupBlock.Handed += Quit;
         if (updating.TakeFailure() is { } failure) messages.Show(NoticeLevel.Warning, "更新未完成", $"{failure}。当前仍是原版本，可稍后重试更新。", 8);
-        if (_antiPopupBlock.Problem is { Length: > 0 } problem) messages.Show(NoticeLevel.Error, "反弹窗拦截", problem, 5);
+        if (_antiPopupBlock.Problem is { Length: > 0 } problem) messages.Show(NoticeLevel.Error, AntiPopupBlock.Title, problem, 5);
         _ = updates.Start(Settings.Software.CheckUpdateAtStartUp.Value);
         Services.Sync.Start();
         CheckIn();

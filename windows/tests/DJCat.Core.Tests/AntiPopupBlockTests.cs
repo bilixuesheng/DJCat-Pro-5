@@ -99,12 +99,12 @@ public sealed class AntiPopupBlockTests : IDisposable
     public void TheNameIsLostWhenTheFileDoesNotCarryIt()
     {
         foreach (var row in Pro5["names"]!.AsArray())
-            Assert.True((bool)row!["isLost"]! == Open(row, (string?)row["current"]).IsLost, row.ToJsonString());
+            Assert.True((bool)row!["isLost"]! == Open(row, (string?)row["current"]).IsNameLost, row.ToJsonString());
 
         var block = Open(new JsonObject { ["enabled"] = true }, Honest);
-        Assert.True(block.IsLost);
-        block.LeaveLost();
-        Assert.False(block.IsLost);
+        Assert.True(block.IsNameLost);
+        block.DismissLostName();
+        Assert.False(block.IsNameLost);
     }
 
     [Fact]
@@ -167,12 +167,13 @@ public sealed class AntiPopupBlockTests : IDisposable
         if (obstacle == "更新器打不开") _host.StartFails = new System.ComponentModel.Win32Exception(5);
         if (obstacle == "设置存不下来") Directory.CreateDirectory(_file.Path + ".tmp");
 
-        Assert.False(block.Rotate(silent: true));
-        Assert.StartsWith(reason, block.Problem);
         Assert.StartsWith(reason, block.Turn(false));
         Assert.StartsWith(reason, block.Rename("课堂助手"));
+        Assert.Equal((true, "SmartClass 4", "2026-11-24"), (_settings.AntiPopupBlock.Value, _settings.DisguisedProductName.Value, _settings.AntiPopupBlockRotatedOn.Value));
 
-        Assert.Equal((true, "SmartClass 4", 0), (_settings.AntiPopupBlock.Value, _settings.DisguisedProductName.Value, handed));
+        Assert.False(block.Rotate(silent: true));
+        Assert.StartsWith(reason, block.Problem);
+        Assert.Equal(("SmartClass 4", 0), (_settings.DisguisedProductName.Value, handed));
         if (obstacle == "设置存不下来") Directory.Delete(_file.Path + ".tmp");
         Assert.False(Open("SmartClass 4").Rotate(silent: true)); // 下次启动不再试，等下一个周期
     }

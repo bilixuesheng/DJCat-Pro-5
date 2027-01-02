@@ -10,25 +10,26 @@ namespace DJCat.App.Preferences;
 /// <summary>设置 › 反弹窗拦截，和根页最上面建议开启它的提示。开关和换名都要重启，所以先问，答应了才改设置。</summary>
 internal static class AntiPopupBlockCards
 {
-    private const string Title = "反弹窗拦截";
+    private const string Title = AntiPopupBlock.Title;
 
     public static SettingSection AddTo(SettingSection root, AntiPopupBlock block, Notice notify)
     {
         var s = block.Settings;
         void Tell(string problem) => notify(InfoBarSeverity.Error, Title, problem);
+        SettingItem When(DisguiseMode mode, SettingItem item) => item.When(s.AntiPopupBlock, on => on).When(s.AntiPopupBlockMode, m => m == mode);
         return root.Add(new(Title, "HIDE", "被弹窗拦截软件误关窗口时的兼容开关")).Linked(
             Enabled(block, Tell),
-            Items.Choice("SETTING", "管理模式", "自动管理每隔几天自动换名，手动管理只在你手动换时才换", s.AntiPopupBlockMode, (DisguiseMode.Auto, "自动管理"), (DisguiseMode.Manual, "手动管理")).When(s.AntiPopupBlock, on => on),
-            (Interval(s) with { Describe = Describe(block, name => $"每隔这么多天自动换一个随机伪装名（当前：{name}）") }).When(s.AntiPopupBlock, on => on).When(s.AntiPopupBlockMode, mode => mode == DisguiseMode.Auto),
-            (Items.Button("SYNC", "换一个伪装名称", "", "换一个", async button =>
+            Mode(s).When(s.AntiPopupBlock, on => on),
+            When(DisguiseMode.Auto, Interval(s) with { Describe = Describe(block, name => $"每隔这么多天自动换一个随机伪装名（当前：{name}）") }),
+            When(DisguiseMode.Manual, Items.Button("SYNC", "换一个伪装名称", "", "换一个", async button =>
             {
                 var name = block.Suggest();
-                if (await Ask(button, $"把伪装名称换成「{name}」并重启{Program.Name}生效？") && block.Rename(name) is { } problem) Tell(problem);
-            }) with { Describe = Describe(block, name => $"随机换成另一个英文名，下次重启生效（当前：{name}）") }).When(s.AntiPopupBlock, on => on).When(s.AntiPopupBlockMode, mode => mode == DisguiseMode.Manual),
-            Items.Button("EDIT", "自定义伪装名称", "手动填一个英文软件名，下次重启生效", "自定义", async button =>
+                if (await Ask(button, $"把伪装名称换成「{name}」并重启电教猫生效？") && block.Rename(name) is { } problem) Tell(problem);
+            }) with { Describe = Describe(block, name => $"随机换成另一个英文名，下次重启生效（当前：{name}）") }),
+            When(DisguiseMode.Manual, Items.Button("EDIT", "自定义伪装名称", "手动填一个英文软件名，下次重启生效", "自定义", async button =>
             {
                 if (await AskName(button, block) is { } name && name != block.Name && block.Rename(name) is { } problem) Tell(problem);
-            }).When(s.AntiPopupBlock, on => on).When(s.AntiPopupBlockMode, mode => mode == DisguiseMode.Manual));
+            })));
     }
 
     private static SettingItem Enabled(AntiPopupBlock block, Action<string> tell) => new("HIDE", Title, $"有些弹窗拦截软件（如希沃管家）会把电教猫的窗口误当成广告弹窗关掉。开启后，电教猫在 Windows 里显示的产品名称会换成一个普通英文名，这类软件就不再误认、也不再关它的窗口——只改电教猫自己在文件属性里的名字，不动任何其它软件，界面里显示的仍是「{Program.Name}」。开启或关闭都需要重启电教猫才生效。", bindings =>
@@ -48,6 +49,17 @@ internal static class AntiPopupBlockCards
         });
         bindings.Follow(setting, set);
         return view;
+    });
+
+    /// <summary>两种模式左右排开，点一下就切过去，下面的卡片跟着换；和 Pro 5 一样不用展开菜单（作者 2027-01-02 要的）。</summary>
+    private static SettingItem Mode(CompatibilitySettings s) => new("SETTING", "管理模式", "自动管理每隔几天自动换名，手动管理只在你手动换时才换", bindings =>
+    {
+        SelectorBarItem auto = new() { Text = "自动管理" }, manual = new() { Text = "手动管理" };
+        var bar = new SelectorBar { Items = { auto, manual }, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(bar, "管理模式");
+        bindings.Follow(s.AntiPopupBlockMode, mode => bar.SelectedItem = mode == DisguiseMode.Manual ? manual : auto);
+        bar.SelectionChanged += (_, _) => s.AntiPopupBlockMode.Value = bar.SelectedItem == manual ? DisguiseMode.Manual : DisguiseMode.Auto;
+        return bar;
     });
 
     private static SettingItem Interval(CompatibilitySettings s) => new("SYNC", "轮换间隔", "", bindings =>
@@ -97,7 +109,10 @@ internal static class AntiPopupBlockCards
         go.Click += (_, _) => point();
         never.Click += (_, _) => Leave(block.DismissTip);
         bar.CloseButtonClick += (_, _) => Leave(block.HideTip);
-        bar.Loaded += (_, _) => ToolTipService.SetToolTip(Visuals.Find<Button>(bar, "CloseButton"), "本次隐藏（下次启动仍会显示）"); // 它自带的提示只写着“关闭”
+        bar.Loaded += (_, _) =>
+        {
+            if (Visuals.Find<Button>(bar, "CloseButton") is { } close) ToolTipService.SetToolTip(close, "本次隐藏（下次启动仍会显示）"); // 它自带的提示只写着“关闭”；藏着的还没有这个按钮
+        };
         return bar;
 
         void Leave(Action how)

@@ -63,7 +63,7 @@ internal static class DisguiseProbe
         ui.Go(Section);
         Check("写着现在的名字", ui.Exists($"每隔这么多天自动换一个随机伪装名（当前：{first}）"));
         ui.Save("auto");
-        ui.Pick("管理模式", "手动管理");
+        ui.Tap("手动管理");
         ui.Reveal("换一个");
         ui.Save("manual");
         ui.Tap("换一个", ControlType.Button);

@@ -1,6 +1,5 @@
 {
  "honest": "电教猫 Pro",
- "today": "2026-11-27",
  "plans": [
   {
    "enabled": false,
@@ -872,168 +871,144 @@
    "enabled": false,
    "name": "SmartClass 4",
    "current": "SmartClass 4",
-   "desired": "电教猫 Pro",
    "isLost": true
   },
   {
    "enabled": false,
    "name": "SmartClass 4",
    "current": "DJCat Pro",
-   "desired": "电教猫 Pro",
    "isLost": true
   },
   {
    "enabled": false,
    "name": "SmartClass 4",
    "current": "电教猫 Pro",
-   "desired": "电教猫 Pro",
    "isLost": false
   },
   {
    "enabled": false,
    "name": "SmartClass 4",
    "current": null,
-   "desired": "电教猫 Pro",
    "isLost": false
   },
   {
    "enabled": false,
    "name": "",
    "current": "SmartClass 4",
-   "desired": "电教猫 Pro",
    "isLost": true
   },
   {
    "enabled": false,
    "name": "",
    "current": "DJCat Pro",
-   "desired": "电教猫 Pro",
    "isLost": true
   },
   {
    "enabled": false,
    "name": "",
    "current": "电教猫 Pro",
-   "desired": "电教猫 Pro",
    "isLost": false
   },
   {
    "enabled": false,
    "name": "",
    "current": null,
-   "desired": "电教猫 Pro",
    "isLost": false
   },
   {
    "enabled": false,
    "name": " SmartClass 4 ",
    "current": "SmartClass 4",
-   "desired": "电教猫 Pro",
    "isLost": true
   },
   {
    "enabled": false,
    "name": " SmartClass 4 ",
    "current": "DJCat Pro",
-   "desired": "电教猫 Pro",
    "isLost": true
   },
   {
    "enabled": false,
    "name": " SmartClass 4 ",
    "current": "电教猫 Pro",
-   "desired": "电教猫 Pro",
    "isLost": false
   },
   {
    "enabled": false,
    "name": " SmartClass 4 ",
    "current": null,
-   "desired": "电教猫 Pro",
    "isLost": false
   },
   {
    "enabled": true,
    "name": "SmartClass 4",
    "current": "SmartClass 4",
-   "desired": "SmartClass 4",
    "isLost": false
   },
   {
    "enabled": true,
    "name": "SmartClass 4",
    "current": "DJCat Pro",
-   "desired": "SmartClass 4",
    "isLost": true
   },
   {
    "enabled": true,
    "name": "SmartClass 4",
    "current": "电教猫 Pro",
-   "desired": "SmartClass 4",
    "isLost": true
   },
   {
    "enabled": true,
    "name": "SmartClass 4",
    "current": null,
-   "desired": "SmartClass 4",
    "isLost": false
   },
   {
    "enabled": true,
    "name": "",
    "current": "SmartClass 4",
-   "desired": "DJCat Pro",
    "isLost": true
   },
   {
    "enabled": true,
    "name": "",
    "current": "DJCat Pro",
-   "desired": "DJCat Pro",
    "isLost": false
   },
   {
    "enabled": true,
    "name": "",
    "current": "电教猫 Pro",
-   "desired": "DJCat Pro",
    "isLost": true
   },
   {
    "enabled": true,
    "name": "",
    "current": null,
-   "desired": "DJCat Pro",
    "isLost": false
   },
   {
    "enabled": true,
    "name": " SmartClass 4 ",
    "current": "SmartClass 4",
-   "desired": "SmartClass 4",
    "isLost": false
   },
   {
    "enabled": true,
    "name": " SmartClass 4 ",
    "current": "DJCat Pro",
-   "desired": "SmartClass 4",
    "isLost": true
   },
   {
    "enabled": true,
    "name": " SmartClass 4 ",
    "current": "电教猫 Pro",
-   "desired": "SmartClass 4",
    "isLost": true
   },
   {
    "enabled": true,
    "name": " SmartClass 4 ",
    "current": null,
-   "desired": "SmartClass 4",
    "isLost": false
   }
  ],

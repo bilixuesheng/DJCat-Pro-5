@@ -6,6 +6,7 @@ using DJCat.App.Schedule;
 using DJCat.App.Store;
 using DJCat.App.Timers;
 using DJCat.Core.AppStore;
+using DJCat.Core.Compatibility;
 using DJCat.Core.Home;
 using DJCat.Core.Projection;
 using DJCat.Core.Settings;
@@ -306,10 +307,16 @@ public sealed partial class MainWindow : Window
     internal async void Notify(InfoBarSeverity severity, string title, string message, int seconds, Button? button)
     {
         var bar = new InfoBar { Severity = severity, Title = title, Message = message, ActionButton = button, IsOpen = true };
-        bar.Closed += (_, _) => Notices.Children.Remove(bar);
-        Notices.Children.Add(bar);
+        Post(bar);
         await _uncovered.Task; // 启动屏还盖着时不算时间：慢的电脑上等它收起，提示已经没了
         Ticker.After(TimeSpan.FromSeconds(seconds), () => bar.IsOpen = false);
+    }
+
+    /// <summary>在右下角放一条提示，收起了就拿掉。新的摞在上面，已经在的不挪：不然手指正要点的按钮会换成别的。</summary>
+    private void Post(InfoBar bar)
+    {
+        bar.Closed += (_, _) => Notices.Children.Remove(bar);
+        Notices.Children.Insert(0, bar);
     }
 
     private InfoBar? _update;
@@ -337,8 +344,7 @@ public sealed partial class MainWindow : Window
         look.Click += (_, _) => OpenUpdate();
         // 等人来点，不自己收起。
         var bar = _update = new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes, look } } };
-        bar.Closed += (_, _) => Notices.Children.Remove(bar);
-        Notices.Children.Add(bar);
+        Post(bar);
     }
 
     private void CloseUpdate()
@@ -359,23 +365,18 @@ public sealed partial class MainWindow : Window
     /// <summary>更新或重装换掉了程序文件，伪装产品名没了：等人来点，不自己重启。</summary>
     private void TellLostName()
     {
-        const string title = "反弹窗拦截";
         var block = _services.AntiPopupBlock;
-        if (_hasToldLostName || !AppWindow.IsVisible || !block.IsLost) return;
+        if (_hasToldLostName || !AppWindow.IsVisible || !block.IsNameLost) return;
         _hasToldLostName = true;
         var restore = new Button { Content = "立即恢复" };
-        var bar = new InfoBar { Severity = InfoBarSeverity.Warning, Title = title, Message = "更新或重装后，反弹窗拦截需要重启一次才能恢复。", ActionButton = restore, IsOpen = true };
-        bar.Closed += (_, _) =>
-        {
-            block.LeaveLost();
-            Notices.Children.Remove(bar);
-        };
+        var bar = new InfoBar { Severity = InfoBarSeverity.Warning, Title = AntiPopupBlock.Title, Message = "更新或重装后，反弹窗拦截需要重启一次才能恢复。", ActionButton = restore, IsOpen = true };
+        bar.Closed += (_, _) => block.DismissLostName();
         restore.Click += (_, _) =>
         {
             bar.IsOpen = false;
-            if (block.Restore() is { } problem) Notify(InfoBarSeverity.Error, title, problem);
+            if (block.Restore() is { } problem) Notify(InfoBarSeverity.Error, AntiPopupBlock.Title, problem);
         };
-        Notices.Children.Add(bar);
+        Post(bar);
     }
 
     private RelocationToast? _relocation;
@@ -386,12 +387,11 @@ public sealed partial class MainWindow : Window
         if (_relocation is null)
         {
             var toast = _relocation = new();
-            toast.Bar.Closed += (bar, _) =>
+            toast.Bar.Closed += (_, _) =>
             {
-                Notices.Children.Remove(bar);
                 if (_relocation == toast) _relocation = null;
             };
-            Notices.Children.Add(toast.Bar);
+            Post(toast.Bar);
         }
         _relocation.Show(notice);
         if (notice.Step == RelocationStep.Succeeded) _relocation = null; // 它自己收起；马上又搬一次的话另起一张
