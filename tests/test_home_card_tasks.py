@@ -560,6 +560,7 @@ class HomeCardTaskRuntimeTest(TestCase):
             patch("app.view.windows.main_window.SystemTrayIcon"),
         ):
             self.window = MainWindow(isSilent=True)
+            QApplication.processEvents()
 
     def tearDown(self):
         self.window.tray = None
@@ -688,6 +689,7 @@ class HomeCardTaskRuntimeTest(TestCase):
             ):
                 window = MainWindow(isSilent=isSilent)
                 try:
+                    QApplication.processEvents()
                     self.assertEqual(
                         [call.args[0] for call in runTasks.call_args_list],
                         expected,
@@ -696,6 +698,28 @@ class HomeCardTaskRuntimeTest(TestCase):
                     window.tray = None
                     window._shutdownResources()
                     window.deleteLater()
+
+    def testRestartToRenameLeavesApplicationEventsToTheNextProcess(self):
+        # 自动换伪装产品名到了日子：这个进程马上退出重启，启动时的任务由重启回来的那个做，不做两遍。
+        with (
+            patch.object(MainWindow, "_startMachineRegistration"),
+            patch.object(MainWindow, "checkForUpdates"),
+            patch.object(
+                MainWindow,
+                "_maybeAutoRotateDisguise",
+                lambda window: window._shutdownResources(),
+            ),
+            patch.object(MainWindow, "_runApplicationHomeCardTasks") as runTasks,
+            patch("app.view.windows.main_window.SystemTrayIcon"),
+        ):
+            window = MainWindow(isSilent=True)
+            try:
+                QApplication.processEvents()
+                runTasks.assert_not_called()
+            finally:
+                window.tray = None
+                window._shutdownResources()
+                window.deleteLater()
 
     def testCloseTaskSkipsUnopenedFeatureWithoutLoadingItsPage(self):
         task = existing_task()
