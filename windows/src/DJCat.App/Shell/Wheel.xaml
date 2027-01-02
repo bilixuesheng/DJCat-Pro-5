@@ -72,7 +72,7 @@
         </Style>
     </UserControl.Resources>
     <Grid>
-        <ScrollView x:Name="Scroller" IsTabStop="False" HorizontalScrollMode="Disabled" VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Hidden" VerticalScrollChainMode="Never" IgnoredInputKinds="MouseWheel,Keyboard" ExtentChanged="OnLaidOut" SizeChanged="OnResized" StateChanged="OnStateChanged" ScrollCompleted="OnScrolled">
+        <ScrollView x:Name="Scroller" IsTabStop="False" HorizontalScrollMode="Disabled" VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Hidden" VerticalScrollChainMode="Never" IgnoredInputKinds="MouseWheel,Keyboard" ExtentChanged="OnLaidOut" SizeChanged="OnResized" StateChanged="OnStateChanged" ViewChanged="OnViewChanged" ScrollCompleted="OnScrolled">
             <ItemsRepeater x:Name="Items">
                 <ItemsRepeater.Layout>
                     <StackLayout />
