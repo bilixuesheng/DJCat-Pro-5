@@ -1063,7 +1063,7 @@ class SettingPage(QWidget):
         self.winUIPreviewCard = SwitchSettingCard(
             FluentIcon.DEVELOPER_TOOLS,
             "接收 C# 通道的更新",
-            "C# 通道是用 C# 重写的电教猫 Pro 6，还不稳定。"
+            "C# 通道是用 C# 重写的电教猫 Pro，还不稳定。"
             "Pro 5 有新版本时照常提示，更新哪个由你选；更新到 C# 通道之后，除非重新安装，否则不能退回",
             cfg.receiveWinUIPreview,
         )
@@ -1669,7 +1669,7 @@ class SettingPage(QWidget):
             return
         box = MessageBox(
             "接收 C# 通道的更新",
-            "打开后，C# 通道有新版本时会提示更新到电教猫 Pro 6。\n\n"
+            "打开后，C# 通道有新版本时会提示更新到电教猫 Pro。\n\n"
             "更新过去之后，除非重新安装，否则不能退回现在的版本。设置会保留。",
             self.window(),
         )
