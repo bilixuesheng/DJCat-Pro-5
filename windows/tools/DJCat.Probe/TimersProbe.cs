@@ -132,6 +132,14 @@ internal static partial class TimersProbe
             var (row, face) = (Middle(Column("时").Current.BoundingRectangle), Middle(button.Current.BoundingRectangle));
             Check("选中的那一行盖在按钮上", Math.Abs(row - face) < 6, $"那一行在 {row}，按钮在 {face}");
             Thread.Sleep(500);
+            // 系统忙时打开，三列曾经是空的，停在错的数上。每一列选中的那一行都得有字。
+            var screen = Screen.Capture();
+            Check("三列都停在原来的数上", new[] { "时", "分", "秒" }.All(unit =>
+            {
+                var column = Column(unit).Current.BoundingRectangle;
+                var (x, y) = ((int)(column.Left + column.Width / 2), (int)Middle(column));
+                return ShellProbe.ColorCount(screen.Crop(x - 20, y - 10, x + 20, y + 10)) > 3;
+            }) && $"{Value("时")}时{Value("分")}分{Value("秒")}秒" == now, $"{Value("时")}时{Value("分")}分{Value("秒")}秒");
         }
 
         void Pick(string now, int hours, int minutes, int seconds, string? shot = null)

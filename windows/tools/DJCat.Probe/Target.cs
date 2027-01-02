@@ -89,6 +89,24 @@ internal sealed class Target(string exe) : IDisposable
         }
     }
 
+    /// <summary>各程序到现在用掉的处理器时间。</summary>
+    public static Dictionary<int, (string Name, TimeSpan Time)> Work()
+    {
+        var all = new Dictionary<int, (string, TimeSpan)>();
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            try { all[process.Id] = (process.ProcessName, process.TotalProcessorTime); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { } // 系统自己的不让问，或者刚退出
+        }
+        return all;
+    }
+
+    /// <summary>从那时到现在最忙的几个程序。</summary>
+    public static string Busiest(Dictionary<int, (string Name, TimeSpan Time)> before) => string.Join("、", Work()
+        .Select(now => (now.Value.Name, Seconds: (now.Value.Time - before.GetValueOrDefault(now.Key).Time).TotalSeconds))
+        .OrderByDescending(p => p.Seconds).Take(6).Select(p => $"{p.Name} {p.Seconds:F1} 秒"));
+
     public string Log() => string.Concat(Directory.Exists(Path.Combine(Data, "Log")) ? Directory.GetFiles(Path.Combine(Data, "Log")).Select(ReadShared) : []);
 
     private static string ReadShared(string path)

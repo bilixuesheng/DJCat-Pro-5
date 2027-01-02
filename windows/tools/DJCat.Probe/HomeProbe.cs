@@ -110,11 +110,17 @@ internal static class HomeProbe
         ui.Tap("选择图标", ControlType.Button);
         ui.Save("icons");
         ui.Pick("图标来源", "ICO / EXE / DLL");
+        var (opening, before) = (System.Diagnostics.Stopwatch.StartNew(), Target.Work());
         ui.Tap("选择文件", ControlType.Button);
         ChooseFile(target, ui, Path.Combine(Environment.SystemDirectory, "shell32.dll"));
         var reading = System.Diagnostics.Stopwatch.StartNew();
-        ui.Find("图标 5");
-        Console.WriteLine($"读出 shell32.dll 里的图标：{reading.Elapsed.TotalSeconds:F1} 秒");
+        // 平时一两秒。测试机偶尔有一阵子，连系统自己的文件选择窗口都要将近十秒才出来；多等一会儿，才分得清是慢还是卡死。
+        try { Target.Find(ui.Window, "图标 5", seconds: 60); }
+        finally
+        {
+            Console.WriteLine($"读出 shell32.dll 里的图标：{reading.Elapsed.TotalSeconds:F1} 秒");
+            if (opening.Elapsed.TotalSeconds > 10) Console.WriteLine($"从点开选择窗口起 {opening.Elapsed.TotalSeconds:F1} 秒，{Environment.ProcessorCount} 个核，各程序用掉的处理器时间：{Target.Busiest(before)}");
+        }
         ui.Tap("图标 5");
         ui.Save("dll-icons");
         ui.Tap("选择", ControlType.Button);

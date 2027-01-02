@@ -20,9 +20,9 @@ public sealed partial class Wheel : UserControl
     private const int Copies = 100, Page = 8; // 同一组数字接着排一百遍，从正中开始，甩不到头
 
     private int _count, _start, _wheel;
-    private int? _target; // 正滚过去的那一格
-    private int _move;
-    private bool _placed;
+    private int? _target; // 该停在哪一格；手指拨过以后由手指定，没有
+    private int _move, _retries;
+    private bool _placed, _moving;
 
     public Wheel() => InitializeComponent();
 
@@ -34,7 +34,7 @@ public sealed partial class Wheel : UserControl
         Items.ItemsSource = Enumerable.Repeat(texts, Copies).SelectMany(t => t).ToList();
     }
 
-    /// <summary>正中的那个数；还在滚就是要停到的那个。</summary>
+    /// <summary>正中的那个数；还在滚，或者滚动控件没跟上，就是要停到的那个。</summary>
     internal int Value => Index % _count;
 
     private int Index => _placed ? _target ?? (int)((Scroller.VerticalOffset + Scroller.ViewportHeight / 2) / RowHeight) : _start;
@@ -44,8 +44,13 @@ public sealed partial class Wheel : UserControl
     private void MoveTo(int index)
     {
         if (!_placed) return;
-        _target = Math.Clamp(index, Page, Copies * _count - Page);
-        _move = Scroller.ScrollTo(0, OffsetOf(_target.Value), new ScrollingScrollOptions(ScrollingAnimationMode.Auto, ScrollingSnapPointsMode.Ignore));
+        GoTo(Math.Clamp(index, Page, Copies * _count - Page), ScrollingAnimationMode.Auto);
+    }
+
+    private void GoTo(int index, ScrollingAnimationMode animation, int retries = 10)
+    {
+        (_target, _retries, _moving) = (index, retries, true);
+        _move = Scroller.ScrollTo(0, OffsetOf(index), new ScrollingScrollOptions(animation, ScrollingSnapPointsMode.Ignore));
     }
 
     /// <summary>滚到最近的一个 <paramref name="value"/>。</summary>
@@ -66,18 +71,33 @@ public sealed partial class Wheel : UserControl
         if (_placed || Scroller.ScrollPresenter is not { } presenter || Scroller.ViewportHeight == 0 || Scroller.ExtentHeight < OffsetOf(_start) + Scroller.ViewportHeight) return;
         presenter.VerticalSnapPoints.Add(new RepeatedScrollSnapPoint(RowHeight / 2, RowHeight, 0, Copies * _count * RowHeight, ScrollSnapPointsAlignment.Center));
         _placed = true;
-        _target = _start;
-        _move = Scroller.ScrollTo(0, OffsetOf(_start), new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+        GoTo(_start, ScrollingAnimationMode.Disabled);
     }
 
     private void OnScrolled(ScrollView sender, ScrollingScrollCompletedEventArgs args)
     {
-        if (args.CorrelationId == _move) _target = null;
+        if (args.CorrelationId != _move) return;
+        _moving = false;
+        Settle();
     }
 
     private void OnStateChanged(ScrollView sender, object args)
     {
-        if (sender.State == ScrollingInteractionState.Interaction) _target = null; // 手指按住了，停在哪由手指定
+        if (sender.State == ScrollingInteractionState.Interaction) (_target, _moving) = (null, false); // 手指按住了，停在哪由手指定
+        else Settle();
+    }
+
+    private void OnViewChanged(ScrollView sender, object args) => Settle();
+
+    /// <summary>
+    /// 没停在该停的那一格就再去一次。系统忙时，不带动画的滚动十帧没动静，滚动控件也报「完成」：刚弹出来的那一次没生效的话，
+    /// 三列都是空的，再拨就从头上那几个数算起。
+    /// </summary>
+    private void Settle()
+    {
+        if (_moving || _retries == 0 || _target is not { } index || Scroller.State != ScrollingInteractionState.Idle || Math.Abs(Scroller.VerticalOffset - OffsetOf(index)) < 1) return;
+        Core.Diagnostics.Log.Info($"时间选择器停在 {Scroller.VerticalOffset:F0}，该在 {OffsetOf(index):F0}，再去一次");
+        GoTo(index, ScrollingAnimationMode.Disabled, _retries - 1);
     }
 
     // ---- 点按、滚轮、键盘 ----
