@@ -39,8 +39,8 @@ internal static class ReleaseProbe
         ui.Follow();
         ui.Save("updated");
 
-        using var zip = ZipFile.OpenRead(package);
-        var published = zip.Entries.ToDictionary(e => e.FullName, e => UpdateProbe.Sha256(e.Open()));
+        using var zip = ZipFile.OpenRead(package); // 里面也有文件夹的条目，没有文件名
+        var published = zip.Entries.Where(e => e.Name != "").ToDictionary(e => e.FullName, e => UpdateProbe.Sha256(e.Open()));
         string[] ours = ["DJCatPro/", "updater.log"];
         var installed = Directory.GetFiles(target.Folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(target.Folder, f).Replace('\\', '/')).Where(f => !ours.Any(f.StartsWith)).ToArray();
         var wrong = installed.Where(f => published.GetValueOrDefault(f) != UpdateProbe.Sha256(new FileStream(Path.Combine(target.Folder, f), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))).Concat(published.Keys.Except(installed)).ToArray();
