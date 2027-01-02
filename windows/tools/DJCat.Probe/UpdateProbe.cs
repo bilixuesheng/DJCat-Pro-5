@@ -18,6 +18,9 @@ internal static class UpdateProbe
 {
     private const string Version = "6.0.0-pre.99", Marker = "new-version.txt", Program = "guarded.exe";
 
+    /// <summary>查到新版本时右下角提示的标题。发布以后的探测也用它，改了说法两边一起变。</summary>
+    internal static string Offer(string version) => $"检测到新版本: v{version}";
+
     public static void Run(Target target, string shots)
     {
         var package = Path.Combine(Path.GetTempPath(), "probe-update.zip");
@@ -31,7 +34,7 @@ internal static class UpdateProbe
         target.Start();
         ui.Follow(); // 先自己换上伪装产品名，它也要跟到新版本上
 
-        Check("启动时查到就提示", Shows($"检测到新版本: v{Version}"));
+        Check("启动时查到就提示", Shows(Offer(Version)));
         ui.Save("offered");
         Check("侧边栏的「设置」上有点，「应用下载」上没有", ui.IsMarked("设置") && !ui.IsMarked("应用下载"));
         ui.Tap("更新日志", ControlType.Button);
@@ -43,7 +46,7 @@ internal static class UpdateProbe
         ui.Tap("设置", ControlType.RadioButton);
         ui.Go("关于");
         ui.Save("card");
-        Check("走到更新卡片，提示就收起来", !ui.Exists($"检测到新版本: v{Version}"));
+        Check("走到更新卡片，提示就收起来", !ui.Exists(Offer(Version)));
         ui.Tap("更新日志", ControlType.Button);
         ui.Find($"发现新版本: v{Version}");
         ui.Tap("PrimaryButton", ControlType.Button); // 从日志里直接下载

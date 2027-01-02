@@ -30,8 +30,7 @@ internal static class ReleaseProbe
 
         var ui = new Ui(target, shots, "release");
         ui.Start();
-        ui.Find($"有新版本 {version}");
-        ui.Tap("查看", ControlType.Button);
+        ui.Find(UpdateProbe.Offer(version));
         ui.Tap("下载更新", ControlType.Button);
         Target.Wait("准备好了", () => ui.Exists("立即更新"), 600);
         ui.Save("ready");

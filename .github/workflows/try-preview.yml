@@ -1,0 +1,71 @@
+# 发布以后：比它旧的 Pro 6 自己更新到 GitHub 上真的发布了的预览版。正常一次，连不上 GitHub、只剩镜像再一次。
+# 发布时由 preview.yml 调用；改了更新的代码或这里的探测，PR 里对着最新的预览版也跑一遍，不用等到下次发布才知道探测过时了。
+name: Try updating to the preview
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 更新到哪个预览版，不填就是最新的
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/try-preview.yml"
+      - "windows/src/DJCat.Core/Update/**"
+      - "windows/tools/DJCat.Probe/ReleaseProbe.cs"
+      - "windows/tools/DJCat.Probe/UpdateProbe.cs"
+
+permissions:
+  contents: read
+
+jobs:
+  try-update:
+    strategy:
+      fail-fast: false
+      matrix:
+        without: ["", github.com]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Download the published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          $tag = $env:TAG
+          if (-not $tag) { $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.prerelease and (.tag_name | test("^v([6-9]|[1-9][0-9]+)\\.[0-9]+\\.[0-9]+-(pre|rc)\\.[0-9]+$")))][0].tag_name' }
+          "更新到 $tag"
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern '*-x86_64.zip' --dir packages
+      - name: Build an older version
+        run: |
+          Set-Content windows/VERSION '6.0.0-pre.0'
+          dotnet publish windows/src/DJCat.App -c Release -r win-x64 --self-contained -p:Platform=x64 -o old/DJCat-Pro
+      - name: Bundle the published updater
+        run: 7z e (Get-Item packages/*.zip) -oold/DJCat-Pro updater.exe
+      - name: Build the probe
+        run: dotnet publish windows/tools/DJCat.Probe -c Release -r win-x64 --no-self-contained -o probe
+      - name: Cut off GitHub
+        if: matrix.without != ''
+        run: |
+          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 ${{ matrix.without }}"
+          Clear-DnsClientCache
+      - name: Update
+        timeout-minutes: 17
+        run: ./probe/DJCat.Probe.exe release old/DJCat-Pro/djcat.exe shots (Get-Item packages/*-x86_64.zip)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: shots-release-${{ matrix.without || 'normal' }}
+          path: shots
