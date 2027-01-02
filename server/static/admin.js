@@ -531,6 +531,66 @@
         throw new Error("新版本没有按时启动，请到宝塔面板查看 Python 项目日志");
     };
 
+    // 同步预览版和 Server Update 在服务端后台做，进度在服务端记着：点了按钮后看，刷新后接着看。
+    // 结束时照回应里带的 replace 更新页面、弹提示，或者跳到 redirect。
+    const watchProgress = async (name) => {
+        const box = document.querySelector(`[data-progress="${CSS.escape(name)}"]`);
+        if (!box || box.dataset.watching === "true") return;
+        box.dataset.watching = "true";
+        const startButtons = () => document.querySelectorAll(
+            `[data-progress-start="${CSS.escape(name)}"]`,
+        );
+        const draw = ({ title, percent, detail }) => {
+            box.querySelector("[data-progress-title]").textContent = title;
+            box.querySelector("[data-progress-percent]").textContent = `${percent}%`;
+            box.querySelector("[data-progress-detail]").textContent = detail;
+            box.querySelector("progress").value = percent;
+        };
+        if (box.hidden) {
+            draw({ title: "正在开始", percent: 0, detail: "" });
+            box.hidden = false;
+            box.scrollIntoView({ block: "nearest" });
+        }
+        let payload = null;
+        while (!payload) {
+            startButtons().forEach((button) => { button.disabled = true; });
+            try {
+                const response = await fetch(box.dataset.progressUrl, {
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: { Accept: "application/json" },
+                });
+                // 登录过期了会被带到登录页。
+                if (response.redirected) return window.location.reload();
+                payload = response.ok ? await response.json() : null;
+            } catch (_) {
+                // 网络断一下不影响服务端继续做，下一轮再问。
+            }
+            if (payload?.progress) {
+                draw(payload.progress);
+                if (payload.awaitVersion) {
+                    try {
+                        await waitForVersion(payload.awaitVersion);
+                    } catch (error) {
+                        payload = { message: error.message, category: "error" };
+                    }
+                    break;
+                }
+                payload = null;
+            }
+            if (!payload) await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        if (payload.redirect) return window.location.assign(payload.redirect);
+        applyPayload(payload);
+        if (payload.message) showToast(payload.message, payload.category);
+        box.hidden = true;
+        delete box.dataset.watching;
+        startButtons().forEach((button) => { button.disabled = false; });
+    };
+    document.querySelectorAll("[data-progress]:not([hidden])").forEach((box) => {
+        watchProgress(box.dataset.progress);
+    });
+
     // 有多个提交按钮的表单（如专属额度的「保存」和「恢复默认」）要带上按下的那个。
     const submitAsync = async (form, submitter = null) => {
         if (form.dataset.submitting === "true") return false;
@@ -541,6 +601,7 @@
         setButtonLoading(form, true, button);
         let navigating = false;
         let succeeded = false;
+        let watch = null;
         try {
             const response = await fetch(form.action, {
                 method: (form.method || "POST").toUpperCase(),
@@ -562,7 +623,6 @@
             }
             if (payload.redirect) {
                 // 提示由服务端闪存到目标页显示；按钮保持加载状态直到离开本页。
-                if (payload.awaitVersion) await waitForVersion(payload.awaitVersion);
                 navigating = true;
                 window.location.assign(payload.redirect);
                 return;
@@ -570,6 +630,10 @@
             if (form.dataset.resetKind) updateQuotaLabels(form);
             applyPayload(payload);
             succeeded = true;
+            if (payload.watch) {
+                watch = payload.watch;
+                return succeeded;
+            }
             showToast(payload?.message || "操作已完成", payload?.category || "success");
             if (form.dataset.removeOnSuccess) {
                 const target = form.closest(form.dataset.removeOnSuccess);
@@ -600,6 +664,8 @@
                 delete form.dataset.submitting;
                 setButtonLoading(form, false, button);
             }
+            // 等按钮换回原来的字再开始看，进行中由 watchProgress 停用它。
+            if (watch) watchProgress(watch);
         }
         return succeeded;
     };

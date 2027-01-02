@@ -270,7 +270,7 @@ IP Location 由 `server/ip_location.py` 查随服务端发布的 ip2region IPv4 
 
 后台整页用衬线，控件、表格和仪表盘数字也不例外，只有代码、链接和提示词编辑框用等宽。西文用 Anthropic Serif：40px 起的大字用 Display，其余用 Text，`server/static/fonts/` 只放页面用到的 6 个字重的 WOFF2，新增字重从原始字体包转换。它没有汉字，中文用思源宋体（Noto Serif SC，OFL）的一个整包：GB2312 子集、可变字重截到 400–600，后台界面的汉字都在里面，子集外的生僻字落到系统宋体；改界面文案用到 GB2312 以外的字时要重新出子集。中文句子里的弯引号也交给它显示成全角，靠的是同一文件挂上 `unicode-range` 的第二个 `@font-face`。后台响应一律 `no-store`，唯一例外是 `/static/fonts/` 下成功返回的字体，按一年 `immutable` 缓存，所以换字体文件时要连文件名一起改。
 
-后台能不刷新就不刷新。异步表单（`data-async-form`）的结果由服务端 JSON 决定页面怎么变：`redirect` 表示成功后跳到别的页面，提示经 flash 带过去，失败时停在原页不动；`fill` 把值写进 `[data-fill]` 输入框；`replace` 用服务端渲染的 HTML 换掉 `[data-replace]` 的内容，排序表、确认框和异步表单的事件都挂在外层，换进来的新行照常可用。`redirect` 同时带 `awaitVersion` 时，先轮询其中的地址，等它报出指定的版本和提交再跳转，Server Update 靠它等新 worker 起来。后台的 CSP 不允许内联脚本，页面交互只能写进 admin.js。编辑长内容用独立页面，不在排序表里插行内编辑表单。
+后台能不刷新就不刷新。异步表单（`data-async-form`）的结果由服务端 JSON 决定页面怎么变：`redirect` 表示成功后跳到别的页面，提示经 flash 带过去，失败时停在原页不动；`fill` 把值写进 `[data-fill]` 输入框；`replace` 用服务端渲染的 HTML 换掉 `[data-replace]` 的内容，排序表、确认框和异步表单的事件都挂在外层，换进来的新行照常可用。`watch` 表示事情在服务端后台做，页面开始看同名的进度条（见「长操作的进度」）。后台的 CSP 不允许内联脚本，页面交互只能写进 admin.js。编辑长内容用独立页面，不在排序表里插行内编辑表单。
 
 所有排序接口都接收 admin.js 提交的 `item_id` / `expected_item_id`，页面不得改写 `window.fetch` 去适配别的载荷格式。
 
@@ -282,17 +282,21 @@ admin.js 提交的表单里，控件不能取名 `action` 或 `method`：同名�
 
 Catalog Order 由 `server/app_store.py` 按稳定 ID 写入数据库。拖拽和键盘排序提交完整新顺序及原始顺序快照；服务端在事务内核对原始顺序，过期快照返回 HTTP 409。保存失败或拖拽取消时，浏览器恢复原顺序；拖拽浮影只是临时视觉状态，不参与命中测试或持久化。Application Preset 排序必须限定在所属 Application 内。
 
+### 长操作的进度
+
+**`server/job_progress.py` 独占同步预览版和 Server Update 的进度。** 这类操作在后台线程里做，POST 当场返回 `watch`，不占着请求等（装依赖、搬包都会超过 Nginx 的时限）。进度写在数据库旁的小文件里（`preview-sync.json`、`server-update/progress.json`），因为 gunicorn 有两个 worker，也因为刷新页面要接着看：页面由服务端用 `_job_progress.html` 先画好当前的样子，`admin.js` 的 `watchProgress()` 再每秒问一次 `data-progress-url`，期间停用带 `data-progress-start` 的按钮。「还在做」以锁有没有被拿着为准：文件在而锁空着，就是进程中途没了，照实说没做完。结果先写下、锁后放开，进度写不下去不打断正事。每一步占进度条一样长，步骤里知道总字节数才往前走，不知道时只报已经做了多少，不猜百分比。
+
 ### 服务端更新
 
 **`server/server_update.py` 独占 Server Update。** 服务端自己从写死的 GitHub 仓库下载、替换代码并给 gunicorn 主进程发 `SIGHUP`，理由见 `docs/adr/0006-server-self-update.md`。仓库地址不得改成可配置：后台密码泄露时，攻击者最多只能把服务端更新到已发布的版本。是否提供更新只看 Server Version（`server/version.py`，与 Client Version 各自编号），同版本号的新提交不提示。点「更新」时页面交回检查时读到的提交，服务端只装这一个，并先用 compare 接口确认它在 main 上：GitHub 按提交号也能取到 fork 里的提交，不核实就等于能装任意代码。`SERVER_COMMIT` 由 `.gitattributes` 的 `export-subst` 在压缩包里填上，更新后按换上的 `version.py` 报版本，与新 worker 读到的一致。
 
-一次更新的顺序是下载并只取 `server/` → 依赖有变化时 pip 安装 → 用数据库副本试导入（导入 `ai_markdown` 就会迁移表结构，不能连正在用的数据库）→ 备份数据库（数据库旁的 `server-update/`，留 3 份）→ 当前代码连同记录存进一个快照目录 → 逐个原子替换，中途出错全部复原 → 快照目录一次改名成为上一版本 → 回应发完后才 `SIGHUP`。任何一步失败，旧代码都原样保留；复原不了的时候保留快照并在报错里给出路径，不删唯一的旧副本。pip 不设超时，被杀到一半会留下装了一半的 `.venv`。只写包里的文件，`.venv`、`data/`、宝塔的配置文件和 `__pycache__` 永远不碰；新版删掉的文件只按上一次更新记下的清单删除，第一次更新一个都不删。回滚就是当前版本和上一版本对调，不还原数据库、不降级依赖。同一时间只能有一个更新或回滚，后来的直接失败而不是排队。
+一次更新的顺序是下载并只取 `server/` → 依赖有变化时 pip 安装 → 用数据库副本试导入（导入 `ai_markdown` 就会迁移表结构，不能连正在用的数据库）→ 备份数据库（数据库旁的 `server-update/`，留 3 份）→ 当前代码连同记录存进一个快照目录 → 逐个原子替换，中途出错全部复原 → 快照目录一次改名成为上一版本 → 记下要等哪个版本启动 → `SIGHUP`。任何一步失败，旧代码都原样保留；复原不了的时候保留快照并在报错里给出路径，不删唯一的旧副本。pip 不设超时，被杀到一半会留下装了一半的 `.venv`。只写包里的文件，`.venv`、`data/`、宝塔的配置文件和 `__pycache__` 永远不碰；新版删掉的文件只按上一次更新记下的清单删除，第一次更新一个都不删。回滚就是当前版本和上一版本对调，不还原数据库、不降级依赖。同一时间只能有一个更新或回滚，后来的直接失败而不是排队。
 
-页面等新 worker 报出新版本才刷新：`admin.js` 收到 `awaitVersion` 时轮询 `/admin/server-update/running`，不能一回应就跳转，否则刷新出来的还是旧 worker。gunicorn 不能开 `preload_app`，`graceful_timeout` 要放到 150 秒，否则 `SIGHUP` 换下的旧 worker 会打断进行中的 AI 整理；新版若升级了 gunicorn 本身，`SIGHUP` 换不了主进程，页面提示到宝塔面板重启。
+页面等新 worker 报出新版本才刷新：进度里带着 `awaitVersion` 时，`admin.js` 轮询 `/admin/server-update/running`，不能一换好文件就跳转，否则刷新出来的还是旧 worker；也不能改成只问 `/progress`，回滚到 1.9.2 以前的版本时没有这个地址。结果由新 worker 画页面时说一次，中途关掉页面、后来再打开也看得到。gunicorn 不能开 `preload_app`，`graceful_timeout` 要放到 150 秒，否则 `SIGHUP` 换下的旧 worker 会打断进行中的 AI 整理；新版若升级了 gunicorn 本身，`SIGHUP` 换不了主进程，页面提示到宝塔面板重启。
 
 ### WinUI Preview 的发布
 
-**`server/preview_channel.py` 独占 WinUI Preview 的同步和公布。** 只认 GitHub 上标记为预发布、标签是 `vX.Y.Z-pre.N`（X 从 6 起）、附件 `DJCat-Pro-<标签>-Windows-x86_64.zip` 传完且带 digest 的 Release。顺序固定：下载并核对 digest → 签名上传到雨云对象存储（名字带内容哈希，不覆盖旧包）→ 不带密钥重新取一次再核对 → 改写公布的版本；任何一步失败，正在提供的版本不变。每个 gunicorn worker 收到第一个请求后起一个后台线程，满一小时才做，靠数据库旁的 `preview-sync.lock` 保证同一时间只有一个；Server Update 的试导入不会触发联网。对象存储的地址和密钥整份用 `DJCATAI_SETTINGS_KEY` 加密存放，后台不再显示；换了地域节点必须重填密钥。客户端接口放在 `/app-store/client-preview`，因为 Nginx 只转发固定的几个路径。
+**`server/preview_channel.py` 独占 WinUI Preview 的同步和公布。** 只认 GitHub 上标记为预发布、标签是 `vX.Y.Z-pre.N`（X 从 6 起）、附件 `DJCat-Pro-<标签>-Windows-x86_64.zip` 传完且带 digest 的 Release。顺序固定：下载并核对 digest → 签名上传到雨云对象存储（名字带内容哈希，不覆盖旧包；按 8 MB 分片，断了只重传那一片，与宝塔脚本用的 aws 命令行相同。整包一次 `PUT` 在服务器上行慢的时候会发送超时，而且 requests 发送时用的是连接超时那个数）→ 不带密钥重新取一次再核对 → 改写公布的版本；任何一步失败，正在提供的版本不变。每个 gunicorn worker 收到第一个请求后起一个后台线程，满一小时才做，靠数据库旁的 `preview-sync.lock` 保证同一时间只有一个；Server Update 的试导入不会触发联网。对象存储的地址和密钥整份用 `DJCATAI_SETTINGS_KEY` 加密存放，后台不再显示；换了地域节点必须重填密钥。客户端接口放在 `/app-store/client-preview`，因为 Nginx 只转发固定的几个路径。
 
 ### 配置和文件
 
@@ -437,6 +441,7 @@ Projection 编辑器只在自己可见且处于整理模式时查额度：显示
 | `server/app_store.py` | Application Catalog、下载重定向/计数和应用市场管理页面 |
 | `server/error_reports.py` | Error Report：公开的上报接口、Error Signature 归并、过期清理和「客户端报错」页面 |
 | `server/preview_channel.py` | WinUI Preview：每小时同步 GitHub 上的预发布到对象存储，公布给客户端，以及「WinUI 预览版」页面 |
+| `server/job_progress.py` | 后台长操作的进度文件，以及画进度条要的标题、百分比和细节 |
 | `server/server_update.py` | Server Update：检查 main 上的 Server Version、下载替换、回滚，以及「服务端更新」页面 |
 | `server/version.py` | Server Version 的唯一来源 |
 | `server/templates/admin_base.html` | Admin Console 的共享页面结构、侧边栏和导航入口 |

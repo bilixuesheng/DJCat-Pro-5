@@ -63,9 +63,11 @@ Gunicorn 示例：
 3. 用新代码连一份数据库副本试导入，失败就放弃；
 4. 把数据库备份到数据库旁边的 `server-update/`（只留最近 3 份），当前代码存为「上一版本」；
 5. 逐个替换文件，并删掉上一版装过、新版已经没有的文件；
-6. 回应页面之后给 gunicorn 主进程发 `SIGHUP`，页面等新 worker 报出新版本再刷新。
+6. 给 gunicorn 主进程发 `SIGHUP`，页面等新 worker 报出新版本再刷新。
 
-任何一步失败，旧代码都原样保留、继续运行。依赖安装偶尔会超过 Nginx 的 150 秒，页面这时会报超时，但服务端仍在继续；过一两分钟刷新页面看侧边栏的版本号即可。`.venv`、`data/`、`gunicorn_conf.py`、`uwsgi.ini`、`server.zip` 和 `__pycache__` 永远不碰。新版本若升级了 gunicorn 本身，还要到宝塔面板重启一次项目。
+更新在后台进行，页面上有进度条；刷新或者关掉页面都不影响，再打开接着显示。
+
+任何一步失败，旧代码都原样保留、继续运行。`.venv`、`data/`、`gunicorn_conf.py`、`uwsgi.ini`、`server.zip` 和 `__pycache__` 永远不碰。新版本若升级了 gunicorn 本身，还要到宝塔面板重启一次项目。
 
 服务器需要能访问 `api.github.com`、`codeload.github.com` 和 PyPI。
 

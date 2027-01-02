@@ -3,16 +3,18 @@ import json
 import re
 import tempfile
 import threading
+import time
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
+from urllib.parse import parse_qsl
 
 import requests
 from cryptography.fernet import Fernet
 
-from server import ai_markdown, preview_channel
+from server import ai_markdown, job_progress, preview_channel
 from server.preview_channel import PreviewChannel, PreviewSyncError, Storage
 from tests import test_ai_admin
 
@@ -40,9 +42,10 @@ def release(tag, package=b"package", *, prerelease=True, draft=False, note="更�
 
 
 class FakeResponse:
-    def __init__(self, status=200, body=b""):
+    def __init__(self, status=200, body=b"", headers=None):
         self.status_code = status
         self.body = body
+        self.headers = headers or {}
 
     @property
     def text(self):
@@ -73,7 +76,9 @@ class FakeWeb:
         self.releases = []
         self.packages = {}
         self.objects = {}
-        self.puts = []
+        self.sent = []
+        self.uploads = {}
+        self.cutParts = 0
         self.rejectUpload = None
         self.damageUpload = False
         self.privateBucket = False
@@ -91,12 +96,33 @@ class FakeWeb:
             return FakeResponse(body=self.objects[url])
         return FakeResponse(403)
 
-    def put(self, url, data, headers, **_):
-        self.puts.append((url, headers))
+    def request(self, method, url, data, headers, **_):
+        """S3 的分片上传：要 UploadId、逐片传、合成或者放弃。"""
+        self.sent.append((method, url, headers))
         if self.rejectUpload:
             return FakeResponse(403, f"<Error><Code>{self.rejectUpload}</Code></Error>".encode())
-        body = data.read()
-        self.objects[url] = body[:-1] if self.damageUpload else body
+        url, _, query = url.partition("?")
+        body = data if isinstance(data, bytes) else data.read()
+        if query == "uploads":
+            uploadId = f"id/{len(self.sent)}"
+            self.uploads[uploadId] = {}
+            return FakeResponse(body=f"<UploadId>{uploadId}</UploadId>".encode())
+        query = dict(parse_qsl(query))
+        parts = self.uploads[query["uploadId"]]
+        if method == "PUT":
+            if self.cutParts:
+                self.cutParts -= 1
+                raise requests.ConnectionError("The write operation timed out")
+            parts[query["partNumber"]] = body
+            return FakeResponse(headers={"ETag": f'"{hashlib.md5(body).hexdigest()}"'})
+        del self.uploads[query["uploadId"]]
+        if method == "DELETE":
+            return FakeResponse(204)
+        listed = re.findall(r'<PartNumber>(\d+)</PartNumber><ETag>"(\w+)"</ETag>', body.decode())
+        if [hashlib.md5(parts[number]).hexdigest() for number, _ in listed] != [etag for _, etag in listed]:
+            return FakeResponse(body=b"<Error><Code>InvalidPart</Code></Error>")
+        joined = b"".join(parts[number] for number, _ in listed)
+        self.objects[url] = joined[:-1] if self.damageUpload else joined
         return FakeResponse()
 
 
@@ -112,6 +138,13 @@ class PreviewChannelTest(TestCase):
         self.web = FakeWeb()
         self.channel = PreviewChannel(ai_markdown._connect, lambda: self.fernet, lambda: databasePath, self.web)
         self.channel.saveStorage(*STORAGE)
+        for name, value in {"_RETRY_DELAY": 0, "_PART_SIZE": 4}.items():
+            setting = patch.object(preview_channel, name, value)
+            setting.start()
+            self.addCleanup(setting.stop)
+
+    def uploadCount(self):
+        return sum(url.endswith("?uploads") for _, url, _ in self.web.sent)
 
     def testPublishesTheNewestPreview(self):
         self.web.publish("v6.0.0-pre.2", b"two")
@@ -141,7 +174,7 @@ class PreviewChannelTest(TestCase):
         self.web.releases[-1]["assets"] = []
         self.assertEqual(self.channel.sync(), "GitHub 上还没有预览版")
         self.assertIsNone(self.channel.published())
-        self.assertEqual(self.web.puts, [])
+        self.assertEqual(self.web.sent, [])
 
     def testDoesNothingWhenUpToDateAndFollowsAnEditedNote(self):
         self.web.publish("v6.0.0-pre.1")
@@ -150,7 +183,7 @@ class PreviewChannelTest(TestCase):
         self.web.releases[0]["body"] = "改过的日志"
         self.channel.sync()
         self.assertEqual(self.channel.published()["note"], "改过的日志")
-        self.assertEqual(len(self.web.puts), 1)
+        self.assertEqual(self.uploadCount(), 1)
 
     def testAReuploadedPackageGetsItsOwnAddress(self):
         self.web.publish("v6.0.0-pre.1", b"first")
@@ -208,6 +241,54 @@ class PreviewChannelTest(TestCase):
         self.channel.sync()
         self.assertEqual(self.channel.published()["version"], "6.0.0-pre.2")
 
+    def testACutPartIsSentAgainOnItsOwn(self):
+        self.web.publish("v6.0.0-pre.1", b"0123456789")
+        self.web.cutParts = 2
+        self.channel.sync()
+        self.assertEqual(self.web.objects[self.channel.published()["url"]], b"0123456789")
+        numbers = [url.partition("partNumber=")[2].partition("&")[0] for method, url, _ in self.web.sent if method == "PUT"]
+        self.assertEqual(numbers, ["1", "1", "1", "2", "3"])
+        self.assertEqual(self.uploadCount(), 1)
+
+    def testAnUploadThatKeepsFailingLeavesNothingBehind(self):
+        self.web.publish("v6.0.0-pre.1")
+        self.web.cutParts = 99
+        with self.assertRaisesRegex(PreviewSyncError, "网络断了.*timed out"):
+            self.channel.sync()
+        self.assertEqual((self.web.uploads, self.web.objects), ({}, {}))
+        self.assertIsNone(self.channel.progress())
+
+    def testProgressFollowsTheBytesAndNeverGoesBack(self):
+        self.web.publish("v6.0.0-pre.1", b"0123456789")
+        seen = []
+        write = job_progress.writeState
+
+        def record(path, state):
+            write(path, state)
+            seen.append(job_progress.describe(self.channel.progress()))
+
+        with patch.object(job_progress, "writeState", record), patch.object(job_progress, "_WRITE_INTERVAL", 0):
+            self.channel.sync()
+        percents = [item["percent"] for item in seen]
+        self.assertEqual(percents, sorted(percents))
+        self.assertEqual((percents[0], percents[-1]), (0, 100))
+        self.assertTrue({46, 60, 66} <= set(percents), percents)
+        self.assertEqual(
+            list(dict.fromkeys(item["title"] for item in seen)),
+            ["正在查 GitHub 上的预览版", "正在从 GitHub 下载 6.0.0-pre.1", "正在把 6.0.0-pre.1 传到对象存储", "正在核对传上去的 6.0.0-pre.1"],
+        )
+        self.assertTrue(seen[-1]["detail"].startswith("第 3 步，共 3 步 · "))
+        self.assertIsNone(self.channel.progress())
+
+    def testASyncKilledHalfwayIsReportedAndDoesNotLookBusy(self):
+        self.channel.sync()
+        checkedAt = self.channel.status()["checked_at"]
+        job_progress.JobProgress(self.channel._progressPath(), 3).step(2, "正在上传")
+        self.assertIsNone(self.channel.progress())
+        status = self.channel.status()
+        self.assertEqual((status["checked_at"], status["ok"]), (checkedAt, False))
+        self.assertIn("没有做完", status["message"])
+
     def testKeysAreEncryptedAndNeverSentInTheClear(self):
         self.web.publish("v6.0.0-pre.1")
         self.channel.sync()
@@ -215,7 +296,7 @@ class PreviewChannelTest(TestCase):
             values = " ".join(str(row[0]) for row in database.execute("SELECT value FROM settings"))
         self.assertNotIn("SK-plain", values)
         self.assertNotIn("AK-plain", values)
-        self.assertNotIn("SK-plain", str(self.web.puts))
+        self.assertNotIn("SK-plain", str(self.web.sent))
 
     def testBlankKeysKeepTheSavedOnesButNotForAnotherEndpoint(self):
         self.channel.saveStorage(STORAGE[0], "other", STORAGE[2], "", "")
@@ -229,27 +310,26 @@ class PreviewChannelTest(TestCase):
     def testOnlyOneSyncRunsAtATime(self):
         self.web.publish("v6.0.0-pre.1")
         entered, leave = threading.Event(), threading.Event()
-        put = self.web.put
+        send = self.web.request
 
-        def slowPut(*args, **kwargs):
+        def slowSend(*args, **kwargs):
             entered.set()
             leave.wait(10)
-            return put(*args, **kwargs)
+            return send(*args, **kwargs)
 
-        self.web.put = slowPut
+        self.web.request = slowSend
         worker = threading.Thread(target=self.channel.sync)
         worker.start()
         self.addCleanup(worker.join)
         self.addCleanup(leave.set)
         self.assertTrue(entered.wait(10))
-        self.assertTrue(self.channel.busy())
-        self.assertIn("对象存储", self.channel.status()["stage"])
+        self.assertIn("对象存储", self.channel.progress()["title"])
         with self.assertRaisesRegex(PreviewSyncError, "正在进行"):
             self.channel.sync()
         leave.set()
         worker.join()
-        self.assertFalse(self.channel.busy())
-        self.assertEqual(len(self.web.puts), 1)
+        self.assertIsNone(self.channel.progress())
+        self.assertEqual(self.uploadCount(), 1)
 
     def testSyncsHourly(self):
         self.assertTrue(self.channel.due())
@@ -311,6 +391,19 @@ class PreviewAdminTest(TestCase):
             headers={"X-Requested-With": "XMLHttpRequest"},
         )
 
+    def sync(self):
+        """点「立即同步」，像页面那样看着进度直到有结果。"""
+        self.assertEqual(self.post("sync").get_json()["watch"], "preview-sync")
+        return self.result()
+
+    def result(self):
+        for _ in range(500):
+            state = self.client.get("/admin/preview/progress", base_url=self.ADMIN).get_json()
+            if "progress" not in state:
+                return state
+            time.sleep(0.01)
+        self.fail("同步没有结束")
+
     def saveStorage(self):
         return self.post(
             "storage", **dict(zip(("endpoint", "bucket", "region", "access_key", "secret_key"), STORAGE))
@@ -319,12 +412,14 @@ class PreviewAdminTest(TestCase):
     def testAdministratorFillsInTheKeysOnceAndSyncs(self):
         self.admin._login()
         self.web.publish("v6.0.0-pre.1", note="第一个 <b>预览版</b>")
-        self.assertIn("还没有填写对象存储的密钥", self.post("sync").get_json()["message"])
+        failed = self.sync()
+        self.assertEqual(failed["category"], "error")
+        self.assertIn("还没有填写对象存储的密钥", failed["message"])
         self.assertEqual(self.saveStorage().status_code, 200)
         page = self.client.get("/admin/preview/", base_url=self.ADMIN).get_data(as_text=True)
         self.assertNotIn("SK-plain", page)
         self.assertNotIn("AK-plain", page)
-        result = self.post("sync").get_json()
+        result = self.sync()
         self.assertEqual(result["message"], "已公布 6.0.0-pre.1")
         self.assertIn("第一个 &lt;b&gt;预览版", result["replace"]["preview-status"])
 
@@ -333,6 +428,33 @@ class PreviewAdminTest(TestCase):
         self.assertEqual(answer["update_note"], "第一个 <b>预览版</b>")
         self.assertTrue(answer["url"].startswith(BUCKET))
         self.assertEqual((answer["size"], len(answer["sha256"])), (7, 64))
+
+    def testRefreshingDuringASyncStillShowsTheProgress(self):
+        self.admin._login()
+        self.saveStorage()
+        self.web.publish("v6.0.0-pre.1")
+        entered, leave = threading.Event(), threading.Event()
+        send = self.web.request
+
+        def slowSend(*args, **kwargs):
+            entered.set()
+            leave.wait(10)
+            return send(*args, **kwargs)
+
+        self.web.request = slowSend
+        self.addCleanup(leave.set)
+        self.post("sync")
+        self.assertTrue(entered.wait(10))
+        page = self.client.get("/admin/preview/", base_url=self.ADMIN).get_data(as_text=True)
+        self.assertIn("正在把 6.0.0-pre.1 传到对象存储", page)
+        self.assertRegex(page, r'data-progress="preview-sync" [^>]*progress">')
+        self.assertRegex(page, r"preview-sync\" disabled>立即同步")
+        # 已经有一个在做时再点，看的是同一个。
+        self.post("sync")
+        leave.set()
+        self.assertEqual(self.result()["message"], "已公布 6.0.0-pre.1")
+        self.assertEqual(sum(url.endswith("?uploads") for _, url, _ in self.web.sent), 1)
+        self.assertRegex(self.client.get("/admin/preview/", base_url=self.ADMIN).get_data(as_text=True), r'progress" hidden>')
 
     def testAnswersWithoutAPreviewAndOnlyOnTheApiHost(self):
         answer = self.client.get("/app-store/client-preview", base_url=self.API)

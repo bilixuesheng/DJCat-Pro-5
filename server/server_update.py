@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -22,7 +23,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 import requests
-from flask import Blueprint, jsonify, make_response, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, render_template, request, url_for
 
 try:
     import fcntl
@@ -31,8 +32,10 @@ except ImportError:  # Windows：只在本地开发和测试时出现
     import msvcrt
 
 try:
+    from .job_progress import JobProgress, describe, readState, writeState
     from .version import SERVER_COMMIT, SERVER_VERSION
 except ImportError:
+    from job_progress import JobProgress, describe, readState, writeState
     from version import SERVER_COMMIT, SERVER_VERSION
 
 REPOSITORY = "bilixuesheng/DJCat-Pro-5"
@@ -47,6 +50,9 @@ _FETCH_TIMEOUT = (10, 60)
 _TRIAL_IMPORT_TIMEOUT = 60
 _DATABASE_BACKUPS = 3
 _MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024
+_STEPS = 6
+# 比 gunicorn 换 worker 要的时间长得多；过了还没换上，就不再当作「正在重启」。
+_RESTART_LIMIT = 90
 
 
 class ServerUpdateError(Exception):
@@ -73,16 +79,20 @@ class ServerUpdateResult:
     gunicornChanged: bool = False
 
 
-def _fetch(url, accept=None):
+def _fetch(url, accept=None, onBytes=None):
     headers = {"Accept": accept} if accept else {}
     try:
         with requests.get(url, headers=headers, timeout=_FETCH_TIMEOUT, stream=True) as response:
             response.raise_for_status()
             data = bytearray()
+            length = response.headers.get("Content-Length", "")
+            total = int(length) if length.isdigit() else None
             for chunk in response.iter_content(64 * 1024):
                 data.extend(chunk)
                 if len(data) > _MAX_DOWNLOAD_BYTES:
                     raise ServerUpdateError("下载", "文件超过 64 MB")
+                if onBytes is not None:
+                    onBytes(len(data), total)
             return bytes(data)
     except requests.RequestException as error:
         raise ServerUpdateError("下载", f"{url}：{error}") from error
@@ -263,36 +273,75 @@ class ServerUpdater:
         _, installedCommit = self.installedVersion()
         return ServerUpdateCheck(version, commit, self._titlesSince(commit, installedCommit))
 
-    def apply(self, version, commit):
+    def progress(self):
+        """更新或回滚走到哪了，以及上一次的结果；从没做过时为 None。
+
+        进行中是 JobProgress 的样子，换好文件后多出 version 和 commit，失败时只有 failed。
+        """
+        state = readState(self._progressPath())
+        if state is None or "failed" in state or "version" in state or not self._idle():
+            return state
+        state = readState(self._progressPath())
+        if state is not None and "step" in state and "version" not in state:
+            # 锁已经放开，却还停在某一步：进程中途没了。
+            state = {"failed": "上次操作没有做完，服务中途重启过，旧版本照常运行"}
+            writeState(self._progressPath(), state)
+        return state
+
+    def forgetProgress(self):
+        self._progressPath().unlink(missing_ok=True)
+
+    def apply(self, version, commit, started=lambda: None):
         """装上管理员确认过的那个提交：它必须在 main 上，并带着更高的 Server Version。"""
         try:
-            with self._lock("更新"):
+            with self._lock("更新", started) as progress:
+                progress.step(1, f"正在核对 {version}")
                 self._confirmRelease(version, commit)
-                data = self.fetch(f"{_CODELOAD}/{commit}")
+                progress.step(2, f"正在从 GitHub 下载 {version}")
+                data = self.fetch(f"{_CODELOAD}/{commit}", None, progress.at)
                 with tempfile.TemporaryDirectory(dir=self._stateDir()) as work:
                     package = Path(work) / "package"
                     files = _extractServer(data, package)
+                    progress.step(3, "正在安装新的依赖，可能要几分钟")
                     gunicornChanged = self._installRequirements(package)
+                    progress.step(4, "正在用数据库副本试运行新版本")
                     self._trialImport(package, Path(work) / "trial.sqlite3")
+                    progress.step(5, "正在备份数据库、替换文件")
                     self._backupDatabase()
                     self._install(package, files)
                 # 按换上的 version.py 报版本：页面拿它和新 worker 导入的版本比对，两边读的是同一个文件。
-                installedVersion, installedCommit = self.installedVersion()
+                result = ServerUpdateResult(*self.installedVersion(), gunicornChanged)
+                self._awaitRestart(progress, "已更新到", result)
         except OSError as error:
             raise ServerUpdateError("更新", str(error)) from error
-        return ServerUpdateResult(installedVersion, installedCommit, gunicornChanged)
+        return result
 
-    def rollback(self):
+    def rollback(self, started=lambda: None):
         """把当前版本和上一版本对调；数据库和依赖保持不动。"""
         try:
-            with self._lock("回滚"):
+            with self._lock("回滚", started) as progress:
                 previous = self._previous()
                 if previous is None:
                     raise ServerUpdateError("回滚", "没有可回滚的上一版本")
+                progress.step(5, f"正在换回 {previous['version']}")
                 self._install(self._stateDir() / "previous" / "files", previous["files"])
+                result = ServerUpdateResult(previous["version"], previous["commit"])
+                self._awaitRestart(progress, "已回滚到", result)
         except OSError as error:
             raise ServerUpdateError("回滚", str(error)) from error
-        return ServerUpdateResult(previous["version"], previous["commit"])
+        return result
+
+    def _awaitRestart(self, progress, verb, result):
+        """文件换好了，剩下的是新 worker 起来；页面靠这条记录认出它，重启前后读的是同一个文件。"""
+        progress.step(
+            _STEPS,
+            f"正在重启，等 {result.version} 启动",
+            version=result.version,
+            commit=result.commit,
+            gunicornChanged=result.gunicornChanged,
+            verb=verb,
+            at=time.time(),
+        )
 
     def _versionAt(self, commit):
         text = self.fetch(
@@ -353,27 +402,50 @@ class ServerUpdater:
         return titles
 
     @contextmanager
-    def _lock(self, step):
+    def _lock(self, step, started):
         """两个 worker、两个标签页同时点时，后来的一个直接失败而不是排队。"""
-        stateDir = self._stateDir()
-        with open(stateDir / "lock", "a+b") as handle:
+        with self._exclusive() as mine:
+            if not mine:
+                raise ServerUpdateError(step, "已有更新在进行，请稍后再试")
+            progress = JobProgress(self._progressPath(), _STEPS)
+            progress.step(0, f"正在准备{step}")
+            started()
+            try:
+                # 进程中途被杀留下的工作目录；没能复原时留下的 snapshot-* 是旧文件，不删。
+                for leftover in self._stateDir().glob("tmp*"):
+                    shutil.rmtree(leftover, ignore_errors=True)
+                yield progress
+            except Exception as error:
+                message = str(error) if isinstance(error, ServerUpdateError) else f"{step}失败：{error}"
+                writeState(self._progressPath(), {"failed": message})
+                raise
+
+    @contextmanager
+    def _exclusive(self):
+        """跨进程的锁，给出拿到了没有；进程死了系统自动放开。"""
+        with open(self._stateDir() / "lock", "a+b") as handle:
             handle.seek(0)
             try:
                 if fcntl is not None:
                     fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 else:
                     msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-            except OSError as error:
-                raise ServerUpdateError(step, "已有更新在进行，请稍后再试") from error
+            except OSError:
+                yield False
+                return
             try:
-                # 进程中途被杀留下的工作目录；没能复原时留下的 snapshot-* 是旧文件，不删。
-                for leftover in stateDir.glob("tmp*"):
-                    shutil.rmtree(leftover, ignore_errors=True)
-                yield
+                yield True
             finally:
                 if fcntl is None:
                     handle.seek(0)
                     msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+    def _idle(self):
+        with self._exclusive() as mine:
+            return mine
+
+    def _progressPath(self):
+        return self._stateDir() / "progress.json"
 
     def _installRequirements(self, package):
         """依赖有变化时先装好；返回 gunicorn 本身的要求是否变了。"""
@@ -553,48 +625,64 @@ def registerServerUpdate(
     def runningVersion():
         return {"server_version": SERVER_VERSION, "server_commit": _runningCommit()}
 
-    def changeThenRestart(change, verb):
-        """更新或回滚成功后先回应页面，回应发完再 SIGHUP；页面等新 worker 报出新版本再刷新。"""
+    def startInBackground(change):
+        """装依赖可能超过 Nginx 的时限，所以在后台做；页面照 /progress 显示进度条，刷新也接着看。"""
         checkCsrf()
-        try:
-            result = change()
-        except ServerUpdateError as error:
-            return adminResponse(str(error), "error", "server_update.page", 400)
-        message = f"{verb} {result.version}"
-        restart = extension("restarter")()
-        if restart is None:
-            return adminResponse(
-                f"{message}，但服务不是由 gunicorn 运行，请手动重启",
-                "info",
-                "server_update.page",
-                navigate=True,
-            )
-        if result.gunicornChanged:
-            message += "；gunicorn 本身也有更新，请再到宝塔面板重启一次项目"
-        response = make_response(
-            adminResponse(
-                message,
-                "success",
-                "server_update.page",
-                navigate=True,
-                data={
-                    "awaitVersion": {
-                        "url": url_for("server_update.running"),
-                        "version": result.version,
-                        "commit": result.commit,
-                    }
-                },
-            )
-        )
-        response.call_on_close(restart)
-        return response
+        started = threading.Event()
+
+        def run():
+            try:
+                change(started.set)
+            except ServerUpdateError as error:
+                app.logger.warning("服务端更新：%s", error)
+            except Exception:
+                app.logger.exception("服务端更新出错")
+            else:
+                restart = extension("restarter")()
+                if restart is not None:
+                    restart()
+            finally:
+                started.set()
+
+        # 不设 daemon：换到一半时有人停服务，也等它把文件换完。
+        threading.Thread(target=run, name="server-update").start()
+        started.wait()
+        return adminResponse("已开始，请稍候", "info", "server_update.page", data={"watch": "server-update"})
+
+    def currentProgress():
+        """(进度条, 等哪个版本启动, 上一次的结果)，三样至多一样有内容（等启动时进度条也在）。"""
+        updater = extension("updater")
+        state = updater.progress()
+        if state is None:
+            return None, None, None
+        if "failed" in state:
+            return None, None, (state["failed"], "error")
+        if "version" not in state:
+            return describe(state), None, None
+        target = {"version": state["version"], "commit": state["commit"]}
+        message = f"{state['verb']} {state['version']}"
+        if target == {"version": SERVER_VERSION, "commit": _runningCommit()}:
+            if state["gunicornChanged"]:
+                message += "；gunicorn 本身也有更新，请再到宝塔面板重启一次项目"
+            return None, None, (message, "success")
+        if extension("restarter")() is None:
+            return None, None, (f"{message}，但服务不是由 gunicorn 运行，请手动重启", "info")
+        if time.time() - state["at"] < _RESTART_LIMIT:
+            return describe(state), {"url": url_for("server_update.running"), **target}, None
+        return None, None, (f"{message}，但没有按时启动，请到宝塔面板查看 Python 项目日志", "error")
 
     @blueprint.get("/")
     @loginRequired
     def page():
         updater = extension("updater")
+        progress, _, outcome = currentProgress()
+        if outcome is not None:
+            # 结果只说一次：换了版本的那次刷新，或者中途关掉页面、后来又回来时。
+            updater.forgetProgress()
+            flash(*outcome)
         return render_template(
             "admin_server_update.html",
+            progress=progress,
             csrf_token=csrfToken(),
             current_page="server_update",
             installed=updater.installedVersion(),
@@ -606,6 +694,18 @@ def registerServerUpdate(
     @loginRequired
     def running():
         return jsonify(version=SERVER_VERSION, commit=_runningCommit())
+
+    @blueprint.get("/progress")
+    @loginRequired
+    def progress():
+        running, awaitVersion, outcome = currentProgress()
+        if running is not None:
+            return jsonify(progress=running, awaitVersion=awaitVersion, redirect=url_for("server_update.page"))
+        if outcome is not None and outcome[1] == "error":
+            extension("updater").forgetProgress()
+            return jsonify(message=outcome[0], category="error")
+        # 成功的话由页面说，连同新的版本号一起。
+        return jsonify(redirect=url_for("server_update.page"))
 
     @blueprint.post("/check")
     @loginRequired
@@ -633,12 +733,12 @@ def registerServerUpdate(
     def apply():
         version = request.form.get("version", "")
         commit = request.form.get("commit", "")
-        return changeThenRestart(lambda: extension("updater").apply(version, commit), "已更新到")
+        return startInBackground(lambda started: extension("updater").apply(version, commit, started))
 
     @blueprint.post("/rollback")
     @loginRequired
     def rollback():
-        return changeThenRestart(lambda: extension("updater").rollback(), "已回滚到")
+        return startInBackground(lambda started: extension("updater").rollback(started))
 
     app.register_blueprint(blueprint)
 

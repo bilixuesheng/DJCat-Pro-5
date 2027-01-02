@@ -12,7 +12,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="version" value="{{ check.version }}">
         <input type="hidden" name="commit" value="{{ check.commit }}">
-        <button class="button button-primary" type="submit">更新到 {{ check.version }}</button>
+        <button class="button button-primary" type="submit" data-progress-start="server-update">更新到 {{ check.version }}</button>
     </form>
 </div>
 {% else %}
