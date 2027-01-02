@@ -55,7 +55,13 @@ internal sealed class ContentPaster
 
     public async void FromClipboard()
     {
-        try { Insert(Paste.From(await Read(Clipboard.GetContent()), _isMarkdown(), _images)); }
+        try
+        {
+            var data = Clipboard.GetContent();
+            var pasted = Paste.From(await Read(data), _isMarkdown(), _images);
+            if (pasted.Hint == Paste.Nothing) Log.Info($"剪贴板里没有能贴的，只有：{string.Join("、", data.AvailableFormats)}");
+            Insert(pasted);
+        }
         catch (Exception e) { Failed(e); } // 别的程序正占着剪贴板，或者给的内容读不出来
         _box.Focus(FocusState.Programmatic);
     }
