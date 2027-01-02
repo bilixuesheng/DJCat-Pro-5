@@ -6,6 +6,8 @@
 
 import hashlib
 import hmac
+import html
+import io
 import json
 import os
 import re
@@ -14,7 +16,7 @@ import sys
 import tempfile
 import threading
 import time
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -25,8 +27,10 @@ from cryptography.fernet import InvalidToken
 from flask import Blueprint, abort, jsonify, render_template, request
 
 try:
+    from .job_progress import JobProgress, clearState, describe, readState
     from .server_update import REPOSITORY
 except ImportError:
+    from job_progress import JobProgress, clearState, describe, readState
     from server_update import REPOSITORY
 
 # 仓库写死、不做成可配置，理由与 Server Update 相同：后台密码泄露时换不了更新来源。
@@ -36,10 +40,13 @@ _TAG = re.compile(r"v?(\d+)\.(\d+)\.(\d+)-(pre|rc)\.(\d+)")
 FIRST_MAJOR = 6
 SYNC_INTERVAL = 60 * 60
 _WAKE_INTERVAL = 5 * 60
-_QUICK_RESULT = 20
 _FETCH_TIMEOUT = (10, 60)
-# 上传整个包时，对象存储收完才回应。
-_UPLOAD_TIMEOUT = (10, 600)
+# 前一个数也管发送：每一小块多久没发出去算断了。服务器的上行慢，10 秒常常不够。
+_UPLOAD_TIMEOUT = (60, 120)
+# 与宝塔脚本用的 aws 命令行一样分片：一片断了只重传这一片。
+_PART_SIZE = 8 * 1024 * 1024
+_UPLOAD_TRIES = 5
+_RETRY_DELAY = 1
 _MAX_PACKAGE_BYTES = 400 * 1024 * 1024
 _MAX_NOTE_LENGTH = 20_000
 _TIMEZONE = timezone(timedelta(hours=8))
@@ -117,14 +124,15 @@ def objectUrl(storage, name):
 
 
 def signedHeaders(method, url, headers, payloadHash, storage, now):
-    """AWS Signature V4。只有上传一个对象要签名，不为它引入整个 boto3。"""
+    """AWS Signature V4。只有上传要签名，不为它引入整个 boto3。"""
     parts = urlsplit(url)
+    query = "&".join(item if "=" in item else f"{item}=" for item in sorted(parts.query.split("&")) if item)
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
     scope = f"{stamp[:8]}/{storage.region}/s3/aws4_request"
     headers = {**headers, "host": parts.netloc, "x-amz-content-sha256": payloadHash, "x-amz-date": stamp}
     names = ";".join(sorted(headers))
     canonical = "\n".join(
-        [method, parts.path or "/", parts.query]
+        [method, parts.path or "/", query]
         + [f"{name}:{headers[name].strip()}" for name in sorted(headers)]
         + ["", names, payloadHash]
     )
@@ -137,6 +145,19 @@ def signedHeaders(method, url, headers, payloadHash, storage, now):
         f"AWS4-HMAC-SHA256 Credential={storage.accessKey}/{scope}, SignedHeaders={names}, Signature={signature}"
     )
     return headers
+
+
+class _CountedBody(io.BytesIO):
+    """边发边报已经交出去多少字节。"""
+
+    def __init__(self, data, onRead):
+        super().__init__(data)
+        self._onRead = onRead
+
+    def read(self, size=-1):
+        data = super().read(size)
+        self._onRead(self.tell())
+        return data
 
 
 class PreviewChannel:
@@ -225,36 +246,49 @@ class PreviewChannel:
         status = self.status()
         return status is None or (now or time.time()) - status.get("checked_at", 0) >= SYNC_INTERVAL
 
-    def sync(self, onlyIfDue=False):
+    def sync(self, onlyIfDue=False, started=lambda: None):
         """查一次 GitHub，有变化就搬包并公布。返回给管理员看的一句话；同一时间只有一个进程在做。"""
         with self._lock() as mine:
             if not mine:
                 raise PreviewSyncError("另一个同步正在进行")
             if onlyIfDue and not self.due():
                 return ""
+            progress = JobProgress(self._progressPath(), steps=3)
+            progress.step(0, "正在查 GitHub 上的预览版")
+            started()
             try:
-                message = self._sync()
-            except PreviewSyncError as error:
+                message = self._sync(progress)
+                self._record(True, message)
+                return message
+            except (PreviewSyncError, RuntimeError) as error:
                 self._record(False, str(error))
-                raise
+                raise PreviewSyncError(str(error)) from error
             except (requests.RequestException, OSError, sqlite3.Error) as error:
                 self._record(False, f"{type(error).__name__}：{error}")
                 raise PreviewSyncError(str(error)) from error
-            self._record(True, message)
-            return message
+            finally:
+                # 结果先记下、锁后放开：页面看到进度没了的时候，结果一定已经在了。
+                clearState(self._progressPath())
 
-    def busy(self):
+    def progress(self):
+        """进行中的同步走到哪了；没有在同步时为 None。"""
+        state = readState(self._progressPath())
+        if state is None:
+            return None
         with self._lock() as mine:
-            return not mine
-
-    def _progress(self, message):
-        """搬包要几分钟，后台页面靠它显示走到哪一步。checked_at 不动，中途死掉时下次照常再来。"""
-        self._write(_STATUS_KEY, json.dumps({**(self.status() or {}), "stage": message}, ensure_ascii=False))
+            if not mine:
+                return state
+            if self._progressPath().exists():
+                # 进程中途没了，没来得及记结果。checked_at 不动，到点照常再来。
+                clearState(self._progressPath())
+                status = {**(self.status() or {}), "ok": False, "message": "上次同步没有做完，服务中途重启过"}
+                self._write(_STATUS_KEY, json.dumps(status, ensure_ascii=False))
+        return None
 
     def _record(self, ok, message):
         self._write(_STATUS_KEY, json.dumps({"checked_at": time.time(), "ok": ok, "message": message}, ensure_ascii=False))
 
-    def _sync(self):
+    def _sync(self, progress):
         response = self._http.get(_RELEASES, headers={"Accept": "application/vnd.github+json"}, timeout=_FETCH_TIMEOUT)
         response.raise_for_status()
         try:
@@ -279,12 +313,12 @@ class PreviewChannel:
         # 名字里带上内容的哈希：同一版本重新上传过附件时不会覆盖别人正在下载的旧包。
         url = objectUrl(storage, f"preview/DJCat-Pro-{newest.version}-{newest.sha256[:8]}.zip")
         with tempfile.TemporaryFile() as package:
-            self._progress(f"正在从 GitHub 下载 {newest.version}")
-            self._download(newest, package)
-            self._progress(f"正在把 {newest.version} 传到对象存储")
-            self._upload(storage, url, package, newest)
-        self._progress(f"正在核对传上去的 {newest.version}")
-        self._verify(url, newest)
+            progress.step(1, f"正在从 GitHub 下载 {newest.version}", newest.size)
+            self._download(newest, package, progress)
+            progress.step(2, f"正在把 {newest.version} 传到对象存储", newest.size)
+            self._upload(storage, url, package, newest, progress)
+        progress.step(3, f"正在核对传上去的 {newest.version}", newest.size)
+        self._verify(url, newest, progress)
         self._write(
             _RELEASE_KEY,
             json.dumps(
@@ -301,7 +335,7 @@ class PreviewChannel:
         )
         return f"已公布 {newest.version}"
 
-    def _download(self, candidate, package):
+    def _download(self, candidate, package, progress):
         if not 0 < candidate.size <= _MAX_PACKAGE_BYTES:
             raise PreviewSyncError(f"{candidate.version} 的更新包大小不对：{candidate.size} 字节")
         digest, size = hashlib.sha256(), 0
@@ -313,27 +347,70 @@ class PreviewChannel:
                     break
                 digest.update(chunk)
                 package.write(chunk)
+                progress.at(size)
         if (size, digest.hexdigest()) != (candidate.size, candidate.sha256):
             raise PreviewSyncError(f"从 GitHub 下载的 {candidate.version} 不完整，下次再试")
 
-    def _upload(self, storage, url, package, candidate):
+    def _upload(self, storage, url, package, candidate, progress):
+        """S3 的分片上传：先要一个 UploadId（密钥不对在这里就报错，还没开始搬），逐片传，最后合成一个对象。"""
         package.seek(0)
-        headers = signedHeaders(
-            "PUT",
-            url,
-            {"content-type": "application/zip", "x-amz-acl": "public-read"},
-            candidate.sha256,
-            storage,
-            datetime.now(timezone.utc),
+        opened = self._send(
+            storage, "POST", f"{url}?uploads", headers={"content-type": "application/zip", "x-amz-acl": "public-read"}
         )
-        headers["content-length"] = str(candidate.size)
-        response = self._http.put(url, data=package, headers=headers, timeout=_UPLOAD_TIMEOUT, allow_redirects=False)
-        if response.status_code != 200:
-            # 只取错误码和它要的签名区域；整段回应里带着签名用的字符串，不写进日志。
-            details = re.findall(r"<(?:Code|Region)>([A-Za-z0-9-]+)</", response.text or "")
-            raise PreviewSyncError(" ".join([f"上传到对象存储失败：HTTP {response.status_code}", *details]))
+        uploadId = re.search(r"<UploadId>([^<]+)</UploadId>", opened.text or "")
+        if uploadId is None:
+            raise PreviewSyncError("上传到对象存储失败：没有给出 UploadId")
+        query = f"uploadId={quote(html.unescape(uploadId.group(1)), safe='')}"
+        try:
+            parts, sent = [], 0
+            while data := package.read(_PART_SIZE):
+                number = len(parts) + 1
+                part = self._send(
+                    storage, "PUT", f"{url}?partNumber={number}&{query}", data,
+                    onSent=lambda count, offset=sent: progress.at(offset + count),
+                )
+                etag = html.escape(html.unescape(part.headers.get("ETag", "")), quote=False)
+                parts.append(f"<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag></Part>")
+                sent += len(data)
+            body = f"<CompleteMultipartUpload>{''.join(parts)}</CompleteMultipartUpload>"
+            # 合成只发一次：回应丢了再发会被当成不存在的上传，成没成由后面的核对说了算。
+            joined = self._send(storage, "POST", f"{url}?{query}", body.encode(), tries=1)
+            if "<Error>" in (joined.text or ""):
+                raise self._refusal(joined)
+        except PreviewSyncError:
+            # 没合成的分片留在桶里照样占空间。
+            with suppress(PreviewSyncError):
+                self._send(storage, "DELETE", f"{url}?{query}", tries=1)
+            raise
 
-    def _verify(self, url, candidate):
+    def _send(self, storage, method, url, body=b"", *, headers=None, onSent=None, tries=_UPLOAD_TRIES):
+        """发一个签过名的请求；网络断了或对象存储忙（5xx）就等一会儿重发。"""
+        payloadHash = hashlib.sha256(body).hexdigest()
+        for attempt in range(tries):
+            if attempt:
+                time.sleep(_RETRY_DELAY * 2 ** (attempt - 1))
+            signed = signedHeaders(method, url, headers or {}, payloadHash, storage, datetime.now(timezone.utc))
+            data = _CountedBody(body, onSent) if onSent else body
+            try:
+                response = self._http.request(
+                    method, url, data=data, headers=signed, timeout=_UPLOAD_TIMEOUT, allow_redirects=False
+                )
+            except requests.RequestException as error:
+                failure = PreviewSyncError(f"连到对象存储的网络断了（试了 {tries} 次）：{type(error).__name__}：{error}")
+                continue
+            if response.status_code in (200, 204):
+                return response
+            failure = self._refusal(response)
+            if response.status_code < 500:
+                break
+        raise failure
+
+    def _refusal(self, response):
+        # 只取错误码和它要的签名区域；整段回应里带着签名用的字符串，不写进日志。
+        details = re.findall(r"<(?:Code|Region)>([A-Za-z0-9-]+)</", response.text or "")
+        return PreviewSyncError(" ".join([f"上传到对象存储失败：HTTP {response.status_code}", *details]))
+
+    def _verify(self, url, candidate, progress):
         """像客户端那样不带密钥取一次，确认传上去的东西完整、公开可读。"""
         digest, size = hashlib.sha256(), 0
         with self._http.get(url, stream=True, timeout=_FETCH_TIMEOUT, allow_redirects=False) as response:
@@ -342,11 +419,15 @@ class PreviewChannel:
             for chunk in response.iter_content(1024 * 1024):
                 size += len(chunk)
                 digest.update(chunk)
+                progress.at(size)
         if (size, digest.hexdigest()) != (candidate.size, candidate.sha256):
             raise PreviewSyncError("传上去的更新包和 GitHub 上的不一致，下次再试")
 
     def _lock(self):
         return _FileLock(Path(self._databasePath()).with_name("preview-sync.lock"))
+
+    def _progressPath(self):
+        return Path(self._databasePath()).with_name("preview-sync.json")
 
 
 class _FileLock:
@@ -452,9 +533,12 @@ def registerPreviewChannel(
             "_preview_status.html",
             release=channel().published(),
             status=status,
-            stage=status.get("stage") if channel().busy() else None,
             checked_at=checkedAt.strftime("%Y-%m-%d %H:%M") if checkedAt else None,
         )
+
+    def currentProgress():
+        state = channel().progress()
+        return describe(state) if state else None
 
     @blueprint.get("/")
     @loginRequired
@@ -468,6 +552,7 @@ def registerPreviewChannel(
             csrf_token=csrfToken(),
             current_page="preview",
             status_html=statusHtml(),
+            progress=currentProgress(),
             storage=storage or DEFAULT_STORAGE,
             configured=storage is not None,
             problem=problem,
@@ -490,21 +575,33 @@ def registerPreviewChannel(
     @loginRequired
     def sync():
         checkCsrf()
-        # 有新版本时要搬几十 MB，等不了那么久：很快有结果就直接说，否则留在后台做。
-        outcome = []
+        # 有新版本时要搬几十 MB，所以在后台做，页面照 /progress 显示进度条。已经有一个在做时就看它的。
+        started = threading.Event()
 
         def run():
             try:
-                outcome.append((channel().sync(), "success", 200))
-            except (PreviewSyncError, RuntimeError) as error:
-                outcome.append((f"同步失败：{error}", "error", 502))
+                channel().sync(started=started.set)
+            except PreviewSyncError as error:
+                app.logger.warning("预览版同步：%s", error)
+            finally:
+                started.set()
 
-        worker = threading.Thread(target=run, name="preview-sync-now", daemon=True)
-        worker.start()
-        worker.join(_QUICK_RESULT)
-        message, category, status = outcome[0] if outcome else ("正在搬运更新包，过几分钟刷新页面看结果", "info", 200)
-        return adminResponse(
-            message, category, "preview_channel.page", status, data={"replace": {"preview-status": statusHtml()}}
+        threading.Thread(target=run, name="preview-sync-now", daemon=True).start()
+        started.wait()
+        return adminResponse("已开始同步", "info", "preview_channel.page", data={"watch": "preview-sync"})
+
+    @blueprint.get("/progress")
+    @loginRequired
+    def progress():
+        running = currentProgress()
+        if running:
+            return jsonify(progress=running)
+        status = channel().status() or {}
+        succeeded = status.get("ok", True)
+        return jsonify(
+            message=status.get("message", "") if succeeded else f"同步失败：{status['message']}",
+            category="success" if succeeded else "error",
+            replace={"preview-status": statusHtml()},
         )
 
     app.register_blueprint(blueprint)

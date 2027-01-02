@@ -5,12 +5,13 @@ import sqlite3
 import tarfile
 import tempfile
 import threading
+import time
 from contextlib import closing
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from server import ai_markdown, server_update
+from server import ai_markdown, job_progress, server_update
 from tests import test_ai_admin
 
 REPO = "bilixuesheng/DJCat-Pro-5"
@@ -44,7 +45,7 @@ class FakeGitHub:
         if onMain:
             self.main.append(commit)
 
-    def fetch(self, url, accept=None):
+    def fetch(self, url, accept=None, onBytes=None):
         self.requested.append(url)
         if self.offline:
             raise server_update.ServerUpdateError("下载", "连不上 GitHub")
@@ -483,7 +484,7 @@ class ServerUpdateTest(TestCase):
         release = threading.Event()
         fetch = self.github.fetch
 
-        def slowFetch(url, accept=None):
+        def slowFetch(url, accept=None, onBytes=None):
             if "codeload" in url:
                 downloading.set()
                 release.wait(10)
@@ -500,6 +501,7 @@ class ServerUpdateTest(TestCase):
             self.updater.rollback()
 
         self.assertIn("已有更新在进行", raised.exception.detail)
+        self.assertEqual(self.updater.progress()["title"], "正在从 GitHub 下载 1.4.9")
         release.set()
         first.join()
         self.assertEqual(self.updater.installedVersion(), ("1.4.9", NEW_COMMIT))
@@ -542,6 +544,24 @@ class ServerUpdateAdminTest(TestCase):
             data={"csrf_token": self.admin._csrf(page), **data},
             headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
         )
+
+    def change(self, action, **data):
+        """点「更新」或「回滚」，像页面那样看着进度，直到要等新版本启动或者有结果。"""
+        self.assertEqual(self.post(f"/admin/server-update/{action}", **data).json["watch"], "server-update")
+        for _ in range(1000):
+            state = self.get("/admin/server-update/progress").json
+            if state.get("awaitVersion") or "progress" not in state:
+                for thread in threading.enumerate():
+                    if thread.name == "server-update":
+                        thread.join(10)
+                return state
+            time.sleep(0.01)
+        self.fail("没有结束")
+
+    def restartInto(self, version, commit):
+        """换上新 worker 之后再打开页面。"""
+        with patch.object(server_update, "SERVER_VERSION", version), patch.object(server_update, "SERVER_COMMIT", commit):
+            return self.get("/admin/server-update/").get_data(as_text=True)
 
     def testPageNeedsLoginAndTheSidebarShowsTheRunningServerVersion(self):
         self.assertEqual(self.get("/admin/server-update/").status_code, 302)
@@ -588,22 +608,62 @@ class ServerUpdateAdminTest(TestCase):
                 self.assertEqual(response.status_code, 400)
         self.assertEqual(self.packages.github.requested, [])
 
-    def testUpdateAnswersFirstThenRestartsAndTellsThePageWhichVersionToWaitFor(self):
+    def testUpdateRunsInTheBackgroundThenRestartsAndTellsThePageWhichVersionToWaitFor(self):
         self.admin._login()
         self.packages.release("1.4.9", {"ai_markdown.py": "VALUE = 'new'\n"})
 
-        response = self.post("/admin/server-update/apply", version="1.4.9", commit=NEW_COMMIT)
+        state = self.change("apply", version="1.4.9", commit=NEW_COMMIT)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json["message"], "已更新到 1.4.9")
-        self.assertEqual(response.json["redirect"], "/admin/server-update/")
+        self.assertEqual(state["progress"]["title"], "正在重启，等 1.4.9 启动")
+        self.assertEqual(state["redirect"], "/admin/server-update/")
         self.assertEqual(
-            response.json["awaitVersion"],
+            state["awaitVersion"],
             {"url": "/admin/server-update/running", "version": "1.4.9", "commit": NEW_COMMIT},
         )
-        response.close()
         self.assertEqual(self.restarts, ["SIGHUP"])
         self.assertEqual(self.packages.read("ai_markdown.py"), "VALUE = 'new'\n")
+        # 重启途中刷新，进度条还在；新 worker 起来以后说一次结果。
+        self.assertIn("正在重启，等 1.4.9 启动", self.get("/admin/server-update/").get_data(as_text=True))
+        self.assertIn("已更新到 1.4.9", self.restartInto("1.4.9", NEW_COMMIT))
+        self.assertNotIn("已更新到 1.4.9", self.restartInto("1.4.9", NEW_COMMIT))
+
+    def testRefreshingDuringAnUpdateStillShowsTheProgress(self):
+        self.admin._login()
+        self.packages.release("1.4.9")
+        downloading, release = threading.Event(), threading.Event()
+        fetch = self.packages.github.fetch
+
+        def slowFetch(url, accept=None, onBytes=None):
+            if "codeload" in url:
+                onBytes(3 * 1024 * 1024, None)
+                downloading.set()
+                release.wait(10)
+            return fetch(url, accept)
+
+        self.packages.updater.fetch = slowFetch
+        self.addCleanup(release.set)
+        with patch.object(job_progress, "_WRITE_INTERVAL", 0):
+            self.post("/admin/server-update/apply", version="1.4.9", commit=NEW_COMMIT)
+            self.assertTrue(downloading.wait(10))
+        page = self.get("/admin/server-update/").get_data(as_text=True)
+        self.assertIn("正在从 GitHub 下载 1.4.9", page)
+        self.assertIn("第 2 步，共 6 步 · 3.0 MB", page)
+        self.assertRegex(page, r'data-progress-start="server-update" disabled>检查更新')
+        release.set()
+
+    def testAnUpdateKilledHalfwayIsReportedOnce(self):
+        self.admin._login()
+        updater = self.packages.updater
+        job_progress.JobProgress(updater._progressPath(), 6).step(3, "正在安装新的依赖")
+        self.assertIn("没有做完", self.get("/admin/server-update/").get_data(as_text=True))
+        self.assertNotIn("没有做完", self.get("/admin/server-update/").get_data(as_text=True))
+
+    def testAVersionThatNeverStartsIsReported(self):
+        self.admin._login()
+        self.packages.release("1.4.9")
+        self.change("apply", version="1.4.9", commit=NEW_COMMIT)
+        with patch.object(server_update, "_RESTART_LIMIT", 0):
+            self.assertIn("没有按时启动", self.get("/admin/server-update/progress").json["message"])
 
     def testRunningReportsTheVersionThisWorkerImported(self):
         self.admin._login()
@@ -616,40 +676,37 @@ class ServerUpdateAdminTest(TestCase):
         self.admin._login()
         self.packages.release("1.4.9", {"ai_markdown.py": "raise SystemExit('坏了')\n"})
 
-        response = self.post("/admin/server-update/apply", version="1.4.9", commit=NEW_COMMIT)
+        state = self.change("apply", version="1.4.9", commit=NEW_COMMIT)
 
-        self.assertEqual(response.status_code, 400)
-        self.assertTrue(response.json["message"].startswith("试导入失败："))
-        self.assertNotIn("awaitVersion", response.json)
-        response.close()
+        self.assertEqual(state["category"], "error")
+        self.assertTrue(state["message"].startswith("试导入失败："), state)
         self.assertEqual(self.restarts, [])
+        self.assertEqual(self.packages.updater.installedVersion()[0], "1.4.8")
 
     def testRollbackRestartsIntoThePreviousVersion(self):
         self.admin._login()
         self.packages.release("1.4.9")
-        self.post("/admin/server-update/apply", version="1.4.9", commit=NEW_COMMIT).close()
-        page = self.get("/admin/server-update/").get_data(as_text=True)
-        self.assertIn("回滚到 1.4.8", page)
+        self.change("apply", version="1.4.9", commit=NEW_COMMIT)
+        self.assertIn("回滚到 1.4.8", self.restartInto("1.4.9", NEW_COMMIT))
 
-        response = self.post("/admin/server-update/rollback")
+        state = self.change("rollback")
 
-        self.assertEqual(response.json["message"], "已回滚到 1.4.8")
-        self.assertEqual(response.json["awaitVersion"]["commit"], OLD_COMMIT)
-        response.close()
+        self.assertEqual(state["awaitVersion"]["commit"], OLD_COMMIT)
         self.assertEqual(self.restarts, ["SIGHUP", "SIGHUP"])
+        self.assertIn("已回滚到 1.4.8", self.restartInto("1.4.8", OLD_COMMIT))
 
     def testOutsideGunicornTheAdminIsAskedToRestartByHand(self):
         self.admin._login()
         self.restarter = lambda: None
         self.packages.release("1.4.9", {"requirements.txt": "gunicorn>=24\n"})
 
-        response = self.post("/admin/server-update/apply", version="1.4.9", commit=NEW_COMMIT)
+        state = self.change("apply", version="1.4.9", commit=NEW_COMMIT)
 
-        self.assertIn("请手动重启", response.json["message"])
-        self.assertNotIn("awaitVersion", response.json)
+        self.assertEqual(state, {"redirect": "/admin/server-update/"})
+        self.assertIn("请手动重启", self.get("/admin/server-update/").get_data(as_text=True))
 
     def testGunicornUpgradeAsksForAPanelRestart(self):
         self.admin._login()
         self.packages.release("1.4.9", {"requirements.txt": "gunicorn>=24\n"})
-        response = self.post("/admin/server-update/apply", version="1.4.9", commit=NEW_COMMIT)
-        self.assertIn("宝塔面板重启", response.json["message"])
+        self.change("apply", version="1.4.9", commit=NEW_COMMIT)
+        self.assertIn("宝塔面板重启", self.restartInto("1.4.9", NEW_COMMIT))

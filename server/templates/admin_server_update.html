@@ -23,10 +23,11 @@
                 {% endif %}
                 <div><dt>上一版本</dt><dd>{% if previous %}{{ previous[0] }}{% if previous[1] %} <code>{{ previous[1][:7] }}</code>{% endif %}{% else %}<small>第一次更新之后才会有</small>{% endif %}</dd></div>
             </dl>
+            {% with name = "server-update", url = url_for("server_update.progress") %}{% include "_job_progress.html" %}{% endwith %}
             {% if previous %}
             <form method="post" action="{{ url_for('server_update.rollback') }}" data-async-form data-confirm="确定回滚到 {{ previous[0] }}？数据库保持不变，服务会平滑重启。">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button class="button button-secondary" type="submit">回滚到 {{ previous[0] }}</button>
+                <button class="button button-secondary" type="submit" data-progress-start="server-update"{% if progress %} disabled{% endif %}>回滚到 {{ previous[0] }}</button>
             </form>
             {% endif %}
         </div>
@@ -37,7 +38,7 @@
         <div class="server-check">
             <form method="post" action="{{ url_for('server_update.check') }}" data-async-form>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button class="button button-primary" type="submit">检查更新</button>
+                <button class="button button-primary" type="submit" data-progress-start="server-update"{% if progress %} disabled{% endif %}>检查更新</button>
             </form>
             <div data-replace="server-update-check"><p class="server-check-note">点「检查更新」查询 main 分支上的服务端版本。</p></div>
         </div>

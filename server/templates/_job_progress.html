@@ -1,0 +1,6 @@
+{# 长操作的进度条：admin.js 照 data-progress-url 更新它；刷新页面时由服务端先画好当前的样子。 #}
+<div class="job-progress" role="status" data-progress="{{ name }}" data-progress-url="{{ url }}"{% if not progress %} hidden{% endif %}>
+    <div><span data-progress-title>{{ progress.title if progress else "正在开始" }}</span><span data-progress-percent>{{ progress.percent if progress else 0 }}%</span></div>
+    <progress max="100" value="{{ progress.percent if progress else 0 }}" aria-label="进度"></progress>
+    <small data-progress-detail>{{ progress.detail if progress else "" }}</small>
+</div>

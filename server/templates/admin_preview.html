@@ -16,9 +16,10 @@
     <div class="form-section-title"><span>01</span><div><h2 id="preview-status-title">状态</h2><p>同步失败时，正在提供的版本照常可用。</p></div></div>
     <div class="server-version">
         <div data-replace="preview-status">{{ status_html | safe }}</div>
+        {% with name = "preview-sync", url = url_for("preview_channel.progress") %}{% include "_job_progress.html" %}{% endwith %}
         <form method="post" action="{{ url_for('preview_channel.sync') }}" data-async-form>
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button class="button button-primary" type="submit">立即同步</button>
+            <button class="button button-primary" type="submit" data-progress-start="preview-sync"{% if progress %} disabled{% endif %}>立即同步</button>
         </form>
     </div>
 </section>
