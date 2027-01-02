@@ -225,12 +225,13 @@ public partial class App : Application
         _window?.Notify(InfoBarSeverity.Success, $"已切换到{(_folder.IsPortable ? "便携版" : "安装版")}", $"原来的数据还留在「{old}」，确认没问题后可以删掉。", 15, open);
     }
 
-    /// <summary>收拾上次没搬完、没装完的应用，把主页卡片缺的图标补回来。</summary>
+    /// <summary>收拾上次没搬完、没装完的应用，看看装着的有没有更新，把主页卡片缺的图标补回来。</summary>
     private async void TidyStore(ApplicationStore apps)
     {
         await Services.Relocation.Recover();
         try { await Task.Run(apps.Recover); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("收拾没装完的应用失败", e); }
+        if (Settings.Software.CheckUpdateAtStartUp.Value) _ = Services.Store.Start(TimeProvider.System);
         await Services.Store.RefillPins();
     }
 

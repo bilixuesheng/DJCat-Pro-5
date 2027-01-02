@@ -12,6 +12,7 @@ public sealed partial class MainLayout : UserControl
 {
     internal const string Home = "主页", Store = "应用下载", Credits = "特别鸣谢", Settings = "设置";
     private readonly Dictionary<string, RadioButton> _rail = [];
+    private readonly Dictionary<string, InfoBadge> _dots = [];
 
     public MainLayout()
     {
@@ -27,10 +28,11 @@ public sealed partial class MainLayout : UserControl
 
         void Add(StackPanel rail, string name, string icon)
         {
+            var dot = _dots[name] = new InfoBadge { Width = 8, Height = 8, Margin = new(0, -2, -6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
             var item = _rail[name] = new RadioButton
             {
                 Style = (Style)Application.Current.Resources["RailItemStyle"], GroupName = group,
-                Content = new StackPanel { Spacing = 4, Children = { CardFace.Glyph(icon, 20), new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center } } },
+                Content = new StackPanel { Spacing = 4, Children = { new Grid { HorizontalAlignment = HorizontalAlignment.Center, Children = { CardFace.Glyph(icon, 20), dot } }, new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center } } },
             };
             AutomationProperties.SetName(item, name);
             item.Checked += (_, _) => Picked?.Invoke(name);
@@ -57,6 +59,13 @@ public sealed partial class MainLayout : UserControl
         {
             foreach (var (name, item) in _rail) item.IsChecked = name == value;
         }
+    }
+
+    /// <summary>图标右上角的点：里面有更新。</summary>
+    internal void Mark(string name, bool hasUpdate)
+    {
+        _dots[name].Visibility = hasUpdate ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetItemStatus(_rail[name], hasUpdate ? "有更新" : "");
     }
 
     internal string Title => TitleText.Text;

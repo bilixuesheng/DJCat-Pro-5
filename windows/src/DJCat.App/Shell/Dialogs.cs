@@ -1,10 +1,14 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace DJCat.App.Shell;
 
 internal static class Dialogs
 {
+    /// <summary>已经有对话框开着：WinUI 一次只许开一个。</summary>
+    public static bool IsOpen(XamlRoot root) => VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(p => p.Child is ContentDialog);
+
     /// <summary>问一句，返回是不是点了 <paramref name="yes"/>。</summary>
     public static async Task<bool> Ask(FrameworkElement owner, string title, string text, string yes)
     {

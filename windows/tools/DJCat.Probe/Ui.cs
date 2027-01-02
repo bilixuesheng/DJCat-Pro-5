@@ -59,6 +59,9 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool Exists(string name) => AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name)) is not null;
 
+    /// <summary>侧边栏的这一项上有表示有更新的点。</summary>
+    public bool IsMarked(string name) => Find(name, ControlType.RadioButton).Current.ItemStatus == "有更新";
+
     public void Tap(string name, ControlType? type = null)
     {
         Find(name, type); // 先等它出来再等画面停：刚打开的页面还在推移

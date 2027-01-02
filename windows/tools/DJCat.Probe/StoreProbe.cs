@@ -23,6 +23,9 @@ internal static class StoreProbe
 
         var ui = new Ui(target, shots, "store");
         ui.Start();
+        Target.Wait("没打开过应用市场，侧边栏上就有点了", () => ui.IsMarked("应用下载"));
+        ui.Save("dot");
+        Check("电教猫自己没有更新，「设置」上没有点", !ui.IsMarked("设置"));
         ui.Tap("应用下载");
         ui.Find("更新", ControlType.Button);
         Thread.Sleep(1500); // 图片
@@ -42,6 +45,7 @@ internal static class StoreProbe
         Check("下载时旧版还开着", Desk.Find("画板 old") != 0);
         ui.Find($"画板 已安装到 {board}。");
         ui.Save("updated");
+        Check("都更新了，点就没了", !ui.IsMarked("应用下载"));
         Check("旧版关了，装的是新版", Desk.Find("画板 old") == 0 && File.ReadAllText(Path.Combine(board, ".djcat-app.json")).Contains("\"2.0\""));
 
         ui.Tap("固定到主页", ControlType.Button);

@@ -84,6 +84,9 @@ public sealed partial class MainWindow : Window
         });
         services.Relocation.Noticed += OnRelocation;
         services.Updates.Changed += TellUpdate;
+        services.Updates.Changed += MarkUpdates;
+        services.Store.Changed += MarkUpdates;
+        MarkUpdates();
         Root.ActualThemeChanged += (_, _) => TintCaptionButtons();
         TintCaptionButtons();
         AppWindow.Closing += OnClosing;
@@ -319,32 +322,56 @@ public sealed partial class MainWindow : Window
         Notices.Children.Insert(0, bar);
     }
 
+    /// <summary>侧边栏上的点：应用市场里装着的有更新，电教猫自己有新版本。</summary>
+    private void MarkUpdates()
+    {
+        Layout.Mark(MainLayout.Store, _services.Store.HasUpdates);
+        Layout.Mark(MainLayout.Settings, _services.Updates.Release is not null);
+    }
+
     private InfoBar? _update;
 
-    /// <summary>更新有了进展就提示一句，点按钮去「关于」；人正看着那里的更新卡片时不说，藏在托盘里时等打开再说。</summary>
+    /// <summary>更新有了进展就提示一句，要动手的都去「关于」做，那里看得到进度；人正看着那里的更新卡片时不说，藏在托盘里时等打开再说。</summary>
     private void TellUpdate()
     {
         var updates = _services.Updates;
         if (_page is SettingsPage { ShowsUpdate: true } || updates.Step is UpdateStep.Downloading or UpdateStep.Installing) CloseUpdate(); // 说的已经过时了
         if (!AppWindow.IsVisible || !updates.TakeNews() || _page is SettingsPage { ShowsUpdate: true }) return;
         CloseUpdate();
-        var version = updates.Release!.Version;
+        var (version, isNew) = (updates.Release!.Version, updates.Step == UpdateStep.Available && updates.Problem.Length == 0);
         var (severity, title, text, action, act) = (updates.Step, updates.Problem) switch
         {
             (UpdateStep.Ready, _) => (InfoBarSeverity.Success, $"{version} 已准备好", "更新时会重启电教猫。", "立即更新", updates.Install),
-            (_, "") => (InfoBarSeverity.Informational, $"有新版本 {version}", "请及时更新以体验最新功能。", "下载更新", updates.Download),
+            (_, "") => (InfoBarSeverity.Informational, $"检测到新版本: v{version}", "请及时下载更新以体验最新功能", "下载更新", updates.Download),
             var (_, problem) => (InfoBarSeverity.Error, $"{version} 没能下载", problem, "重试", (Func<Task>)updates.Download),
         };
-        var (yes, look) = (new Button { Content = action, Style = (Style)Application.Current.Resources["AccentButtonStyle"] }, new Button { Content = "查看" });
-        yes.Click += (_, _) =>
+        var yes = new Button { Content = action, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        yes.Click += (_, _) => Go();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes } };
+        if (!isNew)
+        {
+            var look = new Button { Content = "查看" };
+            look.Click += (_, _) => OpenUpdate();
+            buttons.Children.Add(look);
+        }
+        else if (UpdateNotes.Has(updates.Release))
+        {
+            var notes = new Button { Content = "更新日志" };
+            notes.Click += async (_, _) =>
+            {
+                if (await UpdateNotes.Show(Root, _services)) Go();
+            };
+            buttons.Children.Add(notes);
+        }
+        // 等人来点，不自己收起。
+        var bar = _update = new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = buttons };
+        Post(bar);
+
+        void Go()
         {
             OpenUpdate();
             _ = act();
-        };
-        look.Click += (_, _) => OpenUpdate();
-        // 等人来点，不自己收起。
-        var bar = _update = new() { Severity = severity, Title = title, Message = text, IsOpen = true, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 12), Children = { yes, look } } };
-        Post(bar);
+        }
     }
 
     private void CloseUpdate()
@@ -421,7 +448,7 @@ public sealed partial class MainWindow : Window
         return ready.Task;
     }
 
-    private bool IsAsking => VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(p => p.Child is ContentDialog);
+    private bool IsAsking => Dialogs.IsOpen(Root.XamlRoot);
 
     internal void HideToTray()
     {
@@ -499,6 +526,8 @@ public sealed partial class MainWindow : Window
         _bindings.Dispose();
         _services.Relocation.Noticed -= OnRelocation;
         _services.Updates.Changed -= TellUpdate;
+        _services.Updates.Changed -= MarkUpdates;
+        _services.Store.Changed -= MarkUpdates;
         foreach (var page in _pages.Values) (page as IDisposable)?.Dispose();
     }
 
