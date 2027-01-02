@@ -426,6 +426,16 @@ class AIAdminTest(TestCase):
         self.assertIn('name="username" value="submitted-admin"', content)
         self.assertNotIn("login-secret-must-not-echo", content)
 
+    def testEncryptionKeySurvivesALostPaddingAndAcceptsOtherRandomValues(self):
+        key = Fernet.generate_key().decode()
+        saved = Fernet(key.encode()).encrypt("密钥".encode())
+        for value in (key, key.rstrip("="), f'"{key}"', f" {key.rstrip('=')} "):
+            with self.subTest(value=value.replace(key.rstrip("="), "…")), patch.dict(os.environ, {"DJCATAI_SETTINGS_KEY": value}):
+                self.assertEqual(ai_markdown._fernet().decrypt(saved).decode(), "密钥")
+        with patch.dict(os.environ, {"DJCATAI_SETTINGS_KEY": "0123456789abcdef" * 4}):
+            other = ai_markdown._fernet().encrypt(b"secret")
+            self.assertEqual(ai_markdown._fernet().decrypt(other), b"secret")
+
     def testInvalidEncryptionKeyDoesNotPartiallySaveSettings(self):
         self._login()
         settings = self._settingsPage()
