@@ -22,6 +22,7 @@ from app.common.home_card_tasks import (
     SILENT_STARTUP_EVENT,
     normalizeHomeCardTasks,
 )
+from app.common.home_cards import ActionSequenceWorker
 from app.common.process_guard import MISSING_PROGRAM, REPEATED_EXIT
 from app.config.cfg import HOME_CARD_SCHEMA_VERSION, cfg, migrateConfig
 from app.view.components.task_picker import TouchTimePicker
@@ -807,6 +808,27 @@ class HomeCardTaskRuntimeTest(TestCase):
         execute.assert_called_once()
         quitApp.assert_called_once_with()
         self.assertTrue(self.window._resourcesShutdown)
+
+    def testFinishedWorkerIsNotDeletedWhileItIsStillNotifying(self):
+        # 关闭时的任务做完要通知两处；工作线程才通知了一处，对象就被删掉的话，电教猫收不到第二处，退不出去。
+        aliveWhenDeleted = []
+
+        class Worker(ActionSequenceWorker):
+            def _run(self):
+                self.finished.emit(self.cardId, [])
+                time.sleep(0.2)
+
+            def deleteLater(self):
+                aliveWhenDeleted.append(self._thread.is_alive())
+                super().deleteLater()
+
+        with patch("app.view.windows.main_window.ActionSequenceWorker", Worker):
+            self.window._handleHomeCardTask(custom_task())
+            deadline = time.monotonic() + 5
+            while not aliveWhenDeleted and time.monotonic() < deadline:
+                QTest.qWait(10)
+
+        self.assertEqual(aliveWhenDeleted, [False])
 
     def testCustomTaskReadsLatestActionsByStableId(self):
         task = custom_task()

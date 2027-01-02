@@ -1402,6 +1402,8 @@ class MainWindow(MSFluentWindow):
             )
             self._showHomeCardTaskError(task, "；".join(errors))
         if worker is not None:
+            # 工作线程可能还在通知下一个槽（_onQuitHomeCardTaskFinished）；这时删掉它，那一个就收不到，退不出去。
+            worker.wait()
             worker.deleteLater()
 
     def _executeHomeCard(self, key, interactive=True):
