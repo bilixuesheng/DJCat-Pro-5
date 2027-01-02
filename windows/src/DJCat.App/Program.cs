@@ -66,7 +66,8 @@ public static class Program
         Log.Info($"{Name} {Version} 启动，{Environment.OSVersion.VersionString}，数据在 {folder.Root}");
         var (silent, movedFrom) = (args.Contains("--silence"), args is [MovedFrom, var old] ? old : null);
         var ground = Prepare(folder);
-        if (movedFrom is null && ground.AntiPopupBlock.Rotate(silent)) // 刚搬完数据的有话要说，换名等下次
+        var block = ground.AntiPopupBlock;
+        if (movedFrom is null && (block.Rotate(silent) || block.Recover(silent))) // 刚搬完数据的有话要说，换名等下次
         {
             ground.File.Dispose();
             Log.Close();

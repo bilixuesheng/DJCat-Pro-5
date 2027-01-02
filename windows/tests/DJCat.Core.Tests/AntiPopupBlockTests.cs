@@ -149,6 +149,46 @@ public sealed class AntiPopupBlockTests : IDisposable
         Assert.Equal("2026-11-25", _settings.AntiPopupBlockRotatedOn.Value);
     }
 
+    [Fact]
+    public void AReplacedProgramGetsItsNameBackByItself()
+    {
+        Assert.True(Open(new JsonObject { ["enabled"] = true, ["rotatedOn"] = "2026-11-25" }, Honest).Recover(silent: true));
+        Assert.EndsWith(" SmartClass 4 1", _host.Calls.Single());
+        Assert.Equal("2026-11-25", _settings.AntiPopupBlockRotatedOn.Value);
+
+        Assert.False(Open("SmartClass 4").Recover(silent: true)); // 改好了
+        Assert.True(Open(Honest).Recover(silent: false)); // 又重装了一次
+        Assert.Equal(2, _host.Calls.Count);
+    }
+
+    [Fact]
+    public void ARenamingThatDidNotWorkIsNotRepeatedAtEveryStart()
+    {
+        Assert.Null(Open(new JsonObject { ["enabled"] = false }, Honest).Turn(true));
+        for (var start = 0; start < 2; start++)
+        {
+            var block = Open(Honest); // UAC 点了「否」，还是原来的名字
+            Assert.False(block.Recover(silent: false));
+            Assert.True(block.IsNameLost); // 请人点「立即恢复」
+        }
+        Assert.Single(_host.Calls);
+
+        Assert.Null(Open(Honest).Restore());
+        Assert.False(Open(_settings.DisguisedProductName.Value).Recover(silent: false));
+        Assert.True(Open(Honest).Recover(silent: false));
+    }
+
+    [Fact]
+    public void RecoveringNeedsTheSwitchAndTheUpdater()
+    {
+        Assert.False(Open(new JsonObject { ["enabled"] = false }, "SmartClass 4").Recover(silent: false));
+        File.Delete(Path.Combine(App, "updater.exe"));
+        Assert.False(Open(new JsonObject { ["enabled"] = true }, Honest).Recover(silent: false));
+        Assert.Empty(_host.Calls);
+        File.WriteAllText(Path.Combine(App, "updater.exe"), "");
+        Assert.True(Open(Honest).Recover(silent: false)); // 没交出去的不算试过
+    }
+
     public static TheoryData<string, string> Obstacles => new()
     {
         { "没有更新器", "找不到 updater.exe，无法改名生效。" },

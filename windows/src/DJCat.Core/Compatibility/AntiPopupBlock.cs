@@ -69,6 +69,22 @@ public sealed class AntiPopupBlock(CompatibilitySettings settings, SettingsFile 
         return Problem.Length == 0;
     }
 
+    /// <summary>
+    /// 重装之类的换掉了程序文件，伪装名没了：自己写回去再重启，不用人点。和 <see cref="Rotate"/> 一样要在启动的第一步做。
+    /// 上次交给更新器改名就没改成的（UAC 点了「否」、文件写不进去）不再试，不然每次启动都要重启一遍；那时请人点「立即恢复」。
+    /// </summary>
+    /// <param name="silent">重启回来也静默。</param>
+    /// <returns>更新器已经在等着，该马上退出了。</returns>
+    public bool Recover(bool silent)
+    {
+        if (!IsNameLost)
+        {
+            settings.AntiPopupBlockRenaming.Value = false;
+            return false;
+        }
+        return settings.AntiPopupBlock.Value && !settings.AntiPopupBlockRenaming.Value && Change(on: true, Name, silent: silent) is null;
+    }
+
     /// <summary>开或者关。自动管理时一开就换个随机的名字，不用所有电脑都一样的那个。</summary>
     public string? Turn(bool on) => Change(on, on && settings.AntiPopupBlockMode.Value == DisguiseMode.Auto ? Suggest() : Name, renamed: on);
 
@@ -81,11 +97,12 @@ public sealed class AntiPopupBlock(CompatibilitySettings settings, SettingsFile 
     private string? Change(bool on, string name, bool renamed = false, bool silent = false)
     {
         var (wasOn, old, last) = (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value, settings.AntiPopupBlockRotatedOn.Value);
-        (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value) = (on, name);
+        var renaming = settings.AntiPopupBlockRenaming.Value;
+        (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value, settings.AntiPopupBlockRenaming.Value) = (on, name, true);
         if (renamed) Remember(Today);
         if (HandOver(silent) is { } problem)
         {
-            (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value, settings.AntiPopupBlockRotatedOn.Value) = (wasOn, old, last);
+            (settings.AntiPopupBlock.Value, settings.DisguisedProductName.Value, settings.AntiPopupBlockRotatedOn.Value, settings.AntiPopupBlockRenaming.Value) = (wasOn, old, last, renaming);
             return problem;
         }
         Handed?.Invoke();

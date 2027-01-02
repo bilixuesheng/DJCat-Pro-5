@@ -95,13 +95,21 @@ internal static class DisguiseProbe
         Check("启动时和静默启动时的任务各跑一遍", (Times(started), Times(silent)) == (1, 1), $"启动时 {Times(started)} 遍，静默启动时 {Times(silent)} 遍");
         QuitFromTray(target);
 
-        // 重装换掉了程序文件：说一声，点了才重启。
+        // 重装换掉了程序文件：自己写回去再重启，静默的还静默，启动时的任务也不多跑。
         File.Copy(original, program, overwrite: true);
         target.Start("--silence");
-        Thread.Sleep(3000);
-        ui.Reopen();
+        target.Follow();
+        Thread.Sleep(5000);
+        Check("重装以后自己恢复", !target.Process.HasExited && target.Windows().Count == 0 && Product(program) == Saved("DisguisedProductName") && Times(silent) == 2, $"{Product(program)}，静默启动时 {Times(silent)} 遍");
+        QuitFromTray(target);
+
+        // 自己恢复不了的：说一声，点了再试。
+        File.Copy(original, program, overwrite: true);
+        File.Move(updater, updater + ".away");
+        ui.Start();
         ui.Find(Lost);
         ui.Save("lost");
+        File.Move(updater + ".away", updater);
         Restart("立即恢复");
         Check("名字恢复了", Product(program) == Saved("DisguisedProductName") && !ui.Exists(Lost), Product(program));
 
