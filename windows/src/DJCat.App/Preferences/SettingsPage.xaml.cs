@@ -14,7 +14,7 @@ public sealed partial class SettingsPage : Page, IReleasable, ILeveled
     private readonly Dictionary<SettingSection, double> _offsets = [];
     private Bindings _bindings = new(); // 眼下这一级的
     private readonly SettingIndex<Place> _index;
-    private readonly Dictionary<SettingItem, FrameworkElement> _cards = new(ReferenceEqualityComparer.Instance); // 眼下这一级的
+    private readonly Dictionary<object, FrameworkElement> _cards = new(ReferenceEqualityComparer.Instance); // 眼下这一级的每张卡片和通往下一级的每一行，键是它的描述
     private readonly Border _outline = new() { Style = (Style)Application.Current.Resources["OutlineStyle"], OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(200) } };
     private readonly Ticker _fade;
     private IReadOnlyList<(string Text, Place Place)> _found = [];
@@ -27,7 +27,7 @@ public sealed partial class SettingsPage : Page, IReleasable, ILeveled
     public SettingsPage()
     {
         InitializeComponent();
-        _current = SettingTree.Build(App.Services, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds));
+        _current = SettingTree.Build(App.Services, (severity, title, message, seconds) => Noticed?.Invoke(severity, title, message, seconds), Point);
         _index = new(_current.WithDescendants.SelectMany(section => section.Blocks.OfType<SettingGroup>().SelectMany(group => group.Items).Where(item => item.Title.Length > 0)
             .Select(item => new IndexedSetting<Place>(item.Title, string.Join(" › ", section.Route.Skip(1).Select(s => s.Title)), new(section, item), () => item.IsShown))).ToList());
         _fade = new(() => _outline.Opacity = 0);
@@ -55,27 +55,31 @@ public sealed partial class SettingsPage : Page, IReleasable, ILeveled
         _offsets.Remove(place.Section); // 要去的是那张卡片，不是上次停的地方
         Open(place.Section);
         var (view, card) = (_view, _cards[place.Item]);
-        if (view.IsLoaded) Outline();
+        if (view.IsLoaded) Outline(view, card, !opened);
         else view.Loaded += OnLoaded;
         return true;
 
         void OnLoaded(object sender, RoutedEventArgs e)
         {
             view.Loaded -= OnLoaded;
-            Outline();
+            Outline(view, card, !opened);
         }
+    }
 
-        void Outline()
-        {
-            view.UpdateLayout();
-            card.StartBringIntoView(new() { AnimationDesired = !opened, TargetRect = new(0, -24, card.ActualWidth, card.ActualHeight + 48) });
-            var at = card.TransformToVisual((UIElement)view.Content).TransformPoint(default);
-            (_outline.Width, _outline.Height) = (card.ActualWidth, card.ActualHeight);
-            Canvas.SetLeft(_outline, at.X);
-            Canvas.SetTop(_outline, at.Y);
-            _outline.Opacity = 1;
-            _fade.Start(TimeSpan.FromMilliseconds(1700));
-        }
+    /// <summary>指给人看眼下这一级里通往 <paramref name="section"/> 的那一行。</summary>
+    private void Point(SettingSection section) => Outline(_view, _cards[section], animate: true);
+
+    /// <summary>滚到一张卡片或者一行看得见的地方，描一圈边。</summary>
+    private void Outline(ScrollViewer view, FrameworkElement card, bool animate)
+    {
+        view.UpdateLayout();
+        card.StartBringIntoView(new() { AnimationDesired = animate, TargetRect = new(0, -24, card.ActualWidth, card.ActualHeight + 48) });
+        var at = card.TransformToVisual((UIElement)view.Content).TransformPoint(default);
+        (_outline.Width, _outline.Height) = (card.ActualWidth, card.ActualHeight);
+        Canvas.SetLeft(_outline, at.X);
+        Canvas.SetTop(_outline, at.Y);
+        _outline.Opacity = 1;
+        _fade.Start(TimeSpan.FromMilliseconds(1700));
     }
 
     /// <summary>更新卡片正开着：进展写在上面，不用另外提示。</summary>
@@ -126,7 +130,7 @@ public sealed partial class SettingsPage : Page, IReleasable, ILeveled
         foreach (var block in section.Blocks)
             column.Children.Add(block switch
             {
-                SettingEntry { Section: var child } => SettingCard.Entry(child, () => Open(child)),
+                SettingEntry { Section: var child } => _cards[child] = SettingCard.Entry(child, () => Open(child)),
                 SettingHeading heading => new TextBlock { Text = heading.Text, Margin = new(4, 16, 0, 4), Style = (Style)Application.Current.Resources["BodyStrongTextStyle"] },
                 SettingGroup { Items: [{ Details: not null } single] } => _cards[single] = SettingCard.For(single, _bindings), // 展开卡自己带底板
                 SettingGroup group => Plate(group),

@@ -25,17 +25,28 @@ internal static class UpdateProbe
         using var server = new Server(package);
         target.Server = Server.Address;
         Directory.CreateDirectory(target.Data);
-        File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "WindowTitle": "探测标题"}, "HomePage": {"SchemaVersion": 3}}""");
+        File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "WindowTitle": "探测标题"}, "HomePage": {"SchemaVersion": 3}, "Compatibility": {"AntiPopupBlock": true, "AntiPopupBlockMode": "manual", "DisguisedProductName": "SmartClass 4"}}""");
         var current = FileVersionInfo.GetVersionInfo(Path.Combine(target.Folder, "djcat.exe")).ProductVersion!.Split('+')[0];
         var ui = new Ui(target, shots, "update");
-        ui.Start();
+        target.Start();
+        ui.Follow(); // 先自己换上伪装产品名，它也要跟到新版本上
 
-        Check("启动时查到就提示", Shows($"有新版本 {Version}"));
+        Check("启动时查到就提示", Shows($"检测到新版本: v{Version}"));
         ui.Save("offered");
-        ui.Tap("查看", ControlType.Button);
-        ui.Find($"{Version} 更新了什么");
+        Check("侧边栏的「设置」上有点，「应用下载」上没有", ui.IsMarked("设置") && !ui.IsMarked("应用下载"));
+        ui.Tap("更新日志", ControlType.Button);
+        ui.Find($"发现新版本: v{Version}");
+        ui.Save("notes");
+        Check("日志比窗口长时能滚", ui.CanScroll);
+        ui.Tap("CloseButton", ControlType.Button);
+        Target.Wait("暂不更新就收起来", () => !ui.Exists($"发现新版本: v{Version}"));
+        ui.Tap("设置", ControlType.RadioButton);
+        ui.Go("关于");
         ui.Save("card");
-        ui.Tap("下载更新", ControlType.Button);
+        Check("走到更新卡片，提示就收起来", !ui.Exists($"检测到新版本: v{Version}"));
+        ui.Tap("更新日志", ControlType.Button);
+        ui.Find($"发现新版本: v{Version}");
+        ui.Tap("PrimaryButton", ControlType.Button); // 从日志里直接下载
         Target.Wait("看得到下了多少", () => Text($"正在下载 {Version}，") is not null);
         ui.Save("downloading");
         ui.Tap("取消", ControlType.Button);
@@ -64,7 +75,7 @@ internal static class UpdateProbe
         StoreServer.Compile(app, "class Guarded { static void Main() { System.Threading.Thread.Sleep(-1); } }");
         using var running = Process.Start(new ProcessStartInfo(app) { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() })!;
         ui.Tap("设置");
-        ui.Tap("关于", ControlType.Button);
+        ui.Go("关于");
         Target.Wait("又查到新版本", () => ui.Exists("下载更新"));
         // 这回 GitHub 上也有这一版：只下变了的文件，没变的（好些正开着）用硬链接。
         server.Publish(target.Folder, package);
@@ -87,6 +98,7 @@ internal static class UpdateProbe
         Console.WriteLine($"点下去到新版本打开：{clock.Elapsed.TotalSeconds:F1} 秒");
         ui.Save("updated");
         Check("换上了新版本", File.Exists(Path.Combine(target.Folder, Marker)) && !File.Exists(Path.Combine(target.Folder, "held.txt")));
+        Check("新版本也换上了伪装产品名", FileVersionInfo.GetVersionInfo(Path.Combine(target.Folder, "djcat.exe")).ProductName == "SmartClass 4" && !ui.Exists("立即恢复"));
         Check("开着的应用关掉了，装好的应用和设置都还在", running.HasExited && File.Exists(app) && $"{ui.Saved("Personalization", "WindowTitle")}" == "探测标题");
         Target.Wait("旧版本和更新包都清掉了", () => Siblings(target).Length == 0 && Leftover(target).Length == 0, 30);
         Check("还能再更新", File.Exists(Path.Combine(target.Folder, "updater.exe")));
@@ -148,7 +160,7 @@ internal static class UpdateProbe
             string sha256;
             using (var file = File.OpenRead(package)) sha256 = Convert.ToHexStringLower(SHA256.HashData(file));
             Console.WriteLine($"更新包 {new FileInfo(package).Length >> 20} MB");
-            const string notes = "> [!IMPORTANT]\n> 这一版只给探测用。\n\n### 功能更新 ✨\n\n- 「关于」里可以更新，下载时切到别的页面照样继续\n- 更新日志就写在下面\n\n### 问题修复 🐛\n\n- 修复没换成时软件不再打开的问题";
+            const string notes = "> [!IMPORTANT]\n> 这一版只给探测用。\n\n### 功能更新 ✨\n\n- 「关于」里可以更新，下载时切到别的页面照样继续\n- 更新日志点了才弹出来\n- 应用市场里有更新时，侧边栏上有个点\n- 电教猫有新版本时，「设置」上也有个点\n- 重装以后，反弹窗拦截自己恢复，不用再点一次\n\n### 问题修复 🐛\n\n- 修复没换成时软件不再打开的问题\n- 修复开机静默启动时自动任务执行两遍的问题\n- 修复右下角的提示互相顶走的问题";
             _app.MapGet("/", () => Results.Text(new JsonObject { ["latest_version"] = "5.2.9", ["update_note"] = "" }.ToJsonString(), "application/json"));
             _app.MapGet("/app-store/client-preview", () => Results.Text(new JsonObject { ["latest_version"] = Version, ["update_note"] = notes, ["url"] = $"{Address}/package.zip", ["sha256"] = sha256 }.ToJsonString(), "application/json"));
             _app.MapGet("/package.zip", () => Results.Stream(new Slow(package), "application/zip", enableRangeProcessing: true));

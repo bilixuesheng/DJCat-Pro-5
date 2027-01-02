@@ -44,7 +44,7 @@ public sealed class UpdateTests : IDisposable
 
     private UpdateApi Api(string current) => new(Http, NoMirrors, Root, current) { RetryWait = TimeSpan.Zero };
 
-    private UpdateSession Session(string current = "6.0.0-pre.1") => new(Api(current), NoMirrors, Http, new(App), _host, _messages, _time);
+    private UpdateSession Session(string current = "6.0.0-pre.1", string? disguise = null) => new(Api(current), NoMirrors, Http, new(App), _host, _messages, _time, () => disguise);
 
     private static HttpResponseMessage Json(JsonObject answer) => new(HttpStatusCode.OK) { Content = new StringContent(answer.ToJsonString()) };
     private static HttpResponseMessage Official(string version, string note = "") => Json(new() { ["latest_version"] = version, ["update_note"] = note });
@@ -123,6 +123,19 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(["close DJCat Pro", $"start updater.exe {Environment.ProcessId} {App} {Environment.ProcessPath} {staged}"], _host.Calls);
         Assert.Equal((UpdateStep.Installing, 1), (session.Step, handed));
         Assert.Empty(_messages.Asked);
+    }
+
+    [Fact]
+    public async Task TheDisguiseIsPutOnTheNewVersionToo()
+    {
+        _official = Official("6.0.1");
+        var session = Session("6.0.0", disguise: "SmartClass 4");
+        await session.Check();
+        await session.Download();
+
+        await session.Install();
+
+        Assert.EndsWith($" {Directory.GetDirectories(Path.Combine(App, "Updata")).Single()} SmartClass 4", _host.Calls.Last());
     }
 
     [Fact]

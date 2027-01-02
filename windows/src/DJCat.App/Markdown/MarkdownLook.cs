@@ -27,7 +27,7 @@ internal sealed class MarkdownLook(bool large, bool dark)
     public double Size(int heading) => (large ? s_large : s_small)[heading];
     public double LabelSize => large ? 25.33 : 12;
     public double BlockSpacing => large ? 0 : 12;
-    public Thickness Padding => new(large ? 0 : 16);
+    public Thickness Padding => new(0, 0, large ? 0 : 16, 0); // 更新日志的右边是滚动条
 
     /// <summary>大字的行距与纯文本投送相同。</summary>
     public double LineHeight(double size) => large ? Math.Round(size * 1.27) : 0;

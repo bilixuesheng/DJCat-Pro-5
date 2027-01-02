@@ -20,6 +20,7 @@ public sealed class StoreSessionTests : IDisposable, IMessages
     private readonly FakeHost _host = new();
     private readonly InstallLocation _location;
     private readonly ImageCache _images;
+    private readonly HttpClient _http;
     private readonly StoreSession _session;
     private readonly List<string> _notices = [];
     private readonly List<string> _questions = [];
@@ -36,10 +37,12 @@ public sealed class StoreSessionTests : IDisposable, IMessages
         _settings = new(_file, true);
         _data = new(_temporary.File("app"), _temporary.File("data"), false);
         _location = new(_settings.AppStore, _data.Programs);
-        var http = new HttpClient(new Server(this));
-        _images = new(_data.AppStoreCache, http, (_, _) => Task.FromResult(_goodImages));
-        _session = new(new ApplicationStore(_location, _host, "x86_64"), _location, new(http, "https://api.test/"), _images, _settings.HomePage.PinnedApplicationCards, _data.AppStoreDownloads, this);
+        _http = new(new Server(this));
+        _images = new(_data.AppStoreCache, _http, (_, _) => Task.FromResult(_goodImages));
+        _session = Session();
     }
+
+    private StoreSession Session() => new(new ApplicationStore(_location, _host, "x86_64"), _location, new(_http, "https://api.test/"), _images, _settings.HomePage.PinnedApplicationCards, _data.AppStoreDownloads, this);
 
     public void Dispose()
     {
@@ -168,6 +171,35 @@ public sealed class StoreSessionTests : IDisposable, IMessages
         await _session.Act(App, true);
         Assert.Equal("3.0.0", App.Installed!.Version);
         Assert.Contains("close demo", _host.Calls);
+    }
+
+    [Fact]
+    public async Task UpdatesAreFoundAtStartWithoutOpeningTheStore()
+    {
+        var time = new FakeTime(new(2026, 12, 24, 2, 32, 0, TimeSpan.Zero));
+        _status = HttpStatusCode.BadGateway;
+        await _session.Start(time); // 什么都没装，用不着问
+        Assert.Equal(0, time.Waiting);
+        _status = HttpStatusCode.OK;
+        await Installed();
+        Assert.False(_session.HasUpdates);
+
+        // 重新打开程序，网络还没通。
+        (_catalog, _status) = ([Packages.Json("3.0.0")], HttpStatusCode.BadGateway);
+        var images = _imageRequests;
+        using var session = Session();
+        var start = session.Start(time);
+        while (time.Waiting == 0) await Task.Delay(10);
+        Assert.False(session.HasUpdates);
+        _status = HttpStatusCode.OK;
+        time.Pass(TimeSpan.FromSeconds(30));
+        await start;
+        Assert.True(session.HasUpdates);
+        Assert.False(session.IsLoaded); // 打开页面时照常加载
+        Assert.Equal((0, images), (_notices.Count, _imageRequests)); // 不打扰人，也不下图片
+
+        await session.Act(session.Apps.Single(), true);
+        Assert.False(session.HasUpdates);
     }
 
     [Fact]

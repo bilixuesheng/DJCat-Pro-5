@@ -1,4 +1,3 @@
-using DJCat.App.Markdown;
 using DJCat.App.Shell;
 using DJCat.Core.Storage;
 using DJCat.Core.Update;
@@ -8,21 +7,22 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DJCat.App.Preferences;
 
-/// <summary>「关于」最上面的一张：版权和版本、有没有新的、更新了什么，下载和安装也在这里。状态都在 <see cref="UpdateSession"/>，页面换了照样在下。</summary>
+/// <summary>「关于」最上面的一张：版权和版本、有没有新的，下载和安装也在这里；更新日志点了才弹出来（<see cref="UpdateNotes"/>）。状态都在 <see cref="UpdateSession"/>，页面换了照样在下。</summary>
 internal static class UpdateCard
 {
-    public static SettingItem For(Services services) => SettingItem.Drawn("检查更新", bindings => Build(services.Updates, services.Folder.Root, bindings));
+    public static SettingItem For(Services services) => SettingItem.Drawn("检查更新", bindings => Build(services, bindings));
 
-    private static StackPanel Build(UpdateSession updates, string root, Bindings bindings)
+    private static StackPanel Build(Services services, Bindings bindings)
     {
-        var button = new Button();
-        var card = new SettingCard("INFO", Program.Name, "", button);
+        var (updates, button, notes) = (services.Updates, new Button(), new Button { Content = "更新日志" });
+        var card = new SettingCard("INFO", Program.Name, "", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { notes, button } });
         var bar = new ProgressBar { Margin = new(48, 0, 16, 16) };
         AutomationProperties.SetName(bar, "更新进度");
-        var notes = new StackPanel { Margin = new(48, 0, 16, 16), Spacing = 4, Visibility = Visibility.Collapsed }; // 空着也会占它的外边距
-        var pictures = new Pictures(root);
-        Release? written = null;
 
+        notes.Click += async (_, _) =>
+        {
+            if (await UpdateNotes.Show(card, services)) _ = updates.Download();
+        };
         button.Click += (_, _) => _ = updates.Step switch
         {
             UpdateStep.Available => updates.Download(),
@@ -31,14 +31,10 @@ internal static class UpdateCard
             _ => updates.Check(),
         };
         updates.Changed += Refresh;
-        bindings.OnDispose(() =>
-        {
-            updates.Changed -= Refresh;
-            pictures.Dispose();
-        });
+        bindings.OnDispose(() => updates.Changed -= Refresh);
         bindings.Shown += Refresh; // 「今天」过了零点就不是今天了
         Refresh();
-        return new() { Children = { card, bar, notes } };
+        return new() { Children = { card, bar } };
 
         Task Cancel()
         {
@@ -84,14 +80,7 @@ internal static class UpdateCard
             };
             bar.Visibility = working ? Visibility.Visible : Visibility.Collapsed;
             (bar.IsIndeterminate, bar.Value) = (working && percent == 0, percent);
-
-            if (written == updates.Release) return;
-            written = updates.Release;
-            notes.Children.Clear();
-            notes.Visibility = written is { Notes.Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-            if (written is not { Notes.Length: > 0 }) return;
-            notes.Children.Add(new TextBlock { Text = $"{version} 更新了什么", Style = (Style)Application.Current.Resources["BodyStrongTextStyle"] });
-            notes.Children.Add(new MarkdownView(written.Notes, pictures));
+            notes.Visibility = UpdateNotes.Has(updates.Release) ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

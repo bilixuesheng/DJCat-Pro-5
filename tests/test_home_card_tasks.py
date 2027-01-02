@@ -22,6 +22,7 @@ from app.common.home_card_tasks import (
     SILENT_STARTUP_EVENT,
     normalizeHomeCardTasks,
 )
+from app.common.home_cards import ActionSequenceWorker
 from app.common.process_guard import MISSING_PROGRAM, REPEATED_EXIT
 from app.config.cfg import HOME_CARD_SCHEMA_VERSION, cfg, migrateConfig
 from app.view.components.task_picker import TouchTimePicker
@@ -560,6 +561,7 @@ class HomeCardTaskRuntimeTest(TestCase):
             patch("app.view.windows.main_window.SystemTrayIcon"),
         ):
             self.window = MainWindow(isSilent=True)
+            QApplication.processEvents()
 
     def tearDown(self):
         self.window.tray = None
@@ -688,6 +690,7 @@ class HomeCardTaskRuntimeTest(TestCase):
             ):
                 window = MainWindow(isSilent=isSilent)
                 try:
+                    QApplication.processEvents()
                     self.assertEqual(
                         [call.args[0] for call in runTasks.call_args_list],
                         expected,
@@ -696,6 +699,28 @@ class HomeCardTaskRuntimeTest(TestCase):
                     window.tray = None
                     window._shutdownResources()
                     window.deleteLater()
+
+    def testRestartToRenameLeavesApplicationEventsToTheNextProcess(self):
+        # 自动换伪装产品名到了日子：这个进程马上退出重启，启动时的任务由重启回来的那个做，不做两遍。
+        with (
+            patch.object(MainWindow, "_startMachineRegistration"),
+            patch.object(MainWindow, "checkForUpdates"),
+            patch.object(
+                MainWindow,
+                "_maybeAutoRotateDisguise",
+                lambda window: window._shutdownResources(),
+            ),
+            patch.object(MainWindow, "_runApplicationHomeCardTasks") as runTasks,
+            patch("app.view.windows.main_window.SystemTrayIcon"),
+        ):
+            window = MainWindow(isSilent=True)
+            try:
+                QApplication.processEvents()
+                runTasks.assert_not_called()
+            finally:
+                window.tray = None
+                window._shutdownResources()
+                window.deleteLater()
 
     def testCloseTaskSkipsUnopenedFeatureWithoutLoadingItsPage(self):
         task = existing_task()
@@ -783,6 +808,27 @@ class HomeCardTaskRuntimeTest(TestCase):
         execute.assert_called_once()
         quitApp.assert_called_once_with()
         self.assertTrue(self.window._resourcesShutdown)
+
+    def testFinishedWorkerIsNotDeletedWhileItIsStillNotifying(self):
+        # 关闭时的任务做完要通知两处；工作线程才通知了一处，对象就被删掉的话，电教猫收不到第二处，退不出去。
+        aliveWhenDeleted = []
+
+        class Worker(ActionSequenceWorker):
+            def _run(self):
+                self.finished.emit(self.cardId, [])
+                time.sleep(0.2)
+
+            def deleteLater(self):
+                aliveWhenDeleted.append(self._thread.is_alive())
+                super().deleteLater()
+
+        with patch("app.view.windows.main_window.ActionSequenceWorker", Worker):
+            self.window._handleHomeCardTask(custom_task())
+            deadline = time.monotonic() + 5
+            while not aliveWhenDeleted and time.monotonic() < deadline:
+                QTest.qWait(10)
+
+        self.assertEqual(aliveWhenDeleted, [False])
 
     def testCustomTaskReadsLatestActionsByStableId(self):
         task = custom_task()

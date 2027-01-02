@@ -61,16 +61,6 @@ internal sealed class LiveConversion
         _box.Select(_box.Text.Length, 0);
         _box.IsReadOnly = true;
         _arrived.Clear();
-        Scroller(_box)?.ChangeView(null, double.MaxValue, null, true);
-    }
-
-    private static ScrollViewer? Scroller(DependencyObject parent)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if ((child as ScrollViewer ?? Scroller(child)) is { } found) return found;
-        }
-        return null;
+        Visuals.Find<ScrollViewer>(_box)?.ChangeView(null, double.MaxValue, null, true);
     }
 }

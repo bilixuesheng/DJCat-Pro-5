@@ -22,7 +22,7 @@ internal static class PressProbe
         ui.Tap("设置", ControlType.RadioButton);
         foreach (var isTouch in new[] { false, true })
         {
-            ui.Tap("个性化", ControlType.Button);
+            ui.Go("个性化");
             ui.Tap("外观", ControlType.Button);
             ui.Find("应用主题");
             Thread.Sleep(1000);

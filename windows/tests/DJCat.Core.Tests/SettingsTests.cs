@@ -38,7 +38,7 @@ public sealed class SettingsTests : IDisposable
                 // null 是“还没迁移”，Pro 6 用 IsStored 表示。
                 if (key != ("Personalization", "HasCustomThemeColor")) Assert.True(Same(item["default"], setting!.StoredDefault), $"{key}: {item["default"]} != {setting.StoredDefault}");
             }
-            Assert.Empty(ours.Keys);
+            Assert.Equal([("Compatibility", "AntiPopupBlockRenaming")], ours.Keys); // 只有它是 Pro 5 没有的
         }
     }
 

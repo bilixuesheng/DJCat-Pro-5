@@ -1,0 +1,1141 @@
+{
+ "honest": "电教猫 Pro",
+ "plans": [
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": false,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-26",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-25",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-24",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2026-10-01",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 1,
+   "rotatedOn": "2027-01-01",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-24",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2026-10-01",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 3,
+   "rotatedOn": "2027-01-01",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2026-10-01",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "auto",
+   "days": 30,
+   "rotatedOn": "2027-01-01",
+   "rotates": true,
+   "baseline": "2026-11-27"
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 1,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 3,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "garbage",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-27",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-26",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-25",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-24",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-11-24T08:00:00",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2026-10-01",
+   "rotates": false,
+   "baseline": null
+  },
+  {
+   "enabled": true,
+   "mode": "manual",
+   "days": 30,
+   "rotatedOn": "2027-01-01",
+   "rotates": false,
+   "baseline": null
+  }
+ ],
+ "names": [
+  {
+   "enabled": false,
+   "name": "SmartClass 4",
+   "current": "SmartClass 4",
+   "isLost": true
+  },
+  {
+   "enabled": false,
+   "name": "SmartClass 4",
+   "current": "DJCat Pro",
+   "isLost": true
+  },
+  {
+   "enabled": false,
+   "name": "SmartClass 4",
+   "current": "电教猫 Pro",
+   "isLost": false
+  },
+  {
+   "enabled": false,
+   "name": "SmartClass 4",
+   "current": null,
+   "isLost": false
+  },
+  {
+   "enabled": false,
+   "name": "",
+   "current": "SmartClass 4",
+   "isLost": true
+  },
+  {
+   "enabled": false,
+   "name": "",
+   "current": "DJCat Pro",
+   "isLost": true
+  },
+  {
+   "enabled": false,
+   "name": "",
+   "current": "电教猫 Pro",
+   "isLost": false
+  },
+  {
+   "enabled": false,
+   "name": "",
+   "current": null,
+   "isLost": false
+  },
+  {
+   "enabled": false,
+   "name": " SmartClass 4 ",
+   "current": "SmartClass 4",
+   "isLost": true
+  },
+  {
+   "enabled": false,
+   "name": " SmartClass 4 ",
+   "current": "DJCat Pro",
+   "isLost": true
+  },
+  {
+   "enabled": false,
+   "name": " SmartClass 4 ",
+   "current": "电教猫 Pro",
+   "isLost": false
+  },
+  {
+   "enabled": false,
+   "name": " SmartClass 4 ",
+   "current": null,
+   "isLost": false
+  },
+  {
+   "enabled": true,
+   "name": "SmartClass 4",
+   "current": "SmartClass 4",
+   "isLost": false
+  },
+  {
+   "enabled": true,
+   "name": "SmartClass 4",
+   "current": "DJCat Pro",
+   "isLost": true
+  },
+  {
+   "enabled": true,
+   "name": "SmartClass 4",
+   "current": "电教猫 Pro",
+   "isLost": true
+  },
+  {
+   "enabled": true,
+   "name": "SmartClass 4",
+   "current": null,
+   "isLost": false
+  },
+  {
+   "enabled": true,
+   "name": "",
+   "current": "SmartClass 4",
+   "isLost": true
+  },
+  {
+   "enabled": true,
+   "name": "",
+   "current": "DJCat Pro",
+   "isLost": false
+  },
+  {
+   "enabled": true,
+   "name": "",
+   "current": "电教猫 Pro",
+   "isLost": true
+  },
+  {
+   "enabled": true,
+   "name": "",
+   "current": null,
+   "isLost": false
+  },
+  {
+   "enabled": true,
+   "name": " SmartClass 4 ",
+   "current": "SmartClass 4",
+   "isLost": false
+  },
+  {
+   "enabled": true,
+   "name": " SmartClass 4 ",
+   "current": "DJCat Pro",
+   "isLost": true
+  },
+  {
+   "enabled": true,
+   "name": " SmartClass 4 ",
+   "current": "电教猫 Pro",
+   "isLost": true
+  },
+  {
+   "enabled": true,
+   "name": " SmartClass 4 ",
+   "current": null,
+   "isLost": false
+  }
+ ],
+ "customs": [
+  {
+   "text": "SmartClass 4",
+   "name": "SmartClass 4"
+  },
+  {
+   "text": "  SmartClass 4\t",
+   "name": "SmartClass 4"
+  },
+  {
+   "text": "",
+   "name": null
+  },
+  {
+   "text": "   ",
+   "name": null
+  },
+  {
+   "text": "电教猫 Pro",
+   "name": null
+  },
+  {
+   "text": " 电教猫 Pro ",
+   "name": null
+  },
+  {
+   "text": "课堂助手",
+   "name": "课堂助手"
+  },
+  {
+   "text": "DJCat Pro",
+   "name": "DJCat Pro"
+  }
+ ],
+ "tips": [
+  {
+   "enabled": false,
+   "forever": false,
+   "now": false,
+   "shown": true
+  },
+  {
+   "enabled": false,
+   "forever": false,
+   "now": true,
+   "shown": false
+  },
+  {
+   "enabled": false,
+   "forever": true,
+   "now": false,
+   "shown": false
+  },
+  {
+   "enabled": false,
+   "forever": true,
+   "now": true,
+   "shown": false
+  },
+  {
+   "enabled": true,
+   "forever": false,
+   "now": false,
+   "shown": false
+  },
+  {
+   "enabled": true,
+   "forever": false,
+   "now": true,
+   "shown": false
+  },
+  {
+   "enabled": true,
+   "forever": true,
+   "now": false,
+   "shown": false
+  },
+  {
+   "enabled": true,
+   "forever": true,
+   "now": true,
+   "shown": false
+  }
+ ],
+ "words": [
+  [
+   "Smart",
+   "Daily",
+   "Bright",
+   "Campus",
+   "Classroom",
+   "Easy",
+   "Quick",
+   "Prime",
+   "Clear",
+   "Focus",
+   "Active",
+   "Simple",
+   "Open",
+   "Study",
+   "Neat"
+  ],
+  [
+   "Class",
+   "Teach",
+   "Board",
+   "Desk",
+   "Study",
+   "Learn",
+   "Lesson",
+   "Screen",
+   "Note",
+   "Slate"
+  ],
+  [
+   "Helper",
+   "Assistant",
+   "Tool",
+   "Box",
+   "Hub",
+   "Mate",
+   "Pro",
+   "Kit",
+   "Suite"
+  ]
+ ]
+}

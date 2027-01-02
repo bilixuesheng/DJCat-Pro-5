@@ -41,6 +41,7 @@ internal sealed class Morph
         _compositor = _clipper.Compositor;
         _m = _compositor.CreatePropertySet();
         _m.InsertScalar("T", 1);
+        _m.InsertScalar("Drawn", 0);
         Insert(default, default); // 表达式用到的值要先在，否则一启动就报参数错误
         _move = Expression($"Vector3({X}, {Y}, 0)", "Translation");
 
@@ -81,9 +82,24 @@ internal sealed class Morph
         _clipper.Clip = round ? _clip : null;
     }
 
-    /// <summary>开始变。两张面都已经排好版；<paramref name="to"/> 叠在上面淡入。</summary>
-    /// <param name="ended">动画走完，外形停在终点；调用方接着用 <see cref="Rest"/> 收尾。</param>
-    public void Start(CardShape start, Face from, CardShape end, Face to, TimeSpan duration, bool slowAtBothEnds, Action ended)
+    /// <summary>
+    /// 动画要用的裁剪和阴影先用看不出来的样子画上，等合成器真的画过一遍。数界面线程的帧数不算：合成器第一次画它们会停顿，
+    /// 停得比动画还长的时候，中间几帧就全没了。
+    /// </summary>
+    public Task Prepare(CardShape start)
+    {
+        var drawn = start with { Radius = Math.Max(start.Radius, 0.1), Shadow = Math.Max(start.Shadow, 1 / 256.0) }; // 没有圆角的按矩形裁，完全透明的不画
+        Insert(drawn, drawn);
+        _clipper.Clip = _clip;
+        var blink = _compositor.CreateScalarKeyFrameAnimation(); // 走完就是画过了
+        blink.Duration = TimeSpan.FromMilliseconds(1);
+        blink.InsertKeyFrame(0, 0);
+        blink.InsertKeyFrame(1, 1);
+        return Play("Drawn", blink);
+    }
+
+    /// <summary>变过去，走完时外形停在终点；调用方接着用 <see cref="Rest"/> 收尾。两张面都已经排好版；<paramref name="to"/> 叠在上面淡入。</summary>
+    public Task Start(CardShape start, Face from, CardShape end, Face to, TimeSpan duration, bool slowAtBothEnds)
     {
         _m.InsertScalar("T", 0);
         Insert(start, end);
@@ -102,10 +118,17 @@ internal sealed class Morph
         progress.InsertKeyFrame(0, 0);
         if (slowAtBothEnds) progress.InsertKeyFrame(0.5f, 0.5f, easeIn);
         progress.InsertKeyFrame(1, 1, easeOut);
+        return Play("T", progress);
+    }
+
+    private Task Play(string property, CompositionAnimation animation)
+    {
+        var ended = new TaskCompletionSource();
         var batch = _compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-        batch.Completed += (_, _) => ended();
-        _m.StartAnimation("T", progress);
+        batch.Completed += (_, _) => ended.SetResult();
+        _m.StartAnimation(property, animation);
         batch.End();
+        return ended.Task;
     }
 
     /// <summary>一张面：排好版的元素和它的尺寸。会缩放的铺满卡片再居中；不缩放的（Floating Button）只居中。</summary>

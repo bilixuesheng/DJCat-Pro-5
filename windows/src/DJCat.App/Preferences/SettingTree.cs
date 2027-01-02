@@ -13,10 +13,12 @@ internal static class SettingTree
 {
     public const string About = "关于";
 
-    public static SettingSection Build(Services services, Notice notify)
+    /// <param name="point">滚到根页上的这一行，描一圈边。</param>
+    public static SettingSection Build(Services services, Notice notify, Action<SettingSection> point)
     {
         var settings = services.Settings;
-        var root = new SettingSection("设置");
+        SettingSection? antiPopupBlock = null;
+        var root = new SettingSection("设置").Own(_ => AntiPopupBlockCards.Tip(services.AntiPopupBlock, () => point(antiPopupBlock!)));
         AddProjection(root, services);
         AddCountdown(root, services);
         AddClock(root, services);
@@ -27,6 +29,7 @@ internal static class SettingTree
         AddBanner(personalization, services);
         TrayCards.AddTo(personalization, services, notify);
         SoftwareCards.AddTo(root, settings, services.Keeper, services.Relocation, notify);
+        antiPopupBlock = AntiPopupBlockCards.AddTo(root, services.AntiPopupBlock, notify);
         root.Add(new(About, "INFO", "版本、支持和项目相关信息")).Cards(
             UpdateCard.For(services),
             new SettingItem("PROJECTOR", "了解作者", "发现更多 XUESHENG 的作品", _ => new HyperlinkButton { Content = "打开作者的个人空间", NavigateUri = new("https://space.bilibili.com/1956850051") }),

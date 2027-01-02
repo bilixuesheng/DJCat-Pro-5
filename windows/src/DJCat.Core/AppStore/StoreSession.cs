@@ -50,6 +50,9 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
     /// <summary>有应用正在下载、安装、卸载或打开。</summary>
     public bool IsWorking => _jobs.Count > 0;
 
+    /// <summary>装着的应用里有能更新的。</summary>
+    public bool HasUpdates => Apps.Any(a => a.HasUpdate);
+
     /// <summary>有安装包正在下载或安装。</summary>
     public bool IsTransferring => _jobs.Values.Any(j => j.Work is AppWork.Downloading or AppWork.Installing);
 
@@ -62,6 +65,37 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
 
     // ---- 目录 ----
 
+    /// <summary>
+    /// 程序启动时：装着应用就看一眼目录，好知道有没有更新；没网时隔一阵再试，直到查成或退出。
+    /// 没成也不打扰人。目录里的图片等打开页面再下。
+    /// </summary>
+    public async Task Start(TimeProvider time)
+    {
+        try { await Retry.Until("检查应用更新", Look, time, _stop.Token); }
+        catch (OperationCanceledException) { }
+
+        async Task<bool> Look()
+        {
+            if (IsLoaded || await Task.Run(() => store.Installed().Count) == 0) return true;
+            try { await Read(); }
+            catch (Exception e) when (!_stop.IsCancellationRequested)
+            {
+                Log.Warn($"没能读到应用目录：{e.Message}");
+                return false;
+            }
+            await Reload();
+            return true;
+        }
+    }
+
+    private async Task Read()
+    {
+        var payload = await api.Catalog(_stop.Token);
+        var catalog = payload["apps"]!.AsArray();
+        await Task.Run(() => store.SyncManifests(catalog));
+        (_catalog, Advertisements) = (catalog, Advertisement.ReadAll(payload["ads"]));
+    }
+
     /// <param name="report">加载完说一声有几个更新。</param>
     public async Task Load(bool report = false)
     {
@@ -70,10 +104,8 @@ public sealed class StoreSession(ApplicationStore store, InstallLocation locatio
         Changed?.Invoke();
         try
         {
-            var payload = await api.Catalog(_stop.Token);
-            var catalog = payload["apps"]!.AsArray();
-            await Task.Run(() => store.SyncManifests(catalog));
-            (_catalog, Advertisements, IsLoaded) = (catalog, Advertisement.ReadAll(payload["ads"]), true);
+            await Read();
+            IsLoaded = true;
         }
         catch (Exception e)
         {

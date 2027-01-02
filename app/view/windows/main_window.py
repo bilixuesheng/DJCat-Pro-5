@@ -680,8 +680,8 @@ class MainWindow(MSFluentWindow):
             )
 
         self._checkAntiPopupBlockAtStartup()
-        # 自动管理到点时静默换名并重启；放进事件循环里做，这样退出重启走得干净。
-        QTimer.singleShot(0, self, self._maybeAutoRotateDisguise)
+        # 放进事件循环里做，这样换名要退出重启时走得干净。
+        QTimer.singleShot(0, self, self._finishStartup)
 
         if cfg.checkUpdateAtStartUp.value:
             self.checkForUpdates(manual=False)
@@ -702,8 +702,14 @@ class MainWindow(MSFluentWindow):
         if isSilent:
             self.processGuard.holdLaunches(STARTUP_HOLD_SECONDS)
         self.processGuard.start()
+
+    def _finishStartup(self):
+        # 先看要不要换名重启：重启回来会再派发一次启动事件，这里先派发就做了两遍。
+        self._maybeAutoRotateDisguise()
+        if self._resourcesShutdown:
+            return
         self._runApplicationHomeCardTasks(APPLICATION_STARTUP_EVENT)
-        if isSilent:
+        if self._isSilent:
             self._runApplicationHomeCardTasks(SILENT_STARTUP_EVENT)
 
     def _cleanupPastedImages(self):
@@ -1396,6 +1402,8 @@ class MainWindow(MSFluentWindow):
             )
             self._showHomeCardTaskError(task, "；".join(errors))
         if worker is not None:
+            # 工作线程可能还在通知下一个槽（_onQuitHomeCardTaskFinished）；这时删掉它，那一个就收不到，退不出去。
+            worker.wait()
             worker.deleteLater()
 
     def _executeHomeCard(self, key, interactive=True):

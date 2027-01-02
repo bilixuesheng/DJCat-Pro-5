@@ -164,6 +164,8 @@ public sealed class CompatibilitySettings(SettingsFile file)
     public Setting<DisguiseMode> AntiPopupBlockMode { get; } = file.Choice(Group, "AntiPopupBlockMode", DisguiseMode.Auto, (DisguiseMode.Auto, "auto"), (DisguiseMode.Manual, "manual"));
     public Setting<int> AntiPopupBlockRotateDays { get; } = file.Whole(Group, "AntiPopupBlockRotateDays", 3, 1, 30);
     public Setting<string> AntiPopupBlockRotatedOn { get; } = file.Text(Group, "AntiPopupBlockRotatedOn");
+    /// <summary>交给更新器改名了，还没见到改好的名字。Pro 5 没有这一项。</summary>
+    public Setting<bool> AntiPopupBlockRenaming { get; } = file.Flag(Group, "AntiPopupBlockRenaming", false);
 }
 
 public sealed class HomePageSettings(SettingsFile file)

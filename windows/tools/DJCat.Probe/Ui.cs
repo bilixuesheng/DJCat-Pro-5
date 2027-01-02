@@ -59,6 +59,9 @@ internal sealed class Ui(Target target, string shots, string prefix)
 
     public bool Exists(string name) => AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name)) is not null;
 
+    /// <summary>侧边栏的这一项上有表示有更新的点。</summary>
+    public bool IsMarked(string name) => Find(name, ControlType.RadioButton).Current.ItemStatus == "有更新";
+
     public void Tap(string name, ControlType? type = null)
     {
         Find(name, type); // 先等它出来再等画面停：刚打开的页面还在推移
@@ -96,7 +99,20 @@ internal sealed class Ui(Target target, string shots, string prefix)
         Thread.Sleep(300);
     }
 
-    public ToggleState Toggle(string name) => ((TogglePattern)Find(name, ControlType.Button).GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState;
+    /// <summary>滚到露出来再点：进设置的下一级、从主页打开一张卡片。</summary>
+    public void Go(string button)
+    {
+        Reveal(button);
+        Tap(button, ControlType.Button);
+    }
+
+    public ToggleState Toggle(string name) => Switch(name).Current.ToggleState;
+
+    /// <summary>拨一下开关。</summary>
+    public void Flip(string name) => Switch(name).Toggle();
+
+    /// <summary>按名字找开关；面包屑可能和它同名，也算按钮。</summary>
+    private TogglePattern Switch(string name) => (TogglePattern)Target.Wait($"开关“{name}”", () => AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty, true)))).GetCurrentPattern(TogglePattern.Pattern);
 
     public void Type(string box, string text) => ((ValuePattern)Find(box, ControlType.Edit).GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
 
