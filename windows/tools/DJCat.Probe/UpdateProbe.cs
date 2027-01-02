@@ -43,6 +43,7 @@ internal static class UpdateProbe
         ui.Tap("设置", ControlType.RadioButton);
         ui.Go("关于");
         ui.Save("card");
+        Check("走到更新卡片，提示就收起来", !ui.Exists($"检测到新版本: v{Version}"));
         ui.Tap("更新日志", ControlType.Button);
         ui.Find($"发现新版本: v{Version}");
         ui.Tap("PrimaryButton", ControlType.Button); // 从日志里直接下载

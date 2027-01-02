@@ -236,6 +236,7 @@ public sealed partial class MainWindow : Window
             case SettingsPage settings:
                 settings.Noticed += Notify;
                 settings.LevelChanged += ShowBack;
+                settings.LevelChanged += TellUpdate; // 走到更新卡片那里，提示就重复了
                 break;
             case ProjectionEditor editor:
                 editor.Submitted += snapshot => ProjectionRequested?.Invoke(snapshot);
