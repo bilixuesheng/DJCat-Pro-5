@@ -477,7 +477,7 @@ public sealed partial class MainWindow : Window
         _isStarted = true;
         var window = WindowNative.GetWindowHandle(this);
         WindowCloak.Set(window, true); // 启动屏自己画出来以前，窗口是一片白
-        await Task.WhenAny(Covered(), Task.Delay(1000)); // 不管怎样都要让人看见
+        await Task.WhenAny(Covered(), Task.Delay(5000)); // 不管怎样都要让人看见；慢的电脑画出来要一秒多，等短了露出来的是没有图标的空窗口
         WindowCloak.Set(window, false);
         await Drawn();
         if (Content is null) return; // 还没打开完就退出了
