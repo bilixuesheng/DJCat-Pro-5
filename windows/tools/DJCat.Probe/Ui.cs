@@ -49,10 +49,20 @@ internal sealed class Ui(Target target, string shots, string prefix)
     public AutomationElement Find(string name, ControlType? type = null) => Target.Find(Window, name, type);
 
     /// <summary>键盘焦点在一个输入框里。</summary>
-    public static bool IsTyping => AutomationElement.FocusedElement?.Current.ControlType == ControlType.Edit;
+    public static bool IsTyping => Focus(f => f.Current.ControlType) == ControlType.Edit;
 
     /// <summary>键盘焦点在谁身上。</summary>
-    public static string? Focused => AutomationElement.FocusedElement?.Current.Name;
+    public static string? Focused => Focus(f => f.Current.Name);
+
+    /// <summary>下拉框正收起来、窗口正关掉时，问到的那一个可能刚好没了，等它落到下一个身上再问。</summary>
+    private static T? Focus<T>(Func<AutomationElement, T> ask) where T : class
+    {
+        for (var i = 0; ; i++)
+        {
+            try { return AutomationElement.FocusedElement is { } focused ? ask(focused) : null; }
+            catch (ElementNotAvailableException) when (i < 20) { Thread.Sleep(100); }
+        }
+    }
 
     /// <summary>窗口里看得见以这几个字开头的一段文字。</summary>
     public bool Says(string start) => AutomationElement.FromHandle(Window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Any(t => t.Current.Name.StartsWith(start));

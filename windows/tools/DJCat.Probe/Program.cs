@@ -19,6 +19,7 @@ using var watchdog = new Timer(_ =>
 {
     "tour" => 420, // 每一页都拍，平常就要五分钟
     "data" or "auto" or "shutdown" or "tray" or "fonts" or "update" or "disguise" => 300,
+    "home" => 240, // 读系统图标那一步可能要多等一分钟
     "release" or "measure" => 1200,
     _ => 150,
 }), Timeout.InfiniteTimeSpan);
