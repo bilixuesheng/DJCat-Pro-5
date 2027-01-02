@@ -21,7 +21,7 @@ internal static class UpdateNotes
         var dialog = new AppDialog(owner)
         {
             Title = $"发现新版本: v{release.Version}",
-            Content = new ScrollViewer { Padding = new(0, 0, 16, 0), Content = new MarkdownView(release.Notes, pictures) }, // 自己滚，标题留在原处
+            Content = new ScrollViewer { Content = new MarkdownView(release.Notes, pictures) }, // 自己滚，标题留在原处
             CloseButtonText = "关闭",
         };
         if (updates.Step == UpdateStep.Available) (dialog.PrimaryButtonText, dialog.CloseButtonText, dialog.DefaultButton) = ("下载更新", "暂不更新", ContentDialogButton.Primary);
