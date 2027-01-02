@@ -32,10 +32,10 @@ except ImportError:  # Windows：只在本地开发和测试时出现
     import msvcrt
 
 try:
-    from .job_progress import JobProgress, describe, readState, writeState
+    from .job_progress import JobProgress, clearState, describe, readState, writeState
     from .version import SERVER_COMMIT, SERVER_VERSION
 except ImportError:
-    from job_progress import JobProgress, describe, readState, writeState
+    from job_progress import JobProgress, clearState, describe, readState, writeState
     from version import SERVER_COMMIT, SERVER_VERSION
 
 REPOSITORY = "bilixuesheng/DJCat-Pro-5"
@@ -289,7 +289,7 @@ class ServerUpdater:
         return state
 
     def forgetProgress(self):
-        self._progressPath().unlink(missing_ok=True)
+        clearState(self._progressPath())
 
     def apply(self, version, commit, started=lambda: None):
         """装上管理员确认过的那个提交：它必须在 main 上，并带着更高的 Server Version。"""

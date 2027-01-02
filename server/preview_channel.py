@@ -27,10 +27,10 @@ from cryptography.fernet import InvalidToken
 from flask import Blueprint, abort, jsonify, render_template, request
 
 try:
-    from .job_progress import JobProgress, describe, readState
+    from .job_progress import JobProgress, clearState, describe, readState
     from .server_update import REPOSITORY
 except ImportError:
-    from job_progress import JobProgress, describe, readState
+    from job_progress import JobProgress, clearState, describe, readState
     from server_update import REPOSITORY
 
 # 仓库写死、不做成可配置，理由与 Server Update 相同：后台密码泄露时换不了更新来源。
@@ -268,7 +268,7 @@ class PreviewChannel:
                 raise PreviewSyncError(str(error)) from error
             finally:
                 # 结果先记下、锁后放开：页面看到进度没了的时候，结果一定已经在了。
-                self._progressPath().unlink(missing_ok=True)
+                clearState(self._progressPath())
 
     def progress(self):
         """进行中的同步走到哪了；没有在同步时为 None。"""
@@ -280,7 +280,7 @@ class PreviewChannel:
                 return state
             if self._progressPath().exists():
                 # 进程中途没了，没来得及记结果。checked_at 不动，到点照常再来。
-                self._progressPath().unlink(missing_ok=True)
+                clearState(self._progressPath())
                 status = {**(self.status() or {}), "ok": False, "message": "上次同步没有做完，服务中途重启过"}
                 self._write(_STATUS_KEY, json.dumps(status, ensure_ascii=False))
         return None

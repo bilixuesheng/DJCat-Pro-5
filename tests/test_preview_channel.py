@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import re
 import tempfile
 import threading
@@ -279,6 +280,29 @@ class PreviewChannelTest(TestCase):
         )
         self.assertTrue(seen[-1]["detail"].startswith("第 3 步，共 3 步 · "))
         self.assertIsNone(self.channel.progress())
+
+    def testAProgressFileOpenElsewhereIsClearedAMomentLater(self):
+        # Windows 上页面正在读它时删不掉；没等的话，做完的同步会被当成中途没了。
+        self.web.publish("v6.0.0-pre.1")
+        refusals = {"replace": 2, "unlink": 2}
+
+        def refuseFirst(name, action):
+            def attempt(*args, **kwargs):
+                if refusals[name]:
+                    refusals[name] -= 1
+                    raise PermissionError(32, "being used by another process")
+                return action(*args, **kwargs)
+
+            return attempt
+
+        with (
+            patch.object(job_progress.os, "replace", refuseFirst("replace", os.replace)),
+            patch.object(Path, "unlink", refuseFirst("unlink", Path.unlink)),
+        ):
+            self.assertEqual(self.channel.sync(), "已公布 6.0.0-pre.1")
+        self.assertEqual(refusals, {"replace": 0, "unlink": 0})
+        self.assertIsNone(self.channel.progress())
+        self.assertTrue(self.channel.status()["ok"])
 
     def testASyncKilledHalfwayIsReportedAndDoesNotLookBusy(self):
         self.channel.sync()

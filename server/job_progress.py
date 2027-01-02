@@ -3,6 +3,7 @@
 import json
 import os
 import time
+from contextlib import suppress
 
 _WRITE_INTERVAL = 0.5
 
@@ -32,21 +33,34 @@ class JobProgress:
         writeState(self._path, self._state)
 
 
+def _patiently(action):
+    """Windows 上别人正开着这个文件的那一瞬间，换不掉、删不掉也读不了，等一下就好。"""
+    for _ in range(20):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(0.01)
+    return action()
+
+
 def writeState(path, state):
     """进度写不下去（磁盘满了之类）不该打断正事。"""
     temporary = path.with_name(f"{path.name}.tmp")
-    try:
+    with suppress(OSError):
         temporary.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-        os.replace(temporary, path)
-    except OSError:
-        pass
+        _patiently(lambda: os.replace(temporary, path))
 
 
 def readState(path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(_patiently(lambda: path.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return None
+
+
+def clearState(path):
+    with suppress(OSError):
+        _patiently(lambda: path.unlink(missing_ok=True))
 
 
 def describe(state):
