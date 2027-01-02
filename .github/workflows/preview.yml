@@ -65,48 +65,7 @@ jobs:
 
   # 同样的代码编译成更旧的版本号，让它自己更新到刚发布的这一版：平时一次，连不上 GitHub、只剩镜像一次。
   try-update:
-    needs: publish
-    strategy:
-      fail-fast: false
-      matrix:
-        without: ["", github.com]
-    runs-on: windows-2025
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: packages
-          path: packages
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: DJCat-Pro-win-x64
-          path: new
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: probe
-          path: probe
-      - name: Build an older version
-        run: |
-          Set-Content windows/VERSION '6.0.0-pre.0'
-          dotnet publish windows/src/DJCat.App -c Release -r win-x64 --self-contained -p:Platform=x64 -o old/DJCat-Pro
-      - name: Bundle updater
-        run: Copy-Item new/DJCat-Pro/updater.exe old/DJCat-Pro/
-      - name: Cut off GitHub
-        if: matrix.without != ''
-        run: |
-          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 ${{ matrix.without }}"
-          Clear-DnsClientCache
-      - name: Update
-        timeout-minutes: 17
-        run: ./probe/DJCat.Probe.exe release old/DJCat-Pro/djcat.exe shots (Get-Item packages/*-x86_64.zip)
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: shots-release-${{ matrix.without || 'normal' }}
-          path: shots
+    needs: [prepare, publish]
+    uses: ./.github/workflows/try-preview.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
