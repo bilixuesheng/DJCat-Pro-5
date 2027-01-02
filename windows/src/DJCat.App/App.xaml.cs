@@ -9,6 +9,7 @@ using DJCat.App.Tray;
 using DJCat.Core;
 using DJCat.Core.AI;
 using DJCat.Core.AppStore;
+using DJCat.Core.Compatibility;
 using DJCat.Core.Diagnostics;
 using DJCat.Core.Home;
 using DJCat.Core.Markdown;
@@ -30,7 +31,10 @@ using Microsoft.UI.Xaml.Controls;
 namespace DJCat.App;
 
 /// <summary>一直在的那些东西。</summary>
-internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, AppFont Font, Clock Clock, TimeSync Sync, HomeBoard Board, TrayShortcuts Shortcuts, AppIcons Icons, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper, UpdateSession Updates);
+internal sealed record Services(AppSettings Settings, DataFolder Folder, Theme Theme, AppFont Font, Clock Clock, TimeSync Sync, HomeBoard Board, TrayShortcuts Shortcuts, AppIcons Icons, CardRunner Runner, StoreSession Store, RelocationSession Relocation, PastedImages Pasted, AIMarkdown AI, Schedules Schedule, Housekeeping Keeper, UpdateSession Updates, AntiPopupBlock AntiPopupBlock);
+
+/// <summary>WinUI 起来之前就备好的。</summary>
+internal sealed record Groundwork(DataFolder Folder, SettingsFile File, AppSettings Settings, Clock Clock, AntiPopupBlock AntiPopupBlock);
 
 /// <summary>各类 Scheduled Task 和到点时做事的那几样。</summary>
 internal sealed record Schedules(Scheduler Scheduler, TaskList<BroadcastTask> Broadcasts, BroadcastQueue Audio, EdgeSpeech Edge, AutoTasks Auto, TaskList<ShutdownTask> Shutdowns, ShutdownRunner Shutdown);
@@ -44,11 +48,13 @@ public partial class App : Application
     private static readonly TimeSpan AfterSessionEnd = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan BeforeUpdater = TimeSpan.FromMinutes(1);
     private readonly DataFolder _folder;
+    private readonly SettingsFile _file;
+    private readonly Clock _clock;
+    private readonly AntiPopupBlock _antiPopupBlock;
     private readonly SingleInstance _instance;
     private readonly bool _silent;
     private readonly string? _movedFrom;
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
-    private SettingsFile _file = null!;
     private TrayIcon _tray = null!;
     private LiveIcon _trayIcon = null!;
     private MemoryRelease _memory = null!;
@@ -60,9 +66,10 @@ public partial class App : Application
     private Action? _missed; // 主窗口还没建时要说的一句话，建好了再说
 
     /// <param name="movedFrom">刚换了存储模式，原来的数据留在这里。</param>
-    public App(DataFolder folder, SingleInstance instance, bool silent, string? movedFrom)
+    internal App(Groundwork ground, SingleInstance instance, bool silent, string? movedFrom)
     {
-        (_folder, _instance, _silent, _movedFrom) = (folder, instance, silent, movedFrom);
+        (_folder, _file, Settings, _clock, _antiPopupBlock) = ground;
+        (_instance, _silent, _movedFrom) = (instance, silent, movedFrom);
         UnhandledException += (_, e) =>
         {
             if (!_started) return; // 还没起来就出错，交给 Program 说明后结束
@@ -79,7 +86,7 @@ public partial class App : Application
     /// <summary>界面从这里取长期活着的东西：页面由 Frame 自己新建，构造时传不进参数。</summary>
     internal static Services Services { get; private set; } = null!;
 
-    public AppSettings Settings { get; private set; } = null!;
+    public AppSettings Settings { get; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -90,14 +97,8 @@ public partial class App : Application
 
     private void Start()
     {
-        _file = new SettingsFile(_folder.Settings);
-        if (_file.CorruptCopy is { } copy) Log.Warn($"设置文件读不懂，已改用默认设置，原文件留在 {copy}");
-        _file.SaveFailed += e => Log.Warn("设置存盘失败，稍后再试", e);
-        Settings = new AppSettings(_file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
-        SettingsMigration.Run(Settings);
-
         var font = new AppFont(Settings.Personalization, new SystemFonts());
-        var (clock, theme) = (new Clock(Settings.Time, TimeProvider.System), new Theme(Settings.Personalization, font));
+        var (clock, theme) = (_clock, new Theme(Settings.Personalization, font));
         var board = new HomeBoard(Settings.HomePage);
         var icons = new AppIcons(Settings.Personalization, Settings.Tray, Path.Combine(_folder.App, "Assets"));
         var (web, location) = (Web.Create(), new InstallLocation(Settings.AppStore, _folder.Programs));
@@ -110,7 +111,7 @@ public partial class App : Application
         store.ImageReady += _ => board.Refresh();
         var ai = new AIMarkdown(web, ServerApi.Root, () => MachineIdentity.Id, Settings.AIMarkdown, (source, cancel) => Picture.ForAI(ImageAddress.Parse(source, _folder.Root), cancel));
         var (updating, mirrors) = (new UpdateFolder(_folder.App), Mirrors.Usual(web));
-        Services = new Services(Settings, _folder, theme, font, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), MoveData), new UpdateSession(new UpdateApi(web, mirrors, ServerApi.Root, Program.Version), mirrors, web, updating, host, messages, TimeProvider.System));
+        Services = new Services(Settings, _folder, theme, font, clock, new TimeSync(Settings.Time, clock, TimeProvider.System, Ntp.AskAsync), board, new TrayShortcuts(Settings.Tray, board), icons, new CardRunner(board), store, relocation, new PastedImages(_folder, clock, ImageDownload.Fetch, Picture.Format), ai, Schedule(web, theme, clock, messages, board, location), new Housekeeping(_folder, new AppCache(store, images, new LogFiles(_folder)), new StorageSwitch(_folder, _folder.Other(Program.LocalAppData), store, location, host, messages), MoveData), new UpdateSession(new UpdateApi(web, mirrors, ServerApi.Root, Program.Version), mirrors, web, updating, host, messages, TimeProvider.System, () => _antiPopupBlock.Disguise), _antiPopupBlock);
         var auto = Services.Schedule.Auto;
         store.IsGuarded = auto.IsGuarding;
         auto.Failed += (task, problem) =>
@@ -123,7 +124,9 @@ public partial class App : Application
         var updates = Services.Updates;
         updates.Closing += () => auto.Guard.Hold(BeforeUpdater); // 刚关掉的程序被拉回来，更新器就换不了文件夹
         updates.Handed += Quit;
+        _antiPopupBlock.Handed += Quit;
         if (updating.TakeFailure() is { } failure) messages.Show(NoticeLevel.Warning, "更新未完成", $"{failure}。当前仍是原版本，可稍后重试更新。", 8);
+        if (_antiPopupBlock.Problem is { Length: > 0 } problem) messages.Show(NoticeLevel.Error, "反弹窗拦截", problem, 5);
         _ = updates.Start(Settings.Software.CheckUpdateAtStartUp.Value);
         Services.Sync.Start();
         CheckIn();

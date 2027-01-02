@@ -2,7 +2,7 @@ using System.IO;
 using DJCat.Probe;
 
 // 发布以后：DJCat.Probe release <旧版本的 djcat.exe> <截图文件夹> <刚发布的压缩包>
-// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store|schedule|auto|shutdown|tray|fonts|update|tour|press|measure> <djcat.exe> <截图文件夹>
+// 用法：DJCat.Probe <shell|settings|home|display|projection|paste|ai|timers|data|store|schedule|auto|shutdown|tray|fonts|update|disguise|tour|press|measure> <djcat.exe> <截图文件夹>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var clock = System.Diagnostics.Stopwatch.StartNew();
 if (args is ["drag-source", .. var files]) return PasteProbe.OfferDrag(files); // 它自己启动的那一份
@@ -18,7 +18,7 @@ using var watchdog = new Timer(_ =>
 }, null, TimeSpan.FromSeconds(what switch
 {
     "tour" => 420, // 每一页都拍，平常就要五分钟
-    "data" or "auto" or "shutdown" or "tray" or "fonts" or "update" => 300,
+    "data" or "auto" or "shutdown" or "tray" or "fonts" or "update" or "disguise" => 300,
     "release" or "measure" => 1200,
     _ => 150,
 }), Timeout.InfiniteTimeSpan);
@@ -42,6 +42,7 @@ try
         "tray" => TrayProbe.Run,
         "fonts" => FontsProbe.Run,
         "update" => UpdateProbe.Run,
+        "disguise" => DisguiseProbe.Run,
         "tour" => TourProbe.Run,
         "press" => PressProbe.Run,
         "measure" => MeasureProbe.Run,

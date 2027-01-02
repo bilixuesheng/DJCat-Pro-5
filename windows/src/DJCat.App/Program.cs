@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using System.Reflection;
 using DJCat.Core;
+using DJCat.Core.Compatibility;
 using DJCat.Core.Diagnostics;
+using DJCat.Core.Settings;
 using DJCat.Core.Storage;
+using DJCat.Core.Time;
 using DJCat.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -61,15 +64,35 @@ public static class Program
         }
 
         Log.Info($"{Name} {Version} 启动，{Environment.OSVersion.VersionString}，数据在 {folder.Root}");
+        var (silent, movedFrom) = (args.Contains("--silence"), args is [MovedFrom, var old] ? old : null);
+        var ground = Prepare(folder);
+        if (movedFrom is null && ground.AntiPopupBlock.Rotate(silent)) // 刚搬完数据的有话要说，换名等下次
+        {
+            ground.File.Dispose();
+            Log.Close();
+            return;
+        }
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = Shell.Theme.Language; // WinUI 自己的文字（菜单、提示）也用中文
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            _ = new App(folder, instance, silent: args.Contains("--silence"), movedFrom: args is [MovedFrom, var old] ? old : null);
+            _ = new App(ground, instance, silent, movedFrom);
         });
         Log.Info("退出");
         Log.Close();
+    }
+
+    private static Groundwork Prepare(DataFolder folder)
+    {
+        var file = new SettingsFile(folder.Settings);
+        if (file.CorruptCopy is { } copy) Log.Warn($"设置文件读不懂，已改用默认设置，原文件留在 {copy}");
+        file.SaveFailed += e => Log.Warn("设置存盘失败，稍后再试", e);
+        var settings = new AppSettings(file, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
+        SettingsMigration.Run(settings);
+        var (clock, program) = (new Clock(settings.Time, TimeProvider.System), Environment.ProcessPath!);
+        return new(folder, file, settings, clock, new AntiPopupBlock(settings.Compatibility, file, clock, new AppHost(), program, Name, () => FileVersionInfo.GetVersionInfo(program).ProductName));
     }
 
     /// <summary>

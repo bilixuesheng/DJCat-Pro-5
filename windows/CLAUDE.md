@@ -6,7 +6,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| `src/DJCat.Core` | 不碰 Windows 和界面的规则：设置、配色、展示窗口的几何、主页卡片和 Home Action（`Home/`）、投送（`Projection/`）、正文（`Markdown/`）、校时和倒计时（`Time/`）、应用市场（`AppStore/`）、自动执行的任务（`Schedule/`）、托盘（`Tray/`）、在线语音（`Speech/`）、联网（`Network/`）、数据目录和存储模式（`Storage/`）、日志和报错上报（`Diagnostics/`）。能在任何系统上测试 |
+| `src/DJCat.Core` | 不碰 Windows 和界面的规则：设置、配色、展示窗口的几何、主页卡片和 Home Action（`Home/`）、投送（`Projection/`）、正文（`Markdown/`）、校时和倒计时（`Time/`）、应用市场（`AppStore/`）、自动执行的任务（`Schedule/`）、托盘（`Tray/`）、在线语音（`Speech/`）、联网（`Network/`）、反弹窗拦截（`Compatibility/`）、数据目录和存储模式（`Storage/`）、日志和报错上报（`Diagnostics/`）。能在任何系统上测试 |
 | `src/DJCat.Platform` | 不含 XAML 的 Windows 适配：单实例、托盘、展示窗口的舞台、执行 Home Action、换壁纸、播声音、从文件里取图标、打开和关闭别的程序。Win32 声明由 CsWin32 从 `NativeMethods.txt` 生成 |
 | `src/DJCat.App` | WinUI 3 界面和组合根（`App.xaml.cs`） |
 | `tests/DJCat.Core.Tests` | xUnit。`tests/golden/` 里的标准答案由同一文件夹里的 `generate_*.py` 跑 Pro 5 的代码得出 |
@@ -22,16 +22,16 @@
 
 ## 接着做
 
-- **现在到哪了（2027-01-01）：** 和 Pro 5 逐页对照过，除了反弹窗拦截（#128）功能都齐了，只差发预览版（#131）和转正（#134）。第一个预览版 6.0.0-pre.1 还没发，已经问过作者，等回话。
-- **还没在真机上试过的：** 触屏手感；喇叭真的出声（录好的、Edge 和系统语音）；UAC 点「否」；真的关机；把应用搬到另一块硬盘；选文件夹的对话框；手动装一遍 Setup.exe；服务端传到雨云；正式版和预览版同时有更新的提示；没装运行库的电脑；Win10 1809；教室电脑和国内网络。作者试过哪项就从这里划掉。
+- **现在到哪了（2027-01-02）：** 功能都齐了，和 Pro 5 逐页对照过，只差发预览版（#131）和转正（#134）。第一个预览版 6.0.0-pre.1 还没发，已经问过作者，等回话。
+- **还没在真机上试过的：** 触屏手感；喇叭真的出声（录好的、Edge 和系统语音）；UAC 点「否」；真的关机；把应用搬到另一块硬盘；选文件夹的对话框；手动装一遍 Setup.exe；服务端传到雨云；正式版和预览版同时有更新的提示；没装运行库的电脑；Win10 1809；希沃管家真的不再关换了产品名的窗口；装在 Program Files 里换产品名要过的 UAC；教室电脑和国内网络。作者试过哪项就从这里划掉。
 - **做到哪了看 GitHub Issues。** 规格书是 [#106](https://github.com/bilixuesheng/DJCat-Pro-5/issues/106)，#107–#134 是拆开的任务，关掉的就是做完的。每个任务写着先要做完哪几个，从前置都做完的、编号最小的开始。开工前也看一眼有没有开着的 PR，上一批可能还没合并。
 - **一次做一批。** 做完一两个任务就提交、推送、开一个 PR（写上 `Closes #…`），CI 全绿就合并，再把 `DJCat-Pro-win-x64` 产物的压缩包直接发给作者，附上 `https://nightly.link/bilixuesheng/DJCat-Pro-5/actions/artifacts/<产物编号>.zip`（GitHub 自己的产物链接他点开是 404），说清楚哪些没在真机上试过。作者不一定有空马上测，不用等，接着做下一批。没推送的提交会随云端容器一起消失，长的任务做到一半也先推。
 - **每项功能连同探测一起做。** `tools/DJCat.Probe` 每种模式管一块（在 `Program.cs` 里登记，在 `windows.yml` 的矩阵里加一行）；CI 上看 `shots-*` 截图，不只看有没有报错。
-- **反弹窗拦截（#128）留到最后做**，作者说的；转正（#134）之前的别的都做完了再碰它。
 - **发预览版要作者开口。** 改 `VERSION`，写 `release-notes/v<版本>.md`，合并进 main，`.github/workflows/preview.yml` 就从头编译、测试，发成 GitHub 上的预发布。第一次发之前，作者要在后台把服务端更新到 1.9.1 以上，并在「WinUI 预览版」页面填好雨云密钥（只在那里填，不要他发到对话里）。宝塔脚本作者说不用管，别再提。
 - **不做的：** Pro 5 开发人员选项里只为 Qt 准备的四项和「显示帧率」。
 - **以后要补的小事：**
   - Pro 5 设置里「接收 C# 通道的更新」的两处说明还写着「电教猫 Pro 6」，该是「电教猫 Pro」（`app/view/pages/setting_page.py`），下次发 Pro 5 时顺便改。
+  - Pro 5 的自动任务在自动换产品名那天会跑两遍（启动时和静默启动时的）：`MainWindow` 先派发启动事件，才判断要不要换名重启。作者 2027-01-02 问起，已经复现；Pro 6 没有，Pro 5 修不修等作者说。
   - `display` 探测 2027-01-01 在 windows-2025 上有一次录到全屏切窗口化卡了约 0.4 秒，重跑就好，原因没查清。再出现就当软件的问题查，不要只重跑。
   - 作者 2026-12-24 定的：6.0.0 之前，主窗口标题栏的默认标题写「电教猫 Pro Beta」，6.0.0 是「电教猫 Pro」：`Program.Title` 看版本号带不带后缀，不用手改。作者只说了标题栏，托盘提示、快捷方式、卸载入口和文件名用 `Program.Name`；用户自定义的标题照旧优先。
   - 同一天定的：版本号照 Pro 5 早期的写法，`6.0.0-pre.N` → `6.0.0-rc.N` → `6.0.0`。从比较版本到同步、打包、发布都认得 pre 早于 rc、rc 早于正式版；服务端从 1.9.1 起才认 rc，发第一个 rc 之前作者要在后台更新过。
@@ -66,6 +66,7 @@
 - **托盘菜单有哪些行只由 `TrayRow.All` 决定**，真的菜单和设置里的预览都用 `TrayMenu.Items` 画。样子照 Pro 5（作者 2026-12-25 说原来那版不像）：一行高 28、图标 14，写在 `App.xaml` 的 `Tray*Style`；三个总开关写着「关闭」时图标都是暂停，写着「开启」时都是播放，不用系统菜单按手指大小排的那一套；背景是 WinUI 自带的薄亚克力（`Tray/ThinAcrylic.cs`）。菜单是 WinUI 自己的 `MenuFlyout`，从一扇只剩一个像素的透明窗口（`Display/Stage.cs`，关机提醒也用它）上弹出来。放进菜单的卡片只经 `TrayShortcuts` 改，跟着主页增减。软件图标和托盘图标是哪个文件只问 `AppIcons`，做成 Windows 图标用 `SystemIcon`（SVG 由 Direct2D 画）。
 - **声音只经 `BroadcastQueue` 放**，一条接一条；`Speaker` 不出声时抛的说明直接给人看。Edge TTS 的协议在 `Speech/EdgeSpeech.cs`，移植自 edge-tts。
 - **更新只有 `Core/Update/UpdateSession` 一处在做**：设置 › 关于最上面的更新卡片（`Preferences/UpdateCard.cs`）和主窗口的提示（`MainWindow.TellUpdate`）都只照它画。卡片开着时不另外提示，藏在托盘里时等打开再说。先从 GitHub 和镜像（`Mirrors`）拿清单（`ReleaseList`），只下变了的文件、没变的用硬链接，在 `UpdateFolder` 里拼成完整的一份；哪一步不成就改下整个的包（理由见 `docs/adr/0020`）。换文件夹交给与 Pro 5 共用的 `updater.exe`，`update` 探测真的下载、换掉、重启，也试换不了的情况。
+- **反弹窗拦截的规则都在 `Compatibility/AntiPopupBlock.cs`**（与 Pro 5 相同，理由见 `docs/adr/0014`），设置里的卡片和提示在 `Preferences/AntiPopupBlockCards.cs`。改程序文件的产品名只由 `updater.exe` 做，先存盘再重启。到点换名在 `Program.Run` 里判断，那时 WinUI 都还没起来，启动时的自动任务不会跑两遍：启动时就要重启的事都放在这一步，不放进 `App.Start`。
 - **卸载靠每个版本都带着的 `updater.exe`**：更新会换掉整个目录，留不住安装包放的卸载程序，所以安装包不放，入口直接写 `updater.exe --uninstall`；从 Pro 5 更新上来的由 `UninstallEntry` 在启动时改过去。它删掉整个文件夹，所以安装包遇到已经有东西的文件夹会在里面单独建一个。`tools/ci/try-install.ps1` 在 CI 上真的装一遍发布过的 Pro 5，更新成这一版、用安装包盖过去，再卸载。
 - **主窗口藏久了会整个关掉，下次打开重建**（`MemoryRelease` 管时机）。页面实现 `IReleasable`：里面有不能丢的内容时说不能关，`Dispose` 里断开对设置等长期对象的监听（经 `Bindings`）；忘了断开，内存就放不掉：用完的窗口和页面经 `Memory.LetGo` 登记，修剪之后还在的，日志里会点名是第几个，`data` 探测见到就算失败。长期活着的东西放在 `App.xaml.cs` 的 `Services` 里，不放在窗口上。
 - **应用市场的状态都在 `StoreSession`**，页面没打开过也在；页面、主页和托盘只照它画、把点击交给它，不另记一份。界面是这边重新排的（作者 2026-12-27 让我按自己的想法来）：「已安装」「推荐」「全部应用」一排标签，各是一张整页，列表都是 `AppList`；广告只在「推荐」；不分页，一直往下滑，窗口越宽列越多；列表里只有「下载」和「更新」用主题色。换安装位置的流程在 `RelocationSession`，文件怎么搬、怎么撤回和收尾在 `Relocation`（与 Pro 5 相同，理由见 `docs/adr/0010`）。

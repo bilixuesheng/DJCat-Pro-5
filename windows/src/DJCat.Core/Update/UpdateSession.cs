@@ -24,7 +24,8 @@ public enum UpdateStep
 /// Client Update 从检查到交给更新器，全程只有一处在做；设置里的卡片和主窗口的提示看的是同一份。
 /// 成员都在界面线程上用，通知也在那里。
 /// </summary>
-public sealed class UpdateSession(UpdateApi api, Mirrors mirrors, HttpClient http, UpdateFolder folder, IAppHost host, IMessages messages, TimeProvider time)
+/// <param name="disguise">反弹窗拦截开着时的伪装产品名，更新器给新版本也换上，省一次重启；关着是 null。</param>
+public sealed class UpdateSession(UpdateApi api, Mirrors mirrors, HttpClient http, UpdateFolder folder, IAppHost host, IMessages messages, TimeProvider time, Func<string?> disguise)
 {
     private readonly CancellationTokenSource _stop = new();
     private CancellationTokenSource? _download;
@@ -222,11 +223,12 @@ public sealed class UpdateSession(UpdateApi api, Mirrors mirrors, HttpClient htt
         Closing?.Invoke();
         try
         {
+            string[] name = disguise() is { } on ? [on] : [];
             await Task.Run(() =>
             {
                 // 还关不掉的交给更新器，它换不了文件夹时会说明被占用。
                 if (host.CloseUnder(folder.App) is { Count: > 0 } left) Log.Warn($"更新前没能关掉 {string.Join('、', left.Select(s => s.Program))}");
-                if (host.Start(folder.Updater, [Environment.ProcessId.ToString(), folder.App, Environment.ProcessPath!, folder.Staged], Path.GetTempPath()) is null) throw new IOException("更新程序需要管理员权限");
+                if (host.Start(folder.Updater, [Environment.ProcessId.ToString(), folder.App, Environment.ProcessPath!, folder.Staged, .. name], Path.GetTempPath()) is null) throw new IOException("更新程序需要管理员权限");
             });
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)

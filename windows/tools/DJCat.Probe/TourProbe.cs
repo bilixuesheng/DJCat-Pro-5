@@ -10,7 +10,7 @@ namespace DJCat.Probe;
 internal static class TourProbe
 {
     // 设置的各级；上一级用“›”隔开。
-    private static readonly string[] Sections = ["全屏投送", "全屏投送›背景", "全屏投送›AI 整理", "考试倒计时", "考试倒计时›背景", "全屏时钟", "全屏时钟›背景", "时间", "个性化", "个性化›外观", "个性化›字体", "个性化›主页横幅", "个性化›软件图标", "个性化›系统托盘", "应用", "应用›应用市场", "关于"];
+    private static readonly string[] Sections = ["全屏投送", "全屏投送›背景", "全屏投送›AI 整理", "考试倒计时", "考试倒计时›背景", "全屏时钟", "全屏时钟›背景", "时间", "个性化", "个性化›外观", "个性化›字体", "个性化›主页横幅", "个性化›软件图标", "个性化›系统托盘", "应用", "应用›应用市场", "反弹窗拦截", "关于"];
 
     public static void Run(Target target, string shots)
     {
@@ -66,7 +66,7 @@ internal static class TourProbe
             Window("应用下载-全部应用");
             Below("应用下载-全部应用");
             ui.Scroll(0);
-            Go("画板");
+            ui.Go("画板");
             Window("应用下载-详情");
             ui.Tap("返回", ControlType.Button);
             if (full)
@@ -82,7 +82,7 @@ internal static class TourProbe
             foreach (var section in full ? Sections : ["时间", "个性化›外观"])
             {
                 var route = section.Split('›');
-                foreach (var name in route) Go(name);
+                foreach (var name in route) ui.Go(name);
                 Window($"设置-{string.Join('-', route)}");
                 Below($"设置-{string.Join('-', route)}");
                 ui.Tap("设置", ControlType.Button); // 面包屑
@@ -119,7 +119,7 @@ internal static class TourProbe
             Window("考试倒计时");
             if (full)
             {
-                Go("倒计时时长：1时0分0秒");
+                ui.Go("倒计时时长：1时0分0秒");
                 Window("考试倒计时-选时间");
                 Input.Key(VIRTUAL_KEY.VK_ESCAPE);
                 Thread.Sleep(400);
@@ -198,13 +198,7 @@ internal static class TourProbe
         void Card(string card)
         {
             ui.Tap("主页", ControlType.RadioButton);
-            Go(card);
-        }
-
-        void Go(string button)
-        {
-            ui.Reveal(button);
-            ui.Tap(button, ControlType.Button);
+            ui.Go(card);
         }
 
         void Window(string name)

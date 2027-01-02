@@ -25,10 +25,12 @@ internal static class UpdateProbe
         using var server = new Server(package);
         target.Server = Server.Address;
         Directory.CreateDirectory(target.Data);
-        File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "WindowTitle": "探测标题"}, "HomePage": {"SchemaVersion": 3}}""");
+        File.WriteAllText(target.SettingsFile, """{"Personalization": {"ThemeMode": "Light", "ThemeColorPreset": "系统蓝", "WindowTitle": "探测标题"}, "HomePage": {"SchemaVersion": 3}, "Compatibility": {"AntiPopupBlock": true, "AntiPopupBlockMode": "manual", "DisguisedProductName": "SmartClass 4"}}""");
         var current = FileVersionInfo.GetVersionInfo(Path.Combine(target.Folder, "djcat.exe")).ProductVersion!.Split('+')[0];
         var ui = new Ui(target, shots, "update");
         ui.Start();
+        ui.Tap("立即恢复", ControlType.Button); // 伪装产品名也要跟到新版本上
+        ui.Follow();
 
         Check("启动时查到就提示", Shows($"有新版本 {Version}"));
         ui.Save("offered");
@@ -64,7 +66,7 @@ internal static class UpdateProbe
         StoreServer.Compile(app, "class Guarded { static void Main() { System.Threading.Thread.Sleep(-1); } }");
         using var running = Process.Start(new ProcessStartInfo(app) { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() })!;
         ui.Tap("设置");
-        ui.Tap("关于", ControlType.Button);
+        ui.Go("关于");
         Target.Wait("又查到新版本", () => ui.Exists("下载更新"));
         // 这回 GitHub 上也有这一版：只下变了的文件，没变的（好些正开着）用硬链接。
         server.Publish(target.Folder, package);
@@ -87,6 +89,7 @@ internal static class UpdateProbe
         Console.WriteLine($"点下去到新版本打开：{clock.Elapsed.TotalSeconds:F1} 秒");
         ui.Save("updated");
         Check("换上了新版本", File.Exists(Path.Combine(target.Folder, Marker)) && !File.Exists(Path.Combine(target.Folder, "held.txt")));
+        Check("新版本也换上了伪装产品名", FileVersionInfo.GetVersionInfo(Path.Combine(target.Folder, "djcat.exe")).ProductName == "SmartClass 4" && !ui.Exists("立即恢复"));
         Check("开着的应用关掉了，装好的应用和设置都还在", running.HasExited && File.Exists(app) && $"{ui.Saved("Personalization", "WindowTitle")}" == "探测标题");
         Target.Wait("旧版本和更新包都清掉了", () => Siblings(target).Length == 0 && Leftover(target).Length == 0, 30);
         Check("还能再更新", File.Exists(Path.Combine(target.Folder, "updater.exe")));

@@ -107,7 +107,7 @@ public sealed class IncrementalUpdateTests : IDisposable
 
     private async Task<UpdateSession> Download(string current = "6.0.0")
     {
-        var session = new UpdateSession(Api(current), Sources, Http, new(App), _host, new FakeMessages(), TimeProvider.System);
+        var session = new UpdateSession(Api(current), Sources, Http, new(App), _host, new FakeMessages(), TimeProvider.System, () => null);
         await session.Check();
         Assert.Equal(UpdateStep.Available, session.Step);
         await session.Download();

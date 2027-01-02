@@ -255,6 +255,7 @@ public sealed partial class MainWindow : Window
         (_page as ProjectionEditor)?.NotifyShown();
         (_page as ITaskPage)?.NotifyShown();
         TellUpdate();
+        TellLostName();
     }
 
     // ---- 标题栏里的搜索框 ----
@@ -351,6 +352,30 @@ public sealed partial class MainWindow : Window
         Layout.Selected = MainLayout.Settings;
         (_page as SettingsPage)?.OpenUpdate();
         CloseUpdate();
+    }
+
+    private bool _hasToldLostName;
+
+    /// <summary>更新或重装换掉了程序文件，伪装产品名没了：等人来点，不自己重启。</summary>
+    private void TellLostName()
+    {
+        const string title = "反弹窗拦截";
+        var block = _services.AntiPopupBlock;
+        if (_hasToldLostName || !AppWindow.IsVisible || !block.IsLost) return;
+        _hasToldLostName = true;
+        var restore = new Button { Content = "立即恢复" };
+        var bar = new InfoBar { Severity = InfoBarSeverity.Warning, Title = title, Message = "更新或重装后，反弹窗拦截需要重启一次才能恢复。", ActionButton = restore, IsOpen = true };
+        bar.Closed += (_, _) =>
+        {
+            block.LeaveLost();
+            Notices.Children.Remove(bar);
+        };
+        restore.Click += (_, _) =>
+        {
+            bar.IsOpen = false;
+            if (block.Restore() is { } problem) Notify(InfoBarSeverity.Error, title, problem);
+        };
+        Notices.Children.Add(bar);
     }
 
     private RelocationToast? _relocation;
