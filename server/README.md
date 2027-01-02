@@ -40,7 +40,7 @@ DJCATAI_ADMIN_SESSION_SECRET=第二条命令生成的随机值
 DJCATAI_SETTINGS_KEY=第三条命令生成的Fernet密钥
 ```
 
-`DJCATAI_RATE_LIMIT_SALT` 和 `DJCATAI_SETTINGS_KEY` 不能随意更换：前者决定机器匿名指纹，后者用于解密面板保存的 API Key。环境文件应放在网站目录外并限制为 `600` 权限。
+`DJCATAI_RATE_LIMIT_SALT` 和 `DJCATAI_SETTINGS_KEY` 不能随意更换：前者决定机器匿名指纹，后者用于解密面板保存的 DeepSeek 和对象存储密钥（末尾的 `=` 丢了也认得，别的至少 32 个字符的随机值也能用）。环境文件应放在网站目录外并限制为 `600` 权限。
 
 Gunicorn 示例：
 

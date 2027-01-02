@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import mimetypes
@@ -608,13 +609,16 @@ def _deepseekModel():
 
 
 def _fernet():
-    key = os.environ.get("DJCATAI_SETTINGS_KEY")
+    """加密后台保存的密钥用的那一把。标准格式的照用，末尾的「=」丢了就补上；别的够长的随机值也行。"""
+    key = os.environ.get("DJCATAI_SETTINGS_KEY", "").strip(" \"'").rstrip("=")
     if not key:
         raise RuntimeError("服务器未配置 DJCATAI_SETTINGS_KEY")
     try:
-        return Fernet(key.encode())
+        return Fernet((key + "=" * (-len(key) % 4)).encode())
     except (TypeError, ValueError) as error:
-        raise RuntimeError("DJCATAI_SETTINGS_KEY 格式无效") from error
+        if len(key) < 32:
+            raise RuntimeError(f"DJCATAI_SETTINGS_KEY 格式无效：只有 {len(key)} 个字符，至少要 32 个") from error
+        return Fernet(base64.urlsafe_b64encode(hashlib.sha256(key.encode()).digest()))
 
 
 def _deepseekApiKey():
